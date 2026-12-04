@@ -3,7 +3,7 @@
 **AI 바이브 코딩 챌린지 공모전 출품작 · 1.0.0-rc.2 기반**
 
 - **서비스 접속 URL:** [https://step-nav.vercel.app](https://step-nav.vercel.app) — Vercel Hobby 심사용 가상 데이터 데모
-- [시연 영상 — 공개 상태 및 구성](submission/final/README.md)
+- **시연 영상:** [Google Drive에서 영상 보기](https://drive.google.com/file/d/1BJdJ4vE1LiPB8rQ-qOC1pRIIohs2LlYA/view?usp=drive_link) · [영상 구성](submission/final/README.md)
 - [실행 화면 — 데스크톱·모바일](#실행-화면)
 - [AI 활용 및 개발 과정](submission/AI_DEVELOPMENT_LOG.md)
 - [기술 설계](docs/ARCHITECTURE.md)
