@@ -19,7 +19,10 @@
     "test:release": "node tests/release.e2e.mjs",
     "test:perf": "node tests/perf.e2e.mjs",
     "test:demo": "node tests/demo.e2e.mjs",
-    "test:public": "node --test tests/public-fixture.mjs"
+    "test:public": "node --test tests/public-fixture.mjs",
+    "build:vercel": "node scripts/build-vercel-demo.mjs",
+    "preview:vercel": "node scripts/preview-vercel-demo.mjs",
+    "test:vercel": "node tests/vercel-demo.e2e.mjs"
   },
   "devDependencies": {
     "jsdom": "^31.0.1"

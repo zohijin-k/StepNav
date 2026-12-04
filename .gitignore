@@ -68,3 +68,7 @@ release/
 /submission/final/demo.mp4
 # Original operational deployment report includes historical source details.
 /submission/final/DEPLOYMENT.md
+
+# Vercel local account/project linkage and output
+.vercel/
+/submission/final/demo-mobile.mp4

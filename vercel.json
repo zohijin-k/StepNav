@@ -1,0 +1,86 @@
+{
+  "framework": null,
+  "buildCommand": "npm run build:vercel",
+  "outputDirectory": "dist/vercel",
+  "installCommand": "npm ci --ignore-scripts --no-audit --no-fund",
+  "cleanUrls": false,
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/api/health",
+      "destination": "/api-data/health.json"
+    },
+    {
+      "source": "/api/catalog",
+      "destination": "/data/catalog.json"
+    },
+    {
+      "source": "/api/changelog",
+      "destination": "/data/catalog-changelog.json"
+    },
+    {
+      "source": "/api/schools",
+      "destination": "/api-data/schools.json"
+    },
+    {
+      "source": "/api/programs",
+      "destination": "/api-data/programs.json"
+    },
+    {
+      "source": "/api/programs/:id",
+      "destination": "/api-data/programs/:id.json"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self' 'sha256-4Y+hY2MhfOJEvEwT2CVGd19PYgmFrYV+1eGtsCh/K0I='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        }
+      ]
+    }
+  ]
+}
