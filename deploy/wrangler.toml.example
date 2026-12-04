@@ -1,0 +1,32 @@
+# Template only. It has NOT been used for a deployment and is not verified against a live account.
+# StepNav's production artifact is a single Web-standard Worker module (dist/server/index.js) that embeds the
+# public screen files and the reviewed catalog. Any runtime that calls `export default { fetch(request, env) }`
+# can host it; this file shows the Cloudflare Workers form of the three environments.
+#
+#   npm ci && npm run release:verify        # build, test and package locally first
+#   cp deploy/wrangler.toml.example wrangler.toml
+#   npx wrangler deploy --env staging       # only after the owner has approved a deployment
+#
+# No secret is required. STEPNAV_ENV is a plain variable; an unknown or missing value behaves as production.
+
+name = "stepnav"
+main = "dist/server/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[vars]
+STEPNAV_ENV = "production"
+
+[env.staging]
+name = "stepnav-staging"
+workers_dev = true
+
+[env.staging.vars]
+STEPNAV_ENV = "staging"
+
+[env.production]
+name = "stepnav"
+# routes = [{ pattern = "example.ac.kr/stepnav/*", zone_name = "example.ac.kr" }]   # set by the owner
+
+[env.production.vars]
+STEPNAV_ENV = "production"

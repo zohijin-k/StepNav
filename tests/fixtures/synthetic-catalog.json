@@ -1,0 +1,650 @@
+{
+  "schemaVersion": 3,
+  "dataset": "synthetic",
+  "updatedAt": "2026-12-01",
+  "coverage": "엔진 검증 전용 가상 데이터입니다. 실제 학교·제도가 아니며 서비스 화면에 표시하지 않습니다.",
+  "schools": [
+    {
+      "id": "synthetic-univ",
+      "name": "가상대학교",
+      "shortName": "가상대",
+      "profileFields": {
+        "major": {
+          "label": "가상 전공",
+          "options": [
+            [
+              "",
+              "선택 안 함"
+            ],
+            [
+              "alpha",
+              "가상 전공 A"
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "categories": [
+    {
+      "id": "aid",
+      "name": "가상 장학",
+      "icon": "wallet",
+      "color": "#888888",
+      "terms": [
+        "지원금",
+        "장학"
+      ]
+    },
+    {
+      "id": "wellness",
+      "name": "가상 건강",
+      "icon": "heart",
+      "color": "#888888",
+      "terms": [
+        "건강"
+      ]
+    },
+    {
+      "id": "academic",
+      "name": "가상 학사",
+      "icon": "cap",
+      "color": "#888888",
+      "terms": [
+        "휴학",
+        "복학"
+      ]
+    }
+  ],
+  "programs": [
+    {
+      "id": "synthetic-grant-a",
+      "schoolId": "synthetic-univ",
+      "category": "aid",
+      "kind": "application",
+      "synthetic": true,
+      "title": "가상 grant-a",
+      "publisher": "가상 기관",
+      "summary": "검증 전용 가상 제도입니다.",
+      "eligibility": "가상 대상",
+      "benefit": "가상 혜택",
+      "schedule": "가상 일정",
+      "deadline": "2026-12-05",
+      "source": "https://synthetic.invalid/synthetic-grant-a",
+      "apply": "https://synthetic.invalid/synthetic-grant-a/apply",
+      "tags": [
+        "지원금",
+        "가상"
+      ],
+      "rules": [
+        {
+          "field": "enrollment",
+          "allowed": [
+            "enrolled"
+          ],
+          "excluded": [
+            "leave",
+            "graduate"
+          ],
+          "question": "가상 학적 질문",
+          "pass": "가상 통과",
+          "fail": "가상 불일치"
+        }
+      ],
+      "reviewNote": null,
+      "sourceSummary": "실제 제도가 아닌 엔진 검증용 데이터예요.",
+      "checkedAt": "2026-12-01",
+      "documents": [],
+      "notice": "가상 데이터",
+      "steps": [
+        {
+          "id": "synthetic-grant-a-0",
+          "title": "가상 단계 1",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-grant-a/0",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        },
+        {
+          "id": "synthetic-grant-a-1",
+          "title": "가상 단계 2",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-grant-a/1",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "synthetic-grant-b",
+      "schoolId": "synthetic-univ",
+      "category": "aid",
+      "kind": "application",
+      "synthetic": true,
+      "title": "가상 grant-b",
+      "publisher": "가상 기관",
+      "summary": "검증 전용 가상 제도입니다.",
+      "eligibility": "가상 대상",
+      "benefit": "가상 혜택",
+      "schedule": "가상 일정",
+      "deadline": "2026-12-20",
+      "source": "https://synthetic.invalid/synthetic-grant-b",
+      "apply": "https://synthetic.invalid/synthetic-grant-b/apply",
+      "tags": [
+        "지원금",
+        "가상"
+      ],
+      "rules": [],
+      "reviewNote": null,
+      "sourceSummary": "실제 제도가 아닌 엔진 검증용 데이터예요.",
+      "checkedAt": "2026-12-01",
+      "documents": [],
+      "notice": "가상 데이터",
+      "steps": [
+        {
+          "id": "synthetic-grant-b-0",
+          "title": "가상 단계 1",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-grant-b/0",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        },
+        {
+          "id": "synthetic-grant-b-1",
+          "title": "가상 단계 2",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-grant-b/1",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "synthetic-orientation",
+      "schoolId": "synthetic-univ",
+      "category": "aid",
+      "kind": "guide",
+      "synthetic": true,
+      "title": "가상 orientation",
+      "publisher": "가상 기관",
+      "summary": "검증 전용 가상 제도입니다.",
+      "eligibility": "가상 대상",
+      "benefit": "가상 혜택",
+      "schedule": "가상 일정",
+      "deadline": null,
+      "source": "https://synthetic.invalid/synthetic-orientation",
+      "apply": "https://synthetic.invalid/synthetic-orientation/apply",
+      "tags": [
+        "지원금",
+        "가상"
+      ],
+      "rules": [],
+      "reviewNote": null,
+      "sourceSummary": "실제 제도가 아닌 엔진 검증용 데이터예요.",
+      "checkedAt": "2026-12-01",
+      "documents": [],
+      "notice": "가상 데이터",
+      "steps": [
+        {
+          "id": "synthetic-orientation-0",
+          "title": "가상 단계 1",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-orientation/0",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        },
+        {
+          "id": "synthetic-orientation-1",
+          "title": "가상 단계 2",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-orientation/1",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "synthetic-fast-grant",
+      "schoolId": "synthetic-univ",
+      "category": "aid",
+      "kind": "application",
+      "synthetic": true,
+      "title": "가상 fast-grant",
+      "publisher": "가상 기관",
+      "summary": "검증 전용 가상 제도입니다.",
+      "eligibility": "가상 대상",
+      "benefit": "가상 혜택",
+      "schedule": "가상 일정",
+      "deadline": "2026-12-04",
+      "source": "https://synthetic.invalid/synthetic-fast-grant",
+      "apply": "https://synthetic.invalid/synthetic-fast-grant/apply",
+      "tags": [
+        "지원금",
+        "가상"
+      ],
+      "rules": [],
+      "reviewNote": null,
+      "sourceSummary": "실제 제도가 아닌 엔진 검증용 데이터예요.",
+      "checkedAt": "2026-12-01",
+      "documents": [],
+      "notice": "가상 데이터",
+      "steps": [
+        {
+          "id": "synthetic-fast-grant-0",
+          "title": "가상 단계 1",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-fast-grant/0",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        },
+        {
+          "id": "synthetic-fast-grant-1",
+          "title": "가상 단계 2",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-fast-grant/1",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "synthetic-loop-x",
+      "schoolId": "synthetic-univ",
+      "category": "aid",
+      "kind": "service",
+      "synthetic": true,
+      "title": "가상 loop-x",
+      "publisher": "가상 기관",
+      "summary": "검증 전용 가상 제도입니다.",
+      "eligibility": "가상 대상",
+      "benefit": "가상 혜택",
+      "schedule": "가상 일정",
+      "deadline": null,
+      "source": "https://synthetic.invalid/synthetic-loop-x",
+      "apply": "https://synthetic.invalid/synthetic-loop-x/apply",
+      "tags": [
+        "지원금",
+        "가상"
+      ],
+      "rules": [],
+      "reviewNote": null,
+      "sourceSummary": "실제 제도가 아닌 엔진 검증용 데이터예요.",
+      "checkedAt": "2026-12-01",
+      "documents": [],
+      "notice": "가상 데이터",
+      "steps": [
+        {
+          "id": "synthetic-loop-x-0",
+          "title": "가상 단계 1",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-loop-x/0",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        },
+        {
+          "id": "synthetic-loop-x-1",
+          "title": "가상 단계 2",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-loop-x/1",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "synthetic-loop-y",
+      "schoolId": "synthetic-univ",
+      "category": "aid",
+      "kind": "service",
+      "synthetic": true,
+      "title": "가상 loop-y",
+      "publisher": "가상 기관",
+      "summary": "검증 전용 가상 제도입니다.",
+      "eligibility": "가상 대상",
+      "benefit": "가상 혜택",
+      "schedule": "가상 일정",
+      "deadline": null,
+      "source": "https://synthetic.invalid/synthetic-loop-y",
+      "apply": "https://synthetic.invalid/synthetic-loop-y/apply",
+      "tags": [
+        "지원금",
+        "가상"
+      ],
+      "rules": [],
+      "reviewNote": null,
+      "sourceSummary": "실제 제도가 아닌 엔진 검증용 데이터예요.",
+      "checkedAt": "2026-12-01",
+      "documents": [],
+      "notice": "가상 데이터",
+      "steps": [
+        {
+          "id": "synthetic-loop-y-0",
+          "title": "가상 단계 1",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-loop-y/0",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        },
+        {
+          "id": "synthetic-loop-y-1",
+          "title": "가상 단계 2",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-loop-y/1",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "synthetic-health",
+      "schoolId": "synthetic-univ",
+      "category": "wellness",
+      "kind": "service",
+      "synthetic": true,
+      "title": "가상 health",
+      "publisher": "가상 기관",
+      "summary": "검증 전용 가상 제도입니다.",
+      "eligibility": "가상 대상",
+      "benefit": "가상 혜택",
+      "schedule": "가상 일정",
+      "deadline": null,
+      "source": "https://synthetic.invalid/synthetic-health",
+      "apply": "https://synthetic.invalid/synthetic-health/apply",
+      "tags": [
+        "건강",
+        "지원금"
+      ],
+      "rules": [
+        {
+          "field": "enrollment",
+          "allowed": [
+            "enrolled"
+          ],
+          "excluded": [
+            "leave",
+            "graduate"
+          ],
+          "question": "가상 학적 질문",
+          "pass": "가상 통과",
+          "fail": "가상 불일치"
+        }
+      ],
+      "reviewNote": null,
+      "sourceSummary": "실제 제도가 아닌 엔진 검증용 데이터예요.",
+      "checkedAt": "2026-12-01",
+      "documents": [],
+      "notice": "가상 데이터",
+      "steps": [
+        {
+          "id": "synthetic-health-0",
+          "title": "가상 단계 1",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-health/0",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        },
+        {
+          "id": "synthetic-health-1",
+          "title": "가상 단계 2",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-health/1",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "synthetic-leave",
+      "schoolId": "synthetic-univ",
+      "category": "academic",
+      "kind": "guide",
+      "synthetic": true,
+      "title": "가상 leave",
+      "publisher": "가상 기관",
+      "summary": "검증 전용 가상 제도입니다.",
+      "eligibility": "가상 대상",
+      "benefit": "가상 혜택",
+      "schedule": "가상 일정",
+      "deadline": null,
+      "source": "https://synthetic.invalid/synthetic-leave",
+      "apply": "https://synthetic.invalid/synthetic-leave/apply",
+      "tags": [
+        "휴학"
+      ],
+      "rules": [
+        {
+          "field": "enrollment",
+          "allowed": [
+            "enrolled"
+          ],
+          "excluded": [
+            "leave",
+            "graduate"
+          ],
+          "question": "가상 학적 질문",
+          "pass": "가상 통과",
+          "fail": "가상 불일치"
+        }
+      ],
+      "reviewNote": null,
+      "sourceSummary": "실제 제도가 아닌 엔진 검증용 데이터예요.",
+      "checkedAt": "2026-12-01",
+      "documents": [],
+      "notice": "가상 데이터",
+      "steps": [
+        {
+          "id": "synthetic-leave-0",
+          "title": "가상 단계 1",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-leave/0",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        },
+        {
+          "id": "synthetic-leave-1",
+          "title": "가상 단계 2",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-leave/1",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "synthetic-return",
+      "schoolId": "synthetic-univ",
+      "category": "academic",
+      "kind": "guide",
+      "synthetic": true,
+      "title": "가상 return",
+      "publisher": "가상 기관",
+      "summary": "검증 전용 가상 제도입니다.",
+      "eligibility": "가상 대상",
+      "benefit": "가상 혜택",
+      "schedule": "가상 일정",
+      "deadline": null,
+      "source": "https://synthetic.invalid/synthetic-return",
+      "apply": "https://synthetic.invalid/synthetic-return/apply",
+      "tags": [
+        "복학"
+      ],
+      "rules": [
+        {
+          "field": "enrollment",
+          "allowed": [
+            "leave"
+          ],
+          "excluded": [
+            "graduate"
+          ],
+          "question": "가상 학적 질문",
+          "pass": "가상 통과",
+          "fail": "가상 불일치",
+          "uncertain": [
+            "enrolled"
+          ]
+        }
+      ],
+      "reviewNote": null,
+      "sourceSummary": "실제 제도가 아닌 엔진 검증용 데이터예요.",
+      "checkedAt": "2026-12-01",
+      "documents": [],
+      "notice": "가상 데이터",
+      "steps": [
+        {
+          "id": "synthetic-return-0",
+          "title": "가상 단계 1",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-return/0",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        },
+        {
+          "id": "synthetic-return-1",
+          "title": "가상 단계 2",
+          "description": "검증용 가상 단계입니다.",
+          "url": "https://synthetic.invalid/synthetic-return/1",
+          "linkLabel": "가상 페이지",
+          "checklist": [
+            "가상 확인 항목"
+          ]
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "id": "synthetic-ab-exclusive",
+      "type": "exclusive",
+      "programs": [
+        "synthetic-grant-a",
+        "synthetic-grant-b"
+      ],
+      "certainty": "confirmed",
+      "synthetic": true,
+      "source": "https://synthetic.invalid/relations/synthetic-ab-exclusive",
+      "evidence": "검증용 가상 관계예요.",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "id": "synthetic-orientation-first",
+      "type": "requires",
+      "from": "synthetic-orientation",
+      "to": "synthetic-fast-grant",
+      "certainty": "confirmed",
+      "synthetic": true,
+      "source": "https://synthetic.invalid/relations/synthetic-orientation-first",
+      "evidence": "검증용 가상 관계예요.",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "id": "synthetic-orientation-lead",
+      "type": "lead_time",
+      "program": "synthetic-orientation",
+      "minDays": 3,
+      "certainty": "confirmed",
+      "synthetic": true,
+      "source": "https://synthetic.invalid/relations/synthetic-orientation-lead",
+      "evidence": "검증용 가상 관계예요.",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "id": "synthetic-loop-1",
+      "type": "requires",
+      "from": "synthetic-loop-x",
+      "to": "synthetic-loop-y",
+      "certainty": "confirmed",
+      "synthetic": true,
+      "source": "https://synthetic.invalid/relations/synthetic-loop-1",
+      "evidence": "검증용 가상 관계예요.",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "id": "synthetic-loop-2",
+      "type": "requires",
+      "from": "synthetic-loop-y",
+      "to": "synthetic-loop-x",
+      "certainty": "confirmed",
+      "synthetic": true,
+      "source": "https://synthetic.invalid/relations/synthetic-loop-2",
+      "evidence": "검증용 가상 관계예요.",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "id": "synthetic-leave-effect",
+      "type": "status_effect",
+      "program": "synthetic-leave",
+      "field": "enrollment",
+      "value": "leave",
+      "when": "official_approval",
+      "certainty": "confirmed",
+      "synthetic": true,
+      "source": "https://synthetic.invalid/relations/synthetic-leave-effect",
+      "evidence": "검증용 가상 관계예요.",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "id": "synthetic-return-effect",
+      "type": "status_effect",
+      "program": "synthetic-return",
+      "field": "enrollment",
+      "value": "enrolled",
+      "when": "official_approval",
+      "certainty": "confirmed",
+      "synthetic": true,
+      "source": "https://synthetic.invalid/relations/synthetic-return-effect",
+      "evidence": "검증용 가상 관계예요.",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "id": "synthetic-b-health-limit",
+      "type": "benefit_limit",
+      "programs": [
+        "synthetic-grant-b",
+        "synthetic-health"
+      ],
+      "certainty": "unknown",
+      "title": "가상 수혜 한도",
+      "note": "가상 한도 관계는 확인되지 않았어요.",
+      "synthetic": true,
+      "source": "https://synthetic.invalid/relations/synthetic-b-health-limit",
+      "evidence": "검증용 가상 관계예요.",
+      "checkedAt": "2026-12-01"
+    }
+  ],
+  "dataVersion": "2026-12-01.1aae7115002e"
+}

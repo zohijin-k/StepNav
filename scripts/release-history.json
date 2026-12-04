@@ -1,0 +1,39 @@
+{
+  "note": "Checksums of earlier release candidates. Recorded once when the next candidate is started; npm run release:verify checks the archives on this machine against it. Never edited to make a check pass.",
+  "releases": [
+    {
+      "version": "1.0.0-rc.1",
+      "directory": "release/stepnav-1.0.0-rc.1",
+      "recordedAt": "2026-12-04",
+      "sha256sumsFile": "1dffa098fc1ecf7987c274dfe7b75c4adeafbdc0917a3327d8e6b834636eeed3",
+      "buildRecord": "e14e1901814070a11a6a6784970c5e0b13930df27047a41da2f455ed624ad818",
+      "artifacts": [
+        {
+          "file": "stepnav-1.0.0-rc.1-web.tar.gz",
+          "sha256": "d45ec978770a79474918afe590bcc937392120a1e55ecefa81fc64422b34b59e",
+          "bytes": 101781
+        },
+        {
+          "file": "stepnav-1.0.0-rc.1-worker.tar.gz",
+          "sha256": "2455e5a368488a3a5f481ee7ff9631aa69b89697e632f0bc2f1132d1483e9ded",
+          "bytes": 123147
+        },
+        {
+          "file": "stepnav-1.0.0-rc.1-api.tar.gz",
+          "sha256": "2c7e25e8d01b47627de3b19ba88449d577a0a746e4c755ed590fe4deca9da634",
+          "bytes": 33037
+        },
+        {
+          "file": "stepnav-1.0.0-rc.1-source.tar.gz",
+          "sha256": "fa4e8a224de51cdb27588b46e6d265b33c8d321b400815cb8060cca3ee62dd22",
+          "bytes": 324571
+        },
+        {
+          "file": "stepnav-1.0.0-rc.1-evidence.tar.gz",
+          "sha256": "27d04049e02e85fad58c8821ec8eee077887e8aeccd1ce458a7b929f7b706d33",
+          "bytes": 40121862
+        }
+      ]
+    }
+  ]
+}

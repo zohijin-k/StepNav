@@ -1,0 +1,20 @@
+{
+  "reviewedAt": "2026-12-04",
+  "note": "운영 카탈로그의 공식 링크가 가리킬 수 있는 호스트 목록입니다. Phase 1–5에서 사람이 검토해 수록한 링크의 호스트를 그대로 고정한 것이며, 새 호스트가 나타나면 data:audit가 실패합니다. 담당자가 해당 기관의 공식 사이트인지 확인한 뒤에만 추가하세요.",
+  "hosts": [
+    "career.jbnu.ac.kr",
+    "dl.jbnu.ac.kr",
+    "fieldwork.jbnu.ac.kr",
+    "happycenter.jbnu.ac.kr",
+    "hrc.jbnu.ac.kr",
+    "iei.jbnu.ac.kr",
+    "jbnu.careerpls.com",
+    "jump.jbnu.ac.kr",
+    "likehome.jbnu.ac.kr",
+    "swuniv.jbnu.ac.kr",
+    "www.data.go.kr",
+    "www.jbnu.ac.kr",
+    "www.jjec.or.kr",
+    "www.kosaf.go.kr"
+  ]
+}

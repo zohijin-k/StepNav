@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#edf1ef">
+  <meta name="description" content="전북대학교 복지제도 검색과 단계별 신청 내비게이션">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4Y+hY2MhfOJEvEwT2CVGd19PYgmFrYV+1eGtsCh/K0I='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>StepNav · 전북대학교 제도 안내</title>
+  <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
+  <script>
+    try {
+      const theme = localStorage.getItem('stepnav-theme');
+      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="lib/engine.js">
+  <link rel="modulepreload" href="lib/catalog.js">
+  <link rel="modulepreload" href="lib/navigation.js">
+  <link rel="modulepreload" href="lib/welfare-map.js">
+  <link rel="modulepreload" href="lib/welfare-router.js">
+  <link rel="modulepreload" href="lib/changelog.js">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">본문 바로가기</a>
+  <noscript><p class="noscript-notice">StepNav는 자바스크립트를 켜야 이용할 수 있어요. 브라우저 설정에서 자바스크립트를 허용한 뒤 다시 열어 주세요.</p></noscript>
+  <div class="welfare-app" id="welfare-app">
+    <button class="panel-expand icon-button" id="panel-expand" data-action="toggle-panel" aria-label="길찾기 패널 펼치기" aria-controls="main" data-icon="chevron" hidden></button>
+    <main id="main" class="welfare-panel" tabindex="-1">
+      <div class="panel-top" id="panel-top">
+        <header class="panel-header">
+          <a class="brand" href="#/home" data-action="home" aria-label="StepNav 홈"><span class="brand-icon" data-icon="route"></span><span>StepNav</span></a>
+          <strong class="school-name" id="school-name">전북대학교</strong>
+          <button class="icon-button theme-button" data-action="theme" aria-label="다크 모드로 전환" data-icon="moon"></button>
+          <button class="icon-button mobile-about" data-action="about" aria-label="이용 안내·개인정보" data-icon="info"></button>
+          <button class="icon-button panel-collapse" data-action="toggle-panel" aria-label="길찾기 패널 접기" aria-controls="main" data-icon="panel"></button>
+        </header>
+        <nav class="panel-nav" aria-label="주 메뉴">
+          <button data-view="home"><span data-icon="route"></span>길찾기</button>
+          <button data-view="catalog"><span data-icon="compass"></span>복지 탐색</button>
+          <button data-view="journeys"><span data-icon="bookmark"></span>나의 경로<span id="saved-count" class="nav-count">0</span></button>
+        </nav>
+        <div class="route-inputs" id="route-inputs">
+          <button class="route-field departure-field profile-link" id="departure-button" data-action="profile">
+            <span class="route-field-label"><i class="route-field-origin"></i>출발지</span>
+            <span id="profile-summary">내 상황 설정</span>
+            <span class="field-chevron" data-icon="chevron"></span>
+          </button>
+          <form id="destination-form" class="route-field">
+            <label for="destination-query" class="route-field-label"><span data-icon="pin"></span><span>목적지</span></label>
+            <input id="destination-query" name="destination" type="search" maxlength="180" placeholder="장학금, 생활비, 상담 등" autocomplete="off" enterkeyhint="search">
+            <button type="submit" class="find-button">경로 찾기</button>
+          </form>
+          <div class="destination-suggestions" id="destination-suggestions" role="group" aria-label="목적지 추천 검색어" hidden></div>
+        </div>
+        <div class="situation-search" id="situation-search">
+          <form id="search-form" class="route-field">
+            <label for="situation-query" class="sr-only">필요한 도움이나 내 상황</label>
+            <textarea id="situation-query" name="query" rows="1" maxlength="180" placeholder="필요한 도움이나 내 상황을 적어보세요" aria-describedby="search-error" enterkeyhint="search"></textarea>
+            <button type="submit" class="icon-button" aria-label="상황 검색"><span data-icon="search"></span></button>
+          </form>
+          <p id="search-error" class="field-error" role="alert" hidden></p>
+        </div>
+        <div class="route-mode-bar" id="route-mode-bar" hidden></div>
+      </div>
+      <section class="panel-sheet" id="panel-sheet" aria-label="경로와 검색 결과">
+        <div class="sheet-grab">
+          <button id="sheet-handle" class="sheet-handle" data-action="toggle-sheet" aria-label="경로 패널 크기 조절" aria-controls="panel-scroll" aria-expanded="false"></button>
+        </div>
+        <div class="panel-scroll" id="panel-scroll">
+          <p id="data-mode" class="data-notice" role="status" hidden>서버 연결이 끊겨 기본 데이터로 안내 중이에요.</p>
+          <p id="data-age" class="data-notice" role="status" hidden></p>
+          <div id="page-content" aria-busy="true">
+            <section class="loading-state" role="status">
+              <span class="spinner" aria-hidden="true"></span>
+              <h1>학교 제도 불러오는 중</h1>
+            </section>
+          </div>
+        </div>
+        <div class="panel-mobile-action" id="panel-mobile-action" hidden></div>
+        <footer class="panel-footer"><button data-action="about"><span data-icon="info"></span>이용 안내·개인정보</button></footer>
+      </section>
+    </main>
+    <nav class="mobile-nav" aria-label="모바일 주 메뉴">
+      <button data-view="home"><span data-icon="route"></span>길찾기</button>
+      <button data-view="catalog"><span data-icon="compass"></span>복지 탐색</button>
+      <button data-view="journeys"><span data-icon="bookmark"></span>나의 경로</button>
+      <button data-action="profile"><span data-icon="user"></span>내 상황</button>
+    </nav>
+    <section class="map-view" aria-label="StepNav 가상 복지 지도">
+      <div class="map-surface" id="map-surface">
+        <svg class="map-art" id="map-art" aria-hidden="true">
+          <g class="nav-camera"><g id="map-background"></g><g id="map-routes"></g></g>
+        </svg>
+        <div id="map-markers" class="map-markers"></div>
+      </div>
+      <div class="map-toolbar">
+        <div id="map-filters"></div>
+      </div>
+      <div class="map-controls" role="group" aria-label="지도 조작">
+        <div class="zoom-controls">
+          <button class="icon-button" data-action="zoom-in" aria-label="지도 확대" data-icon="plus"></button>
+          <button class="icon-button" data-action="zoom-out" aria-label="지도 축소" data-icon="minus"></button>
+        </div>
+        <button class="icon-button" data-action="fit-map" aria-label="복지 지도 전체 보기" data-icon="layers"></button>
+        <button class="icon-button map-recenter" data-action="recenter" aria-label="현재 신청 단계로 돌아가기" data-icon="locate"></button>
+      </div>
+      <div class="map-key">
+        <p>가상 복지 지도</p>
+        <p class="map-route-key" id="map-route-key" hidden><span><i></i>선택 경로</span><span><i></i>비교 경로</span></p>
+      </div>
+    </section>
+  </div>
+  <dialog id="profile-dialog" class="sheet profile-dialog" aria-labelledby="profile-title">
+    <form id="profile-form">
+      <header class="dialog-head">
+        <h2 id="profile-title" tabindex="-1">내 상황 설정</h2>
+        <button type="button" class="icon-button" data-action="close-profile" aria-label="상황 설정 닫기" data-icon="close"></button>
+      </header>
+      <div class="sheet-body">
+        <p class="dialog-intro">내 상황에 맞춰 지원 조건을 비교해요.</p>
+        <div class="profile-fields">
+          <button type="button" data-action="profile-choice" data-field="schoolId"><span data-icon="building"></span><span class="profile-field-label">학교</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
+          <button type="button" data-action="profile-choice" data-field="enrollment"><span data-icon="cap"></span><span class="profile-field-label">학적</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
+          <button type="button" data-action="profile-choice" data-field="year"><span data-icon="book"></span><span class="profile-field-label">학년</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
+          <button type="button" data-action="profile-choice" data-field="major"><span data-icon="grid"></span><span class="profile-field-label">전공·모집 구분</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
+          <select name="schoolId" hidden><option value="jbnu">전북대학교</option></select>
+          <select name="enrollment" hidden><option value="">선택 안 함</option><option value="enrolled">재학 중</option><option value="leave">휴학 중</option><option value="graduate">졸업생</option></select>
+          <select name="year" hidden><option value="">선택 안 함</option><option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option><option value="4">4학년</option><option value="5">5학년 이상</option></select>
+          <select name="major" hidden><option value="">선택 안 함</option></select>
+        </div>
+        <fieldset class="interests-field">
+          <legend>관심 분야 <span>여러 개 선택 가능</span></legend>
+          <div id="interest-options" class="interest-options"></div>
+        </fieldset>
+      </div>
+      <footer class="dialog-actions">
+        <button type="button" class="button subtle" data-action="reset-profile">선택 비우기</button>
+        <button type="submit" class="button primary">내 상황 저장</button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="profile-choice-dialog" class="sheet profile-choice-dialog" aria-labelledby="profile-choice-title">
+    <form id="profile-choice-form">
+      <header class="dialog-head"><h2 id="profile-choice-title" tabindex="-1"></h2><button type="button" class="icon-button" data-action="close-profile-choice" aria-label="선택 창 닫기" data-icon="close"></button></header>
+      <div class="sheet-body profile-choice-list" id="profile-choice-options"></div>
+      <footer class="dialog-actions"><button type="submit" class="button primary">선택 적용</button></footer>
+    </form>
+  </dialog>
+  <dialog id="about-dialog" class="sheet about-dialog" aria-labelledby="about-title">
+    <header class="dialog-head"><h2 id="about-title" tabindex="-1">이용 안내</h2><button class="icon-button" data-action="close-about" aria-label="이용 안내 닫기" data-icon="close"></button></header>
+    <div id="about-content" class="sheet-body"></div>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

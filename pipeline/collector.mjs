@@ -1,0 +1,156 @@
+import {createHash} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
+
+export const UA = 'StepNavWelfare/1.0 (public welfare information; operator-reviewed)';
+export const UNKNOWN = 'Unknown';
+export const sha = value => createHash('sha256').update(value).digest('hex');
+export const compact = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+export const DATA_PORTAL = 'https://www.data.go.kr';
+
+export function canonicalUrl(value) {
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+      !(/(^|\.)jbnu\.ac\.kr$/.test(url.hostname) || url.origin === DATA_PORTAL)) {
+    throw Error('URL is outside the official collection scope');
+  }
+  url.hash = '';
+  url.searchParams.sort();
+  return url.href;
+}
+
+export function robotsAllowed(body, value) {
+  const groups = [];
+  let group, hasRules = false;
+  for (const raw of body.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const line = raw.split('#')[0].trim();
+    if (!line) continue;
+    const directive = line.match(/^([\w-]+)\s*:\s*(.*)$/);
+    if (!directive) throw Error('Invalid robots.txt');
+    const [, key, content] = directive;
+    const name = key.toLowerCase();
+    if (name === 'request-rate') throw Error('Unsupported robots request-rate');
+    if (name === 'user-agent') {
+      if (!group || hasRules) {
+        group = {agents:[], rules:[], delay:0};
+        groups.push(group);
+        hasRules = false;
+      }
+      group.agents.push(content.toLowerCase());
+    } else if (group && ['allow', 'disallow', 'crawl-delay'].includes(name)) {
+      hasRules = true;
+      if (name === 'crawl-delay') {
+        if (!/^\d+(\.\d+)?$/.test(content)) throw Error('Invalid robots crawl-delay');
+        group.delay = Math.max(group.delay, Number(content));
+      } else if (content) {
+        if (!content.startsWith('/')) throw Error('Invalid robots path');
+        group.rules.push({allow:name === 'allow', path:content});
+      }
+    }
+  }
+
+  const product = UA.split('/')[0].toLowerCase();
+  const specificity = group => Math.max(-1, ...group.agents.map(agent => agent === '*' ? 0 : agent === product ? agent.length : -1));
+  const longest = Math.max(-1, ...groups.map(specificity));
+  const selected = groups.filter(group => longest >= 0 && specificity(group) === longest);
+  const normalizePath = path => encodeURI(path).replace(/%25([a-f0-9]{2})/gi, '%$1')
+    .replace(/%[a-f0-9]{2}/gi, escape => {
+      const character = String.fromCharCode(parseInt(escape.slice(1), 16));
+      return /[\w.~\-]/.test(character) ? character : escape.toUpperCase();
+    });
+  const url = new URL(value);
+  const target = normalizePath(url.pathname + url.search);
+  const matches = selected.flatMap(group => group.rules).filter(({path}) => {
+    const end = path.endsWith('$');
+    const pattern = normalizePath(end ? path.slice(0, -1) : path).split('*')
+      .map(segment => segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+    return new RegExp('^' + pattern + (end ? '$' : '')).test(target);
+  }).sort((a,b) => normalizePath(b.path).replace(/[*$]/g, '').length -
+    normalizePath(a.path).replace(/[*$]/g, '').length || Number(b.allow) - Number(a.allow));
+  return {allowed:matches[0]?.allow ?? true, delay:Math.max(2, ...selected.map(group => group.delay))};
+}
+
+export class CollectionError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export class Collector {
+  constructor({fetcher = fetch, wait = delay, policies = {}} = {}) {
+    this.fetcher = fetcher;
+    this.wait = wait;
+    this.policies = policies;
+    this.robots = new Map();
+    this.last = new Map();
+    this.suspended = new Set();
+  }
+
+  async request(url, {seconds = 2, form} = {}) {
+    const origin = new URL(url).origin;
+    const remaining = (this.last.get(origin) ?? 0) + seconds * 1000 - Date.now();
+    if (remaining > 0) await this.wait(remaining);
+    this.last.set(origin, Date.now());
+    let response;
+    try {
+      response = await this.fetcher(url, {
+        method:form ? 'POST' : 'GET',
+        body:form && new URLSearchParams(form),
+        headers:{'User-Agent':UA, Accept:'text/html, text/plain, text/csv, application/json, application/octet-stream'},
+        redirect:'manual', signal:AbortSignal.timeout(15000)
+      });
+    } catch (error) {
+      throw new CollectionError('network', error.cause?.code || error.message);
+    }
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw new CollectionError('redirect', 'Redirect requires source review');
+    }
+    const limit = 4_000_000;
+    if (Number(response.headers.get('content-length')) > limit) {
+      await response.body?.cancel();
+      throw new CollectionError('size', 'Response exceeds 4 MB');
+    }
+    const chunks = [];
+    let size = 0;
+    if (response.body) for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > limit) throw new CollectionError('size', 'Response exceeds 4 MB');
+      chunks.push(Buffer.from(chunk));
+    }
+    return {status:response.status, type:response.headers.get('content-type') || '', raw:Buffer.concat(chunks)};
+  }
+
+  suspend(origin) {
+    this.suspended.add(origin);
+  }
+
+  async collect(value, {types = /^text\/html\b/i, form} = {}) {
+    const url = canonicalUrl(value);
+    const {origin, pathname} = new URL(url);
+    const policy = this.policies[origin];
+    if (!policy?.reviewedBy || !policy.reviewedAt || !policy.policyUrl || !policy.allowPublicCollection ||
+        !policy.paths?.some(path => path === pathname || path.endsWith('/') && pathname.startsWith(path))) {
+      throw new CollectionError('policy', policy?.reason || 'Collection permission has not been confirmed for this URL');
+    }
+    if (this.suspended.has(origin)) throw new CollectionError('access', 'Host stopped for this run after access restriction');
+    if (!this.robots.has(origin)) {
+      this.robots.set(origin, this.request(origin + '/robots.txt').then(response => {
+        if (response.status !== 200 || !/^text\/plain\b/i.test(response.type)) {
+          throw new CollectionError('robots', 'robots.txt unavailable or not plain text: ' + response.status);
+        }
+        return {body:new TextDecoder('utf-8', {fatal:true}).decode(response.raw), hash:sha(response.raw)};
+      }));
+    }
+    const robots = await this.robots.get(origin);
+    const rule = robotsAllowed(robots.body, url);
+    if (!rule.allowed || rule.delay > 60) throw new CollectionError('robots', 'robots.txt restriction');
+    const response = await this.request(url, {seconds:rule.delay, form});
+    if ([401, 403, 429, 503].includes(response.status)) this.suspend(origin);
+    if (![200, 404, 410].includes(response.status)) throw new CollectionError('http', 'HTTP ' + response.status);
+    if (response.status === 200 && !types.test(response.type)) {
+      throw new CollectionError('content-type', 'Unexpected resource type: ' + response.type);
+    }
+    return {...response, url, collectedAt:new Date().toISOString(), robotsHash:robots.hash, policyUrl:policy.policyUrl};
+  }
+}
