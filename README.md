@@ -4,7 +4,7 @@
 
 - **서비스 접속 URL:** [https://step-nav.vercel.app](https://step-nav.vercel.app) — Vercel Hobby 심사용 가상 데이터 데모
 - [시연 영상 — 공개 상태 및 구성](submission/final/README.md)
-- [주요 화면 캡처 — 공개 상태 및 목록](submission/final/README.md)
+- [실행 화면 — 데스크톱·모바일](#실행-화면)
 - [AI 활용 및 개발 과정](submission/AI_DEVELOPMENT_LOG.md)
 - [기술 설계](docs/ARCHITECTURE.md)
 - [테스트 및 검증 결과](submission/VERIFICATION.md) · [QA 보고서](docs/QA_REPORT.md)
@@ -27,6 +27,22 @@ StepNav는 학생지원 제도를 길찾기 방식으로 탐색하고 공식 신
 - **단계별 안내 및 재탐색:** 공식 링크, 다음 행동, 준비물과 기록 복원. 조건·기한 변경 시 대안 제시.
 - **기록 관리:** 기기 내 진행 상태 보관, 내보내기·가져오기·초기화.
 - **데이터 신뢰성:** 출처·확인일·추가 확인 항목을 표시하며 승인된 변경만 게시하는 설계.
+
+## 실행 화면
+
+### 데스크톱 · 복합 경로 비교
+
+![StepNav 데스크톱 실제 실행 화면 — 장학금 복합 경로 비교와 가상 복지 지도](docs/screenshots/desktop-composite.png)
+
+### 모바일
+
+| 내 상황 설정 | 목적지 검색 및 추천 |
+| :---: | :---: |
+| <img src="docs/screenshots/mobile-profile.png" alt="내 상황 설정" width="330"> | <img src="docs/screenshots/mobile-results.png" alt="목적지 검색 및 추천" width="330"> |
+| **단계별 안내** | **나의 경로 및 진행 기록** |
+| <img src="docs/screenshots/mobile-guidance.png" alt="단계별 안내" width="330"> | <img src="docs/screenshots/mobile-progress.png" alt="나의 경로 및 진행 기록" width="330"> |
+
+> [Vercel 심사용 데모](https://step-nav.vercel.app)를 실제 조작하여 2026-12-04에 캡처한 화면입니다. 데스크톱 1440×900, 모바일 390×844 뷰포트(터치 에뮬레이션). 자체 작성 가상 제도 및 예시 상황만 사용했으며 실제 학생 개인정보나 운영 데이터는 포함하지 않습니다.
 
 ## 시스템 아키텍처
 
