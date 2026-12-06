@@ -4,14 +4,15 @@
 //   web / worker (/ api)  what runs in production — public screen files and the reviewed operational catalog only
 //   source                everything needed to rebuild and test (includes research records and test fixtures)
 //   evidence              review screenshots and raw verification reports
-import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {PUBLIC_FILES, serviceVersion, sha256} from './public-files.mjs';
+import {bundledPublicEdition} from '../pipeline/editions.mjs';
 import {gzip, tar, untar} from './tar.mjs';
 
 const SOURCE_FILES = ['README.md','CHANGELOG.md','package.json','package-lock.json','index.html','app.js','style.css','favicon.svg','.gitignore','.nvmrc','.env.example'];
-const SOURCE_DIRS = ['backend','lib','pipeline','scripts','data','tests','docs','submission','deploy'];
+const SOURCE_DIRS = ['backend','lib','pipeline','admin','scripts','data','tests','docs','submission','deploy'];
 const EVIDENCE_DIRS = ['submission/ux-review','submission/evidence'];
 const API_FILES = ['package.json','backend/main.py','backend/router.py','backend/requirements.txt','backend/requirements.lock','data/catalog.json','data/catalog-changelog.json'];
 // Never part of a development archive: caches, evidence (packaged separately) and the contest's own form and poster.
@@ -19,7 +20,7 @@ const sourceExcluded = path => /(^|\/)(__pycache__|\.DS_Store)(\/|$)|\.pyc$|\.tm
   EVIDENCE_DIRS.some(dir => path === dir || path.startsWith(dir + '/')) || /^docs\/.*\.(pdf|png)$/i.test(path);
 
 // What must never reach a production archive. Paths first, then content markers of non-operational material.
-export const OPERATIONS_FORBIDDEN_PATHS = /(^|\/)(tests?|fixtures|pipeline|scripts|docs|submission|tmp|\.run|\.venv|node_modules|__pycache__|\.openai)(\/|$)|research-evidence|reviewed\.json|sources\.json|link-hosts\.json|relations\.json|\.env($|\.)|\.sqlite3|\.md$|\.pdf$|\.png$/;
+export const OPERATIONS_FORBIDDEN_PATHS = /(^|\/)(tests?|fixtures|pipeline|admin|scripts|docs|submission|tmp|\.run|\.venv|node_modules|__pycache__|\.openai)(\/|$)|research-evidence|reviewed\.json|sources\.json|source-survey\.json|link-hosts\.json|relations\.json|\.env($|\.)|\.sqlite3|\.md$|\.pdf$|\.png$/;
 export const OPERATIONS_FORBIDDEN_CONTENT = [
   ['synthetic test data', /synthetic-[a-z]/], ['synthetic dataset flag', /"dataset":\s*"synthetic"/],
   ['research record', /requiredUnknown|knownEligibility/], ['operator archive', /\.run\/welfare|"rawHash"|"robotsHash"/],
@@ -61,6 +62,50 @@ export function checkEarlierReleases({root = '.'} = {}) {
       : sha256(readFileSync(join(dir, file))) !== hash ? [`${file} differs from the recorded SHA-256`] : []);
     return {version:release.version, status:problems.length ? 'failed' : 'passed', files:expected.length,
       summary:problems.length ? problems.join('; ') : `${expected.length} files match the recorded SHA-256 (${release.artifacts.length} archives, SHA256SUMS, BUILD_RECORD.json)`};
+  });
+}
+
+// The contest demo is managed apart from the operating service (Phase 10). Its local copies — the repository that was
+// deployed to Vercel and the one that was submitted — are never edited from here; this only notices if they changed.
+// Local secrets and caches inside those folders are neither read nor recorded.
+const DEMO_SKIP = new Set(['.git', 'node_modules', '.venv', '.run', '.vercel', '.env.local', '.DS_Store', '__pycache__']);
+function demoFiles(dir, base = dir, out = []) {
+  for (const name of readdirSync(dir).sort()) {
+    if (DEMO_SKIP.has(name)) continue;
+    const path = join(dir, name), stat = lstatSync(path);
+    if (stat.isDirectory()) demoFiles(path, base, out); else if (stat.isFile()) out.push(path.slice(base.length + 1));
+  }
+  return out;
+}
+function gitHead(dir) {
+  try {
+    const head = readFileSync(join(dir, '.git/HEAD'), 'utf8').trim();
+    if (!head.startsWith('ref: ')) return head;
+    const ref = head.slice(5), loose = join(dir, '.git', ref);
+    if (existsSync(loose)) return readFileSync(loose, 'utf8').trim();
+    return readFileSync(join(dir, '.git/packed-refs'), 'utf8').split('\n').find(line => line.endsWith(' ' + ref))?.split(' ')[0] ?? null;
+  } catch { return null; }
+}
+/** What a demo copy is right now: the commit it is on and one hash over every working file (name and content). */
+export function demoCopyState(dir) {
+  const files = demoFiles(dir);
+  return {head:gitHead(dir), files:files.length, treeSha256:sha256(files.map(file => `${sha256(readFileSync(join(dir, file)))}  ${file}`).join('\n'))};
+}
+/**
+ * Compares the contest demo copies on this machine with scripts/demo-freeze.json.
+ * passed: same commit, same files, same bytes. failed: something changed. not run: the copy is not on this machine.
+ */
+export function checkDemoCopies({root = '.'} = {}) {
+  const path = join(root, 'scripts/demo-freeze.json');
+  if (!existsSync(path)) return [];
+  return JSON.parse(readFileSync(path, 'utf8')).copies.map(copy => {
+    const dir = join(root, copy.directory);
+    if (!existsSync(dir)) return {name:copy.name, directory:copy.directory, status:'not run', summary:`${copy.directory} is not on this machine`};
+    const now = demoCopyState(dir);
+    const problems = [now.head !== copy.head ? `commit is ${now.head?.slice(0, 12) ?? 'unknown'}, recorded ${copy.head.slice(0, 12)}` : null,
+      now.files !== copy.files ? `${now.files} files, recorded ${copy.files}` : null, now.treeSha256 !== copy.treeSha256 ? 'file contents differ from the recorded tree hash' : null].filter(Boolean);
+    return {name:copy.name, directory:copy.directory, status:problems.length ? 'failed' : 'passed',
+      summary:problems.length ? problems.join('; ') : `${now.files} files at commit ${now.head.slice(0, 12)} match the record of ${copy.recordedAt}`};
   });
 }
 
@@ -121,8 +166,60 @@ export function buildRelease({root = '.', out = null} = {}) {
   return {dir, version, dataVersion:manifest.dataVersion, mtime, manifest, artifacts};
 }
 
+/** Produce the independently distributable public package using only the public build and reviewed public data. */
+export function buildPublicRelease({root = '.', out, mtime}) {
+  const at = path => join(root, path);
+  const internal = JSON.parse(readFileSync(at('data/catalog.json'),'utf8'));
+  const {policies} = JSON.parse(readFileSync(at('data/pipeline/sources.json'),'utf8'));
+  const expected = bundledPublicEdition(internal,policies);
+  const manifestPath = at('dist-public/build-manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath,'utf8'));
+  const version = serviceVersion(root);
+  if (manifest.edition !== 'public' || manifest.version !== version || manifest.dataVersion !== expected.catalog.dataVersion) {
+    throw Error('Build the public edition for the current version before packaging');
+  }
+  const web = entriesOf(PUBLIC_FILES,{base:at('dist-public/web')});
+  const worker = readFileSync(at('dist-public/server/index.js'));
+  if (sha256(worker) !== manifest.worker.sha256) throw Error('Public Worker changed after the build');
+  for (const entry of web) {
+    if (sha256(entry.data) !== manifest.web.find(file => file.path === 'web/' + entry.name)?.sha256) {
+      throw Error('Public web asset changed after the build: ' + entry.name);
+    }
+  }
+  const dataFiles = [['data/catalog.json',expected.catalog], ['data/catalog-changelog.json',expected.changelog]];
+  for (const [name,value] of dataFiles) {
+    const text = JSON.stringify(value)+'\n';
+    if (web.find(entry => entry.name === name)?.data.toString() !== text ||
+        !worker.includes('"body":'+JSON.stringify(text))) throw Error('Public data differs from the permission-filtered edition: ' + name);
+  }
+  const match = worker.toString().match(/^const assets=(.+);$/m);
+  const assets = JSON.parse(match?.[1] ?? '{}');
+  if (Object.keys(assets).length !== web.length || web.some(entry => assets['/' + entry.name]?.body !== entry.data.toString())) {
+    throw Error('Public Worker assets differ from the public web manifest');
+  }
+  const api = API_FILES.map(name => web.find(entry => entry.name === name) ?? {name,data:readFileSync(at(name))});
+  const archives = {web, api, worker:[{name:'index.js',data:worker},{name:'build-manifest.json',data:readFileSync(manifestPath)}]};
+  mkdirSync(out,{recursive:true});
+  const artifacts = Object.entries(archives).map(([name,entries]) => {
+    const problems = inspectOperationsArchive('public-' + name,entries);
+    if (problems.length) throw Error(problems.join('\n'));
+    const packed = gzip(tar(entries,{mtime}));
+    const restored = untar(packed);
+    if (restored.length !== entries.length || restored.some(item => !entries.some(entry => entry.name === item.name && entry.data.equals(item.data)))) {
+      throw Error('Public archive verification failed: ' + name);
+    }
+    const file = `stepnav-${version}-public-${name}.tar.gz`;
+    writeFileSync(join(out,file),packed);
+    return {file, bytes:packed.length, sha256:sha256(packed), files:entries.length};
+  });
+  writeFileSync(join(out,'SHA256SUMS'),artifacts.map(a => `${a.sha256}  ${a.file}`).join('\n')+'\n');
+  return {edition:'public', programs:expected.included.length, withheld:expected.withheld.length, artifacts};
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const release = buildRelease();
+  const publicRelease = buildPublicRelease({out:join(release.dir,'public'),mtime:release.mtime});
+  console.log(`Public edition: ${publicRelease.programs} programs in ${release.dir}/public`);
   for (const a of release.artifacts) console.log(`${a.sha256}  ${a.file}  (${a.kind}, ${a.files} files, ${a.bytes} bytes)`);
   console.log(`Release package for ${release.version} written to ${release.dir}. Nothing was uploaded or deployed.`);
 }

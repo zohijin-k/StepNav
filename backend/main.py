@@ -101,7 +101,10 @@ async def headers(request, call_next):
 @app.get('/api/health')
 def health():
     data=read_catalog()
-    return {'status':'ok','service':'stepnav','version':VERSION,'environment':ENVIRONMENT,'storage':'sqlite','programs':sum(not p.get('retired') for p in data['programs']),'schools':len(data['schools']),'profileStorage':'browser-only','generatedAI':False,'dataVersion':data['dataVersion'],'relations':len(data.get('relations',[])),'router':router.ROUTER_VERSION,'dataset':data.get('dataset'),'updatedAt':data['updatedAt']}
+    # Phase 8: when the published data last changed. Entries recorded before publication times existed give None.
+    try: published=json.loads(CHANGELOG.read_text(encoding='utf-8'))['entries'][-1].get('publishedAt')
+    except (OSError, ValueError, LookupError): published=None
+    return {'dataPublishedAt':published,'status':'ok','service':'stepnav','version':VERSION,'environment':ENVIRONMENT,'storage':'sqlite','programs':sum(not p.get('retired') for p in data['programs']),'schools':len(data['schools']),'profileStorage':'browser-only','generatedAI':False,'dataVersion':data['dataVersion'],'relations':len(data.get('relations',[])),'router':router.ROUTER_VERSION,'dataset':data.get('dataset'),'updatedAt':data['updatedAt']}
 
 @app.get('/api/catalog')
 def catalog(): return read_catalog()
@@ -113,7 +116,7 @@ def schools(): return read_catalog()['schools']
 def programs(school_id: str='jbnu', category: str|None=None, q: str=Query(default='', max_length=180)):
     data=read_catalog()
     if school_id not in {s['id'] for s in data['schools']}: raise HTTPException(404,'학교를 찾을 수 없습니다.')
-    items=[p for p in data['programs'] if not p.get('retired') and p['schoolId']==school_id and (not category or p['category']==category)]
+    items=[p for p in data['programs'] if not p.get('retired') and router.program_in_school(p, school_id) and (not category or p['category']==category)]
     if q: items=[p for p in items if q.casefold() in ' '.join([p['title'],p['summary'],*p['tags']]).casefold()]
     return {'items':items,'total':len(items)}
 
@@ -129,6 +132,10 @@ class Profile(BaseModel):
     enrollment: Literal['','enrolled','leave','graduate']=''
     year: Literal['','1','2','3','4','5']=''
     major: str=Field(default='',max_length=50)
+    residence: Literal['','52000','52110','52130','52140','52180','52190','52210','52710','52720',
+                       '52730','52740','52750','52770','52790','52800','outside']=''
+    age: int|None=Field(default=None,ge=0,le=120,strict=True)
+    employment: Literal['','employed','unemployed','self-employed']=''
     interests: list[str]=Field(default_factory=list,max_length=6)
 
 class EvaluationRequest(BaseModel):
@@ -153,6 +160,29 @@ def boundary(value, end=False):
         return datetime.fromisoformat(value)
     return datetime.combine(date.fromisoformat(value), time(23, 59, 59, 999000) if end else time(), KST)
 
+def policy_conditions(policy, profile):
+    facts = router.regional_profile(profile)
+    conditions = []
+    def condition(field, matches, missing, passed, failed):
+        state, code, message = ('unknown', 'missing_input', missing) if matches is None else (
+            ('eligible', 'allowed_value', passed) if matches else ('ineligible', 'excluded_value', failed))
+        conditions.append({'field':field,'state':state,'code':code,'message':message})
+
+    regions, residence = policy.get('residence'), facts.get('residence')
+    if isinstance(regions, list):
+        matches = residence in regions or bool(residence and residence.startswith('52') and '52000' in regions)
+        condition('residence', None if not residence or residence == '52000' and not matches else matches,
+                  '거주 시·군을 확인해 주세요.', '공식 거주지 조건과 맞아요.', '공식 거주지 조건과 달라요.')
+    ages, age = policy.get('age'), facts.get('age')
+    if isinstance(ages, dict):
+        condition('age', None if age is None else ages['min'] <= age <= ages['max'], '만 나이를 입력해 주세요.',
+                  '공식 연령 범위에 해당해요.', f"공식 연령 범위는 만 {ages['min']}~{ages['max']}세예요.")
+    employment = facts.get('employment')
+    if policy.get('employment') in router.EMPLOYMENT_CODES:
+        condition('employment', None if employment in (None, 'self-employed') else employment == policy['employment'],
+                  '공식 취업 상태 기준을 확인해 주세요.', '공식 취업 상태 조건과 맞아요.', '공식 취업 상태 조건과 달라요.')
+    return conditions
+
 def evaluate(item, profile, now=None):
     now = (now or datetime.now(KST)).astimezone(KST)
     now = now.replace(microsecond=now.microsecond // 1000 * 1000)
@@ -160,6 +190,7 @@ def evaluate(item, profile, now=None):
     for rule in item.get('rules', []):
         state, code, message = rule_outcome(rule, profile.get(rule['field']))
         conditions.append({'field':rule['field'], 'state':state, 'code':code, 'message':message})
+    conditions.extend(policy_conditions(item.get('policy', {}), profile))
     if item.get('reviewNote'):
         conditions.append({'field':None, 'state':'unknown', 'code':'official_review', 'message':item['reviewNote']})
     def messages(state):
@@ -169,8 +200,9 @@ def evaluate(item, profile, now=None):
     conflicts = messages('ineligible')
     eligibility = 'ineligible' if conflicts else 'unknown' if missing or not conditions else 'eligible'
     opening, cutoff = boundary(item.get('opensAt')), boundary(item.get('deadline'), end=True)
-    days = (cutoff.astimezone(KST).date() - now.date()).days if cutoff and not item.get('retired') else None
-    closed = bool(item.get('retired') or cutoff and now > cutoff)
+    announced_closed = item.get('policy',{}).get('applicationStatus') == 'closed'
+    days = (cutoff.astimezone(KST).date() - now.date()).days if cutoff and not item.get('retired') and not announced_closed else None
+    closed = bool(item.get('retired') or announced_closed or cutoff and now > cutoff)
     upcoming = bool(not closed and opening and now < opening)
     availability = 'closed' if closed else 'upcoming' if upcoming else 'open' if opening or cutoff else 'unverified'
     status = availability if closed or upcoming else {'eligible':'matched','unknown':'check','ineligible':'ineligible'}[eligibility]
@@ -187,8 +219,8 @@ def evaluate_profile(body: EvaluationRequest):
     data=read_catalog()
     item=next((p for p in data['programs'] if p['id']==body.programId),None)
     if item is None: raise HTTPException(404,'제도를 찾을 수 없습니다.')
-    if body.profile.schoolId!=item['schoolId']: raise HTTPException(422,'학교와 제도의 소속이 다릅니다.')
-    school=next(s for s in data['schools'] if s['id']==item['schoolId'])
+    if body.profile.schoolId not in {s['id'] for s in data['schools']} or not router.program_in_school(item, body.profile.schoolId): raise HTTPException(422,'학교와 제도의 소속이 다릅니다.')
+    school=next(s for s in data['schools'] if s['id']==body.profile.schoolId)
     options=school.get('profileFields',{}).get('major',{}).get('options',[])
     if body.profile.major and body.profile.major not in {v[0] for v in options}:
         raise HTTPException(422,'학교의 전공·모집 구분을 확인해 주세요.')
@@ -240,6 +272,10 @@ class PreviousProfile(BaseModel):
     enrollment: Literal['','enrolled','leave','graduate']=''
     year: Literal['','1','2','3','4','5']=''
     major: str=Field(default='',max_length=50)
+    residence: Literal['','52000','52110','52130','52140','52180','52190','52210','52710','52720',
+                       '52730','52740','52750','52770','52790','52800','outside']=''
+    age: int|None=Field(default=None,ge=0,le=120,strict=True)
+    employment: Literal['','employed','unemployed','self-employed']=''
 
 class PreviousJourney(BaseModel):
     model_config=ConfigDict(extra='forbid')

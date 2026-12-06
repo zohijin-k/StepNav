@@ -1,0 +1,15 @@
+# StepNav 서버 밖 백업 (Phase 11). 서버의 /etc/systemd/system/ 에 복사합니다. 경로(/opt/stepnav)는 소스를 둔 곳으로 바꾸세요.
+# 실제 서버에서는 실행해 보지 않았습니다(이 기기의 Docker 에서 스크립트만 검증). 처음 한 번은 손으로 실행해 결과를 확인하세요:
+#   sudo systemctl start stepnav-offsite-backup.service && journalctl -u stepnav-offsite-backup.service -n 20
+[Unit]
+Description=StepNav off-host backup (encrypted copy to object storage)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/stepnav/deploy/offsite-backup.sh
+Environment=STEPNAV_OFFSITE_ENV=/etc/stepnav/offsite.env
+Environment=STEPNAV_COMPOSE_ENV=/opt/stepnav/deploy/stepnav.env
+TimeoutStartSec=30min

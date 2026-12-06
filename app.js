@@ -1,28 +1,31 @@
-import {analyzeSituation, applicationPeriod, buildRoute, capturePurpose, evaluate, findDestination, nextStep, recommend, reroute, restorePurpose, searchKey, searchProfile, sourceFreshness, STALE_AFTER_DAYS, todayKST} from './lib/engine.js';
+import {REGION_OPTIONS, EMPLOYMENT_OPTIONS, POLICY_SCOPES, policyScope, programInSchool, regionalProfile, analyzeSituation, applicationPeriod, buildRoute, capturePurpose, evaluate, findDestination, nextStep, recommend, reroute, restorePurpose, searchKey, searchProfile, sourceFreshness, STALE_AFTER_DAYS, todayKST} from './lib/engine.js';
 import {assertCatalog} from './lib/catalog.js';
 import {RECORD_VERSION, activateJourney, activeJourneyOf, completedIndexes, localJourneyFields, localNavigationFields, mergeJourneys, mergeNavigation, navigationRecord, portableJourneys, portableNavigation, removeJourney, restoreJourneys, restoreNavigation, saveJourney, transitionNavigation} from './lib/navigation.js';
 import {createWelfareMap} from './lib/welfare-map.js';
 import {OFFICIAL_NOTICE, STRATEGIES, journeySnapshot, planWelfareRoutes, progressOf, replanWelfareRoute} from './lib/welfare-router.js';
-import {assertChangelog, describeEntry, programHistory} from './lib/changelog.js';
+import {assertChangelog, describeEntry, diffCatalogs, formatPublication, lastPublication, programHistory} from './lib/changelog.js';
 const paths={route:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16"/>',compass:'<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',wallet:'<path d="M20 8V5H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h15V8H5a1 1 0 0 1 0-2"/><path d="M20 12h-5v4h5"/>',heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',book:'<path d="M3 4h6a4 4 0 0 1 3 1.5A4 4 0 0 1 15 4h6v15h-6a4 4 0 0 0-3 1.5A4 4 0 0 0 9 19H3zM12 6v14"/>',sparkles:'<path d="m12 3 2.8 6.2L21 12l-6.2 2.8L12 21l-2.8-6.2L3 12l6.2-2.8ZM20 2v4m-2-2h4"/>',cap:'<path d="m2 8 10-5 10 5-10 5zM6 10v7c4 3 8 3 12 0v-7M22 8v8"/>',building:'<path d="M3 21V7l9-4 9 4v14ZM8 21v-5h8v5M7 8h1m8 0h1M7 12h1m8 0h1"/>',bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',sliders:'<path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h2m4 0h10M9 3v6m4 0v6m-7 0v6"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',check:'<path d="m5 12 4 4L19 6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',shield:'<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/><path d="m8 12 3 3 5-6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2"/>',flag:'<path d="M5 21V3h14l-3 4 3 4H5"/>',external:'<path d="M14 4h6v6m0-6-8 8m6 1v6H5V6h6"/>',back:'<path d="m14 6-6 6 6 6"/>',file:'<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8m-8 4h6"/>',download:'<path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4"/>',print:'<path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6z"/>'};
 const icon=(name)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||paths.compass}</svg>`;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id), content=$('page-content');
 const storageKey='stepnav-v2';
+const policyLink=p=>p.policy?.officialUrl&&p.policy.officialUrl!=='Unknown'?p.policy.officialUrl:p.source;
 let catalog, storageAvailable=true, toastTimer;
 let state={profile:{schoolId:'jbnu',interests:[]},saved:[],navigation:{},lastRoute:null};
-let view='home', routeId=null, query='', category='all', includeClosed=false, onlyMatched=false, journeyFilter='all', expandedStep=null, returnView='catalog', destinationQuery='', selectedId=null, mapOverview=false, showAllResults=false, filterExpanded=false;
+let view='home', routeId=null, query='', category='all', scope='all', includeClosed=false, onlyMatched=false, journeyFilter='all', expandedStep=null, returnView='catalog', destinationQuery='', selectedId=null, mapOverview=false, showAllResults=false, filterExpanded=false;
 let routeMode='detail', rerouting=false;
 let planGoal=null, planRouteId=null, planFocus='balanced', activePlan=null;
-try{const raw=JSON.parse(localStorage.getItem(storageKey));if(raw&&typeof raw==='object'){const profile=raw.profile||{};state={...state,...raw,profile:{schoolId:typeof profile.schoolId==='string'?profile.schoolId.slice(0,50):'jbnu',enrollment:['enrolled','leave','graduate'].includes(profile.enrollment)?profile.enrollment:'',year:['1','2','3','4','5'].includes(profile.year)?profile.year:'',major:typeof profile.major==='string'?profile.major.slice(0,50):'',interests:Array.isArray(profile.interests)?profile.interests:[]}};}}catch{storageAvailable=false;}
-const hasProfile=()=>Boolean(state.profile.enrollment||state.profile.year||state.profile.major||state.profile.interests.length);
+try{const raw=JSON.parse(localStorage.getItem(storageKey));if(raw&&typeof raw==='object'){const profile=raw.profile||{};state={...state,...raw,profile:{schoolId:typeof profile.schoolId==='string'?profile.schoolId.slice(0,50):'jbnu',enrollment:['enrolled','leave','graduate'].includes(profile.enrollment)?profile.enrollment:'',year:['1','2','3','4','5'].includes(profile.year)?profile.year:'',major:typeof profile.major==='string'?profile.major.slice(0,50):'',interests:Array.isArray(profile.interests)?profile.interests:[],...regionalProfile(profile)}};}}catch{storageAvailable=false;}
+const hasProfile=()=>Boolean(state.profile.enrollment||state.profile.year||state.profile.major||Object.keys(regionalProfile(state.profile)).length||state.profile.interests.length);
 const effectiveProfile=()=>searchProfile(catalog,state.profile,query);
 const welfareText=value=>value==='Unknown'?'공식 안내에서 확인해 주세요.':value;
 const catOf=p=>catalog.categories.find(c=>c.id===p.category);
 const programById=id=>catalog.programs.find(p=>p.id===id);
 const currentSchool=()=>catalog.schools.find(s=>s.id===state.profile.schoolId)||catalog.schools[0];
-const currentPrograms=()=>catalog.programs.filter(p=>!p.retired&&p.schoolId===currentSchool().id);
-const savedHere=()=>state.saved.filter(id=>programById(id)?.schoolId===currentSchool().id);
+const here=p=>Boolean(p&&programInSchool(p,currentSchool().id));
+const currentPrograms=()=>catalog.programs.filter(p=>!p.retired&&here(p));
+const savedHere=()=>state.saved.filter(id=>here(programById(id)));
+const hasRegionalData=()=>catalog.programs.some(p=>p.policy?.scope==='regional'&&!p.retired&&here(p));
 const recordFor=p=>navigationRecord(state.navigation,p);
 const completedFor=p=>completedIndexes(p,recordFor(p));
 const startedFor=p=>recordFor(p).phase!=='ready';
@@ -57,9 +60,9 @@ function setTheme(theme){
 }
 
 function fillIcons(parent=document){parent.querySelectorAll('[data-icon]').forEach(n=>n.innerHTML=icon(n.dataset.icon));}
-function profileLabel(profile=state.profile){return [({enrolled:'재학 중',leave:'휴학 중',graduate:'졸업생'})[profile.enrollment],profile.year?`${profile.year==='5'?'5학년 이상':`${profile.year}학년`}`:''].filter(Boolean).join(' · ')||'내 상황 미설정';}
+function profileLabel(profile=state.profile){return [({enrolled:'재학 중',leave:'휴학 중',graduate:'졸업생'})[profile.enrollment],profile.year?`${profile.year==='5'?'5학년 이상':`${profile.year}학년`}`:'',REGION_OPTIONS.find(([id])=>id===profile.residence)?.[1],profile.age!=null?`만 ${profile.age}세`:'',EMPLOYMENT_OPTIONS.find(([id])=>id===profile.employment)?.[1]].filter(Boolean).join(' · ')||'내 상황 미설정';}
 function profileSummary(profile){
-  if(profile.enrollment||profile.year)return profileLabel(profile);
+  if(profile.enrollment||profile.year||Object.keys(regionalProfile(profile)).length)return profileLabel(profile);
   if(profile.interests?.length)return `관심 분야 ${profile.interests.length}개`;
   return profile.major?'전공·모집 구분 설정됨':'내 상황 미설정';
 }
@@ -176,7 +179,7 @@ if(window.ResizeObserver){
 
 function selectedProgram(){
   const p=programById(selectedId);
-  return p?.schoolId===currentSchool().id?p:null;
+  return here(p)?p:null;
 }
 
 function alternativeRoutes(program,purpose,filters={}){
@@ -184,14 +187,14 @@ function alternativeRoutes(program,purpose,filters={}){
 }
 function currentReroute(){
   const origin=rerouting&&programById(rerouting.fromId);
-  if(origin?.schoolId!==currentSchool().id)return null;
+  if(!here(origin))return null;
   const result=alternativeRoutes(origin,rerouting.purpose,{category,onlyMatched});
   return recordFor(origin).routeChanged&&result.reason==='requested'
     ?{...result,label:'공식 안내가 변경돼 대안 경로를 다시 찾고 있어요.'}:result;
 }
 function discoveryItems(){
   return currentReroute()?.candidates ?? recommend(catalog,{
-    profile:state.profile,query,destination:destinationQuery,category,includeClosed,onlyMatched,now:new Date()
+    profile:state.profile,query,destination:destinationQuery,category,scope,includeClosed,onlyMatched,now:new Date()
   });
 }
 // Programs hidden only because their official period is over (shown on request, never silently).
@@ -230,7 +233,7 @@ function renderMap(){
   const comparing=mode==='compare'&&hasSearch();
   const saved=savedHere().map(programById);
   const routeFromSaved=view==='journeys'||view==='route'&&returnView==='journeys';
-  const exploring=!routeFromSaved&&(query||destinationQuery||category!=='all'||onlyMatched||includeClosed);
+  const exploring=!routeFromSaved&&(query||destinationQuery||category!=='all'||scope!=='all'||onlyMatched||includeClosed);
   const visible=mode==='guide'?[]:routeFromSaved?saved.filter(p=>category==='all'||p.category===category):exploring?displayedItems():currentPrograms();
   const selected=comparing&&!visible.some(p=>p.id===pinned?.id)?null:pinned;
   const choices=routeFromSaved||exploring?visible:recommend(catalog,{profile:state.profile,category:selected?.category,now:new Date()});
@@ -283,6 +286,7 @@ function card(p,index){
     </div>
     <div class="program-meta">
       <span class="category-name ${esc(c.id)}">${esc(c.name)}</span>
+      ${hasRegionalData()&&POLICY_SCOPES[policyScope(p)]?`<span class="policy-scope">${POLICY_SCOPES[policyScope(p)]}</span>`:''}
       <span class="status-text ${e.status}">${esc(e.label)}</span>
       ${p.deadline&&e.availability==='open'?`<span class="status-text ${d.days<=7?'check':''}">${esc(d.label)}</span>`:''}
       ${comparing?`<span>${p.steps.length}단계</span>`:''}
@@ -318,11 +322,11 @@ function filters(){
 }
 function filterRow(){
   const count=Number(onlyMatched)+Number(includeClosed&&!rerouting);
-  return `<details class="advanced-filters" ${filterExpanded?'open':''}><summary>필터${count?` (${count})`:''}${icon('down')}</summary><div class="filter-options"><label><input type="checkbox" id="only-matched" ${onlyMatched?'checked':''}>조건이 일치하는 제도만</label>${rerouting?'':`<label><input type="checkbox" id="include-closed" ${includeClosed?'checked':''}>모집이 마감된 제도 포함</label>`}</div></details>`;
+  return `<details class="advanced-filters" ${filterExpanded?'open':''}><summary>필터${count?` (${count})`:''}${icon('down')}</summary><div class="filter-options">${hasRegionalData()&&!rerouting?`<label for="policy-scope">지원 범위 <select id="policy-scope"><option value="all">전체</option>${Object.entries(POLICY_SCOPES).map(([id,label])=>`<option value="${id}" ${scope===id?'selected':''}>${label}</option>`).join('')}</select></label>`:''}<label><input type="checkbox" id="only-matched" ${onlyMatched?'checked':''}>조건이 일치하는 제도만</label>${rerouting?'':`<label><input type="checkbox" id="include-closed" ${includeClosed?'checked':''}>모집이 마감된 제도 포함</label>`}</div></details>`;
 }
 function resumeBanner(){
   const p=programById(state.lastRoute);
-  if(!p||p.schoolId!==currentSchool().id||!state.saved.includes(p.id))return '';
+  if(!p||!here(p)||!state.saved.includes(p.id))return '';
   const plan=planFor(p);
   return `<section class="resume-banner">${icon('bookmark')}<div><strong>${esc(p.title)}</strong><small>${plan.confirmed?'모든 단계 확인 완료':plan.gate?esc(plan.gateLabel):`다음 단계 · ${esc(plan.current.title)}`}</small></div><button class="text-button" data-action="resume-route" data-id="${esc(p.id)}">${plan.confirmed||plan.gate?'경로 보기':'이어가기'}</button></section>`;
 }
@@ -481,9 +485,10 @@ function tripInfo(p,e){
       </details>
       <details class="info-panel">
         <summary>공식 자료·확인일·변경 이력</summary>
-        <a class="source-link" href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">${esc(p.publisher)} 공식 안내 ${icon('external')}</a>
+        <a class="source-link" href="${esc(policyLink(p))}" target="_blank" rel="noopener noreferrer">${esc(p.publisher)} 공식 안내 ${icon('external')}</a>
         <p class="source-excerpt">${esc(p.sourceSummary)}</p><p class="subtle-copy">자료 확인일 ${esc(p.checkedAt)}${sourceFreshness(p.checkedAt,new Date()).stale?` <span class="status-text check">· 확인 후 ${sourceFreshness(p.checkedAt,new Date()).days}일 경과</span>`:''}</p>
-        ${p.welfare?.references?.length?`<ul class="document-list">${p.welfare.references.map((href,index)=>`<li><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${index===0?'학교 공지':'공식 재단 공지'} ${icon('external')}</a></li>`).join('')}</ul>`:''}
+        ${p.welfare?.references?.length?`<ul class="document-list">${p.welfare.references.map((href,index)=>`<li><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${p.policy?'관련 공식 공지':index===0?'학교 공지':'공식 재단 공지'} ${icon('external')}</a></li>`).join('')}</ul>`:''}
+        ${p.policy?`<p class="subtle-copy">${esc(POLICY_SCOPES[policyScope(p)]??'지원 범위 확인 필요')} · ${p.policy.documentType==='annual-guide'?'연간 계획':p.policy.documentType==='notice'?'회차별 공고':'공식 API'} · ${esc(p.policy.license)} <a href="${esc(p.policy.termsUrl)}" target="_blank" rel="noopener noreferrer">이용 조건</a></p>`:''}
         ${p.notice?`<p class="subtle-copy">${esc(p.notice)}</p>`:''}
         <h3 class="history-heading">변경 이력</h3>
         <div id="program-history" class="data-history" data-program="${esc(p.id)}" aria-busy="true" aria-live="polite"><p class="subtle-copy">변경 이력 불러오는 중</p></div>
@@ -532,7 +537,7 @@ function routePlan(p,plan){
     <div class="trip-start">
       <button class="button primary" data-action="start-guidance" data-id="${esc(p.id)}" ${blocked?'disabled hidden':''}>${changed?'변경된 경로로 이어가기':startedFor(p)?'안내 이어가기':'단계 안내 시작'}</button>
       ${alternatives?`<button class="button ${blocked?'primary':'subtle'}" data-action="reroute">대안 경로 찾기${alternatives.candidates.length?` (${alternatives.candidates.length}개)`:''}</button>`:''}
-      <a class="button link-button application-shortcut" href="${esc(blocked||!hasApply?p.source:p.apply)}" target="_blank" rel="noopener noreferrer">${blocked||!hasApply?'공식 안내':'공식 신청처'} ${icon('external')}</a>
+      <a class="button link-button application-shortcut" href="${esc(blocked||!hasApply?policyLink(p):p.apply)}" target="_blank" rel="noopener noreferrer">${blocked||!hasApply?'공식 안내':'공식 신청처'} ${icon('external')}</a>
     </div>
     <button class="trip-origin" data-action="profile"><span>출발지</span><strong>${esc(profileSummary(state.profile))}</strong><span>수정</span></button>
   </div>`;
@@ -596,7 +601,7 @@ function discoveryGoal(){
 // Composite journeys belong to the school of their programs; only the current school's journeys are shown.
 function journeyHere(j){
   const known=j?.stops?.map(programById).filter(Boolean)||[];
-  return known.length>0&&known.every(p=>p.schoolId===currentSchool().id);
+  return known.length>0&&known.every(here);
 }
 const activeJourney=()=>{const j=activeJourneyOf(state);return journeyHere(j)?j:null;};
 const journeysHere=()=>(state.journeys||[]).filter(journeyHere);
@@ -663,7 +668,7 @@ function planStop(stop,route,last){
     <div class="plan-stop-body">
       <p class="plan-stop-role">${esc(role)}</p>
       <h3><button class="card-title" data-action="route" data-id="${esc(stop.programId)}">${esc(stop.title)}</button></h3>
-      <p class="plan-stop-meta"><span class="status-text ${tone}">${esc(label)}</span><span>${esc(stop.deadline.days!==null?`마감 ${stop.deadline.label}`:stop.deadline.label)}</span><span>${stop.steps}단계</span>${stop.leadDays?`<span>최소 ${stop.leadDays}일 전 예약</span>`:''}</p>
+      <p class="plan-stop-meta"><span class="status-text ${tone}">${esc(label)}</span>${hasRegionalData()&&POLICY_SCOPES[policyScope(programById(stop.programId))]?`<span class="policy-scope">${POLICY_SCOPES[policyScope(programById(stop.programId))]}</span>`:''}<span>${esc(stop.deadline.days!==null?`마감 ${stop.deadline.label}`:stop.deadline.label)}</span><span>${stop.steps}단계</span>${stop.leadDays?`<span>최소 ${stop.leadDays}일 전 예약</span>`:''}</p>
       <p class="plan-stop-progress">StepNav 확인 ${stop.progress.confirmed}/${stop.progress.total}단계 · 공식 접수·결과 미확인</p>
       ${current&&stop.progress.nextStepTitle?`<p class="plan-next-action"><span>다음 행동</span> ${esc(stop.progress.nextStepTitle)}</p>`:''}
       <ul class="plan-reasons">${stop.reasons.slice(0,3).map(r=>`<li>${esc(r.label)}</li>`).join('')}</ul>
@@ -735,7 +740,7 @@ function renderPlan(){
         <div><dt>최종 목표</dt><dd>${esc(title(route.position.goal))}</dd></div>
       </dl>
       <ol class="plan-stops">${route.stops.map((stop,i)=>planStop(stop,route,i===route.stops.length-1)).join('')}</ol>
-      ${route.warnings.length?`<ul class="plan-warnings route-level">${route.warnings.map(w=>`<li class="${w.certainty}">${certaintyBadge(w.certainty)}<span>${esc(w.label)} <a href="${esc(w.source)}" target="_blank" rel="noopener noreferrer">근거 ${icon('external')}</a></span></li>`).join('')}</ul>`:''}
+      ${route.warnings.length?`<ul class="plan-warnings route-level">${route.warnings.map(w=>`<li class="${w.certainty}">${certaintyBadge(w.certainty)}<span>${esc(w.label)} ${w.source?`<a href="${esc(w.source)}" target="_blank" rel="noopener noreferrer">근거 ${icon('external')}</a>`:''}</span></li>`).join('')}</ul>`:''}
     </section>
     <div class="plan-start"><button class="button primary" data-action="start-journey" ${route.position.current?'':'disabled'}>${continuing?'복합 경로 안내 이어가기':'이 경로로 안내 시작'}</button></div>`
     :empty('연결할 수 있는 경로가 없어요','아래 제외 사유를 확인하거나 다른 목적지를 검색해 주세요.','다시 검색하기','home')}
@@ -862,7 +867,7 @@ function storeEntry(patch={}){
   const entry={
     id:previous?.id||nextEntryId(),
     ...previous,
-    hash:screenHash(),query,category,includeClosed,onlyMatched,journeyFilter,showAllResults,destinationQuery,filterExpanded,expandedStep,mapOverview,
+    hash:screenHash(),query,category,scope,includeClosed,onlyMatched,journeyFilter,showAllResults,destinationQuery,filterExpanded,expandedStep,mapOverview,
     returnView,routeMode,rerouting,selectedId,planGoal,planRouteId,planFocus,
     ...patch
   };
@@ -880,7 +885,7 @@ function navigate(name,id,{browseCategory=category,step=null,search=null,guidanc
   }
   const target=name==='route'?programById(id):null;
   const selectionChanged=target&&selectedId!==target.id;
-  const discovery={query,destinationQuery,category:browseCategory,includeClosed,onlyMatched,filterExpanded,showAllResults,selectedId,rerouting};
+  const discovery={query,destinationQuery,category:browseCategory,scope,includeClosed,onlyMatched,filterExpanded,showAllResults,selectedId,rerouting};
   const context=name==='route'
     ?{...discovery,...search,selectedId:id,routeMode:guidance?'guide':'detail',returnView:leaving==='route'?returnView:leaving,hasOrigin:leaving!=='route'||historyEntry()?.hasOrigin,expandedStep:step}
     :name==='journeys'?{selectedId}
@@ -891,7 +896,7 @@ function navigate(name,id,{browseCategory=category,step=null,search=null,guidanc
   }
   if(name==='route'&&view==='route'&&routeId===id){
     if(context.routeMode==='detail')pauseRoute(target);
-    ({query,destinationQuery,category,includeClosed,onlyMatched,filterExpanded,showAllResults,routeMode,rerouting}=context);
+    ({query,destinationQuery,category,scope,includeClosed,onlyMatched,filterExpanded,showAllResults,routeMode,rerouting}=context);
     expandedStep=step;
     storeEntry();
     render({focus:true});
@@ -911,12 +916,12 @@ function readHash({restoreScroll=false}={}){
   try{routeId=view==='route'?decodeURIComponent(parts[1]||''):null;}
   catch{routeId=null;}
   const target=programById(routeId);
-  ({query='',destinationQuery='',category='all',includeClosed=false,onlyMatched=false,journeyFilter='all',showAllResults=false,filterExpanded=false,returnView='catalog',expandedStep=null,mapOverview=false,selectedId=null,rerouting=false,planGoal=null,planRouteId=null,planFocus='balanced',routeMode=target&&recordFor(target).phase==='active'?'guide':'detail'}=entry);
+  ({query='',destinationQuery='',category='all',scope='all',includeClosed=false,onlyMatched=false,journeyFilter='all',showAllResults=false,filterExpanded=false,returnView='catalog',expandedStep=null,mapOverview=false,selectedId=null,rerouting=false,planGoal=null,planRouteId=null,planFocus='balanced',routeMode=target&&recordFor(target).phase==='active'?'guide':'detail'}=entry);
   if(previous&&(previous.id!==target?.id||routeMode==='detail'))pauseRoute(previous);
   if(rerouting&&!programById(rerouting.fromId))rerouting=false;
-  const fromDifferentSchool=target&&target.schoolId!==state.profile.schoolId;
+  const fromDifferentSchool=target&&!programInSchool(target,state.profile.schoolId);
   if(fromDifferentSchool){
-    state.profile={schoolId:target.schoolId,interests:[]};
+    state.profile={schoolId:target.schoolId,interests:[],...regionalProfile(state.profile)};
     saveState();
     toast('이 경로의 학교로 이동했어요.');
   }
@@ -996,7 +1001,7 @@ function updateProfileRows(){
 function populateProfile(){
   const form=$('profile-form');
   renderMajorOptions(state.profile.schoolId,state.profile.major);
-  for(const key of ['schoolId','enrollment','year','major'])form.elements.namedItem(key).value=state.profile[key]||'';
+  for(const key of ['schoolId','enrollment','year','major','residence','age','employment'])form.elements.namedItem(key).value=state.profile[key]??'';
   form.querySelectorAll('[name="interests"]').forEach(i=>i.checked=state.profile.interests.includes(i.value));
   updateProfileRows();
 }
@@ -1022,6 +1027,7 @@ function closeProfileChoice(){
 function toggleSave(id){if(!programById(id))return;const marked=state.saved.includes(id);state.saved=marked?state.saved.filter(v=>v!==id):[...state.saved,id];saveState();if(storageAvailable)toast(marked?'경로 저장을 해제했어요.':'나의 경로에 저장했어요.');if(view==='journeys')render();else{document.querySelectorAll(`[data-action="save"][data-id="${id}"]`).forEach(b=>{b.setAttribute('aria-pressed',String(!marked));b.setAttribute('aria-label',`${programById(id).title} ${marked?'경로 저장':'저장 해제'}`);});}}
 function resetResultFilters(){
   category='all';
+  scope='all';
   onlyMatched=false;
   includeClosed=false;
   filterExpanded=false;
@@ -1631,7 +1637,8 @@ document.addEventListener('submit',event=>{
       return;
     }
     const changedSchool=schoolId!==state.profile.schoolId;
-    state.profile={schoolId,enrollment:String(data.get('enrollment')),year:String(data.get('year')),major:String(data.get('major')),interests:data.getAll('interests')};
+    state.profile={schoolId,enrollment:String(data.get('enrollment')),year:String(data.get('year')),major:String(data.get('major')),interests:data.getAll('interests'),...regionalProfile({residence:data.get('residence'),
+      age:data.get('age')===''?undefined:Number(data.get('age')),employment:data.get('employment')})};
     saveState();
     closeSheet();
     if(changedSchool){
@@ -1676,9 +1683,10 @@ document.addEventListener('change',event=>{
   const target=event.target;
   if(target.name==='schoolId')renderMajorOptions(target.value);
   if(target.matches('#profile-form select'))updateProfileRows();
-  if(target.id==='only-matched'||target.id==='include-closed'){
+  if(['only-matched','include-closed','policy-scope'].includes(target.id)){
     if(target.id==='only-matched')onlyMatched=target.checked;
-    else includeClosed=target.checked;
+    else if(target.id==='include-closed')includeClosed=target.checked;
+    else scope=target.value;
     filterExpanded=true;
     syncSearchState();
     $(target.id)?.focus({preventScroll:true});
@@ -1702,7 +1710,7 @@ window.addEventListener('hashchange',onHistoryChange);
 themeMedia?.addEventListener?.('change',syncTheme);
 fillIcons();
 syncTheme();
-const retiredHere=()=>catalog.programs.filter(p=>p.retired&&p.schoolId===currentSchool().id).length;
+const retiredHere=()=>catalog.programs.filter(p=>p.retired&&here(p)).length;
 function renderAbout(){
   const setting=document.documentElement.dataset.theme||'';
   $('about-content').innerHTML=`<section class="about-section">
@@ -1712,7 +1720,7 @@ function renderAbout(){
       <p>${esc(currentSchool().name)} 주요 제도 ${currentPrograms().length}개를 안내해요. 입력한 상황을 공식 자료에 공개된 조건과 비교하고, 신청 가능 여부와 처리 결과는 학교 공식 서비스에서 확인할 수 있어요.</p>
       <p>제도별 신청 정보에서 공식 자료와 확인일을 볼 수 있어요. 복지 지도는 신청 순서를 표현하는 가상 지도예요.</p>
     </section><section class="about-section"><h3>데이터 출처와 변경 이력</h3>
-      <dl class="facts-list"><div><dt>데이터 버전</dt><dd>${esc(catalog.dataVersion)}</dd></div><div><dt>최종 갱신</dt><dd>${esc(catalog.updatedAt)}${sourceFreshness(catalog.updatedAt,new Date()).stale?` <span class="status-text check">· ${sourceFreshness(catalog.updatedAt,new Date()).days}일 경과</span>`:''}</dd></div><div><dt>수록 제도</dt><dd>${currentPrograms().length}개${retiredHere()?` · 공식 안내가 끝난 ${retiredHere()}개 제외`:''}</dd></div></dl>
+      <dl class="facts-list"><div><dt>데이터 버전</dt><dd>${esc(catalog.dataVersion)}</dd></div><div><dt>최종 갱신</dt><dd><span id="data-published">${esc(catalog.updatedAt)}</span>${sourceFreshness(catalog.updatedAt,new Date()).stale?` <span class="status-text check">· ${sourceFreshness(catalog.updatedAt,new Date()).days}일 경과</span>`:''}</dd></div><div><dt>수록 제도</dt><dd>${currentPrograms().length}개${retiredHere()?` · 공식 안내가 끝난 ${retiredHere()}개 제외`:''}</dd></div></dl>
       <p>제도 정보는 학교·기관 공식 안내를 확인해 정리했어요. 새 공식 공지는 검토를 거친 뒤에만 반영하고, 확인되지 않은 항목은 ‘공식 안내에서 확인’으로 남겨요. 확인일로부터 ${STALE_AFTER_DAYS}일이 지난 제도는 ‘확인 후 경과’로 표시해요.</p>
       <div id="data-history" class="data-history" aria-busy="true" aria-live="polite"><p class="subtle-copy">변경 이력 불러오는 중</p></div>
     </section><section class="about-section"><h3>개인정보와 이용 기록</h3>
@@ -1766,7 +1774,10 @@ async function fillDataHistory(){
   if(!box.isConnected)return;
   box.setAttribute('aria-busy','false');
   if(error){box.innerHTML=historyError;return;}
-  box.innerHTML=`<ol class="history-list">${[...log.entries].reverse().map(e=>`<li><div><strong>${esc(e.recordedAt)}</strong><span class="history-version">${esc(e.dataVersion)}</span></div><p>${esc(describeEntry(e))}</p><small>${esc(e.basis)}</small></li>`).join('')}</ol>`;
+  // Phase 8: the last data update is shown with its time when the publication recorded one (Korean time), else as a date.
+  const published=lastPublication(log), stamp=$('data-published');
+  if(stamp&&published?.at)stamp.textContent=`${formatPublication(published)} (한국 시간)`;
+  box.innerHTML=`<ol class="history-list">${[...log.entries].reverse().map(e=>`<li><div><strong>${esc(formatPublication({date:e.recordedAt,at:e.publishedAt??null}))}</strong><span class="history-version">${esc(e.dataVersion)}</span></div><p>${esc(describeEntry(e))}</p><small>${esc(e.basis)}</small></li>`).join('')}</ol>`;
 }
 async function fillProgramHistory(p){
   const box=$('program-history');
@@ -1792,6 +1803,11 @@ async function refreshPublishedCatalog(){
       layoutMap();
     }
     if(next.dataVersion===catalog.dataVersion)return;
+    // Phase 8: a newly published catalog replaces the one on screen. Saved routes, confirmed steps and journeys are
+    // carried over (restoreNavigation keeps every confirmed step and marks only routes whose steps changed), and the
+    // current search or route is worked out again from the new data.
+    const school=state.profile.schoolId, here=p=>programInSchool(p,school)&&!p.retired;
+    const diff=diffCatalogs({programs:catalog.programs.filter(here)},{programs:next.programs.filter(p=>programInSchool(p,school))});
     const revised=restoreNavigation(next,{...state,recordVersion:RECORD_VERSION});
     const journeys=restoreJourneys(next,{journeys:state.journeys,activeJourney:state.activeJourney});
     catalog=next;
@@ -1801,8 +1817,19 @@ async function refreshPublishedCatalog(){
     $('data-mode').hidden=true;
     if(Object.values(state.navigation).some(record=>record.routeChanged))saveState();
     render();
+    toast(catalogUpdateMessage(diff));
   }catch{}
 }
+function catalogUpdateMessage(diff){
+  const added=diff.added.filter(p=>!programById(p.id)?.retired), ended=diff.retired.length+diff.removed.length;
+  const revised=diff.changed.filter(p=>p.fields.some(f=>f!=='checkedAt')&&!diff.retired.some(r=>r.id===p.id)).length;
+  const parts=[added.length===1?`새 제도 ‘${added[0].title}’`:added.length?`새 제도 ${added.length}개`:'',revised?`변경 ${revised}개`:'',ended?`안내 종료 ${ended}개`:''].filter(Boolean);
+  return parts.length?`제도 정보가 갱신됐어요 · ${parts.join(' · ')}`:'제도 확인일이 갱신됐어요.';
+}
+// A tab that stays open still picks up new publications: the published version is checked every few minutes while
+// the page is visible (and, as before, whenever the page regains focus).
+const CATALOG_POLL_MS=5*60_000;
+setInterval(()=>{if(!document.hidden)refreshPublishedCatalog();},CATALOG_POLL_MS);
 // Back online: retry a failed first load, or check whether the server and its catalog are reachable again.
 window.addEventListener('online',()=>{
   if(!catalog)start();
@@ -1837,6 +1864,10 @@ async function loadService(){
   const legacyJourneyOnly=Boolean(state.journey)&&!Array.isArray(state.journeys);
   state={recordVersion:RECORD_VERSION,profile:state.profile,...restoreNavigation(catalog,state),...journeyFields};
   $('profile-form').elements.namedItem('schoolId').innerHTML=catalog.schools.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  for (const [field,values] of [['residence',REGION_OPTIONS],['employment',EMPLOYMENT_OPTIONS]]) {
+    $('profile-form').elements.namedItem(field).innerHTML=[['','선택 안 함'],...values].map(([id,label])=>
+      `<option value="${esc(id)}">${esc(label)}</option>`).join('');
+  }
   const majors=currentSchool().profileFields?.major?.options ?? [];
   if(!majors.some(([value])=>value===state.profile.major))state.profile.major='';
   state.profile.interests=[...new Set(state.profile.interests.filter(id=>catalog.categories.some(c=>c.id===id)))];

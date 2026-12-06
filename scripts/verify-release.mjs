@@ -4,18 +4,21 @@
 //   npm run release:verify                       build, tests, data audit, packaging
 //   STEPNAV_PLAYWRIGHT_MODULE=… npm run release:verify   …plus Chromium, Firefox and WebKit journeys, audits and performance
 //   --online                                     also asks the package registries for known vulnerabilities
-import {spawnSync} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {serviceVersion, sha256} from './public-files.mjs';
-import {buildRelease, checkEarlierReleases} from './release.mjs';
+import {buildPublicRelease, buildRelease, checkDemoCopies, checkEarlierReleases} from './release.mjs';
 
 const online = process.argv.includes('--online');
 const version = serviceVersion();
-// Each candidate keeps its own evidence: rc.1 → phase6 (left untouched), rc.2 → phase7.
-const evidence = 'submission/evidence/phase7';
-const screenshots = 'submission/ux-review/phase7';
+// Each candidate keeps its own evidence, and earlier folders are left untouched:
+//   1.0.0-rc.1 → phase6, 1.0.0-rc.2 → phase7, 1.1.0-rc.1 (Continuous Data Pipeline) → phase8,
+//   1.2.0-rc.1 (Live Data Integration) → phase9, 1.3.0-rc.1 (Production Readiness) → phase10,
+//   1.4.0-rc.1 (Pilot Launch preparation) → phase11.
+const evidence = 'submission/evidence/phase12';
+const screenshots = 'submission/ux-review/phase12';
 mkdirSync(evidence, {recursive:true});
 const checks = [], log = [];
 const started = Date.now();
@@ -32,6 +35,28 @@ function record(name, required, status, summary, extra = {}) {
   console.log(`${status === 'passed' ? 'PASS' : status === 'failed' ? 'FAIL' : 'SKIP'}  ${name} — ${summary}`);
 }
 const count = (output, pattern) => Number(output.match(pattern)?.[1] ?? NaN);
+
+// Whether a display is lit (macOS). Phase 10: every WebKit failure of this gate on record happened in a run with no
+// lit display, and no run with a lit display has failed, so the gate records the state and keeps the display awake
+// while browsers run. It cannot light a display that is not there (lid closed, no external screen): that is recorded.
+function displayState() {
+  if (process.platform !== 'darwin') return null;
+  const read = (command, args) => { try { return spawnSync(command, args, {encoding:'utf8', timeout:10_000}).stdout ?? ''; } catch { return ''; } };
+  const assertions = read('pmset', ['-g', 'assertions']);
+  if (!assertions) return null;
+  return {at:new Date().toISOString(),
+    displayOn:/Prevent sleep while display is on/.test(assertions),   // powerd holds this exactly while a display is lit
+    lidClosed:/"AppleClamshellState" = Yes/.test(read('ioreg', ['-r', '-k', 'AppleClamshellState', '-d', '4']))};
+}
+function keepDisplayAwake() {
+  if (process.platform !== 'darwin' || process.env.STEPNAV_KEEP_DISPLAY === '0') return () => {};
+  try {
+    spawnSync('caffeinate', ['-u', '-t', '5'], {timeout:10_000});                      // lights a display that is asleep
+    const hold = spawn('caffeinate', ['-d', '-i', '-w', String(process.pid)], {stdio:'ignore'});   // keeps it lit until this process ends
+    hold.on('error', () => {});
+    return () => { try { hold.kill(); } catch {} };
+  } catch { return () => {}; }
+}
 
 // 1. Reproducible build: two clean builds must give the same manifest (same bytes for every published file).
 const first = run('build (1st)', process.execPath, ['scripts/build.mjs']);
@@ -91,9 +116,14 @@ try {
   playwright = await import(path ? pathToFileURL(resolve(path)).href : 'playwright');
 } catch {}
 const engines = (process.env.STEPNAV_BROWSERS || 'chromium,firefox,webkit').split(',').filter(Boolean);
+const display = {held:false, before:null, perEngine:{}, after:null};
 if (playwright) {
+  const releaseDisplay = keepDisplayAwake();
+  display.held = process.platform === 'darwin' && process.env.STEPNAV_KEEP_DISPLAY !== '0';
+  display.before = displayState();
   for (const engine of engines) {
     const env = {STEPNAV_BROWSER:engine};
+    const lit = [displayState()];
     const journey = run(`browser E2E · ${engine}`, process.execPath, ['tests/browser.e2e.mjs'], {env});
     const passes = (journey.output.match(/^PASS /gm) ?? []).length;
     const engineVersion = journey.output.match(/^Engine: (.+)$/m)?.[1] ?? engine;
@@ -109,30 +139,51 @@ if (playwright) {
     const states = count(a11y.output, /^Audited (\d+) screen states/m);
     record(`automated responsive/accessibility audit (strict) · ${engine}`, engine === 'chromium', a11y.ok && /^PASS strict audit/m.test(a11y.output) ? 'passed' : 'failed',
       `${states} screen states · ${a11y.output.match(/^\{"overflow".*\}$/m)?.[0] ?? 'no summary'}`, {engine:engineVersion, automatedOnly:true});
+    // The operator console (Phase 10): token gate, four tabs, candidate and publish dialogs, sign-in, five widths, light and dark.
+    const consoleAudit = run(`operator console audit · ${engine}`, process.execPath, ['tests/admin-audit.e2e.mjs'], {env:{...env, STEPNAV_AUDIT_STRICT:'1',
+      STEPNAV_AUDIT_REPORT:join(evidence, `console-audit-${engine}.json`), ...(engine === 'chromium' ? {STEPNAV_SCREENSHOTS:join(screenshots, 'console')} : {})}});
+    const consoleStates = count(consoleAudit.output, /^Audited (\d+) console states/m);
+    record(`operator console responsive/accessibility audit (strict) · ${engine}`, engine === 'chromium', consoleAudit.ok && /^PASS strict console audit/m.test(consoleAudit.output) ? 'passed' : 'failed',
+      `${consoleStates} console states · ${consoleAudit.output.match(/^\{"overflow".*\}$/m)?.[0] ?? 'no summary'}`, {engine:engineVersion, automatedOnly:true});
+    lit.push(displayState());
+    display.perEngine[engine] = lit.every(state => state === null) ? null : lit.every(state => state?.displayOn);
+    // A browser check that failed while no display was lit is marked, so the failure is read with that in mind.
+    if (display.perEngine[engine] === false) for (const check of checks) if (check.engine === engineVersion || check.name.endsWith(`· ${engine}`)) {
+      check.displayOff = true;
+      if (check.status === 'failed') check.summary += ' · no display was lit during this run (see docs/RELEASE_GATE.md, "화면이 꺼진 상태")';
+    }
   }
   if (engines.includes('chromium')) {
     const perf = run('performance', process.execPath, ['tests/perf.e2e.mjs'], {env:{STEPNAV_PERF_STRICT:'1', STEPNAV_PERF_REPORT:join(evidence, 'performance-gate.json'), ...(process.env.STEPNAV_PERF_BASELINE ? {STEPNAV_PERF_BASELINE:process.env.STEPNAV_PERF_BASELINE} : {})}});
     record('performance budgets (Chromium, emulated slow phone)', false, perf.ok ? 'passed' : 'failed', perf.output.match(/^budgets: .*$/m)?.[0] ?? 'no result', {emulation:true});
   }
+  display.after = displayState();
+  releaseDisplay();
+  if (display.before) console.log(`      display lit: before ${display.before.displayOn}, after ${display.after?.displayOn}, lid closed ${display.before.lidClosed}`);
 } else {
-  for (const name of ['browser E2E', 'release journey on the production bundle', 'final service walk-through', 'automated responsive/accessibility audit', 'performance budgets']) {
+  for (const name of ['browser E2E', 'release journey on the production bundle', 'final service walk-through', 'automated responsive/accessibility audit', 'operator console responsive/accessibility audit', 'performance budgets']) {
     record(name, false, 'not run', 'Playwright is not installed here (see README)');
   }
 }
 
 // 6. Package. Evidence written above is included in the evidence archive; operations archives are inspected inside buildRelease.
 writeFileSync(join(evidence, 'verification-log.txt'), `StepNav ${version} release verification · ${new Date().toISOString()}\n${log.join('\n')}\n`);
-let release = null, packaging = 'failed', packageSummary = '';
+let release = null, publicRelease = null, packaging = 'failed', packageSummary = '';
 try {
   release = buildRelease();
   const again = buildRelease({out:join(release.dir, '.repro')});
+  const publicBuild = run('public build', process.execPath, ['scripts/build.mjs'], {env:{STEPNAV_BUILD_EDITION:'public'}});
+  if (!publicBuild.ok) throw Error('Public edition build failed');
+  publicRelease = buildPublicRelease({out:join(release.dir,'public'),mtime:release.mtime});
+  const publicAgain = buildPublicRelease({out:join(again.dir,'public'),mtime:again.mtime});
+  if (JSON.stringify(publicAgain) !== JSON.stringify(publicRelease)) throw Error('Public package is not reproducible');
   const stable = ['web','worker','api','source'].every(name => {
     const pick = list => list.find(a => a.file.endsWith(`-${name}.tar.gz`))?.sha256;
     return pick(release.artifacts) && pick(release.artifacts) === pick(again.artifacts);
   });
   spawnSync('rm', ['-rf', join(release.dir, '.repro')]);
   packaging = stable ? 'passed' : 'failed';
-  packageSummary = `${release.artifacts.length} archives · operations archives inspected · web/worker/api/source byte-identical when packaged twice`;
+  packageSummary = `${release.artifacts.length} internal, development and evidence archives · ${publicRelease.artifacts.length} public archives verified · ${publicRelease.withheld} internal programs withheld from the public package`;
 } catch (error) { packageSummary = error.message; }
 record('release package (separated, inspected, reproducible)', true, packaging, packageSummary);
 
@@ -141,6 +192,22 @@ const earlier = checkEarlierReleases();
 for (const item of earlier) {
   record(`earlier release preserved · ${item.version}`, item.status !== 'not run', item.status, item.summary);
 }
+// 6c. The contest demo is managed apart from this service: its local copies are as they were recorded, and (with
+// --online) the public demo still answers as the frozen contest version. Read-only; nothing is sent to it.
+const demoCopies = checkDemoCopies();
+for (const item of demoCopies) record(`contest demo copy untouched · ${item.directory}`, item.status !== 'not run', item.status, item.summary);
+let demoLive = null;
+if (online && existsSync('scripts/demo-freeze.json')) {
+  const expected = JSON.parse(readFileSync('scripts/demo-freeze.json', 'utf8')).live;
+  try {
+    const response = await fetch(expected.url, {signal:AbortSignal.timeout(15_000), headers:{'User-Agent':'release-gate'}});
+    const health = await response.json();
+    const same = ['version', 'environment', 'dataset', 'dataVersion'].every(key => health[key] === expected[key]);
+    demoLive = {status:response.status, version:health.version, environment:health.environment, dataset:health.dataset, dataVersion:health.dataVersion};
+    record('contest demo still serves the frozen version (public address, read-only)', false, response.ok && same ? 'passed' : 'failed',
+      `${health.version} · ${health.environment} · ${health.dataset} · ${health.dataVersion}`);
+  } catch (error) { record('contest demo still serves the frozen version (public address, read-only)', false, 'not run', 'not reachable: ' + error.message); }
+} else record('contest demo still serves the frozen version (public address, read-only)', false, 'not run', 'run with --online');
 
 // 7. Build record.
 const required = checks.filter(check => check.required);
@@ -155,14 +222,17 @@ const buildRecord = {
   service:'stepnav', version, dataVersion:manifest?.dataVersion ?? null, recordedAt:new Date().toISOString(), durationMs:Date.now() - started,
   gate, distribution:'none — local package only; no deployment, no upload, no Git push was performed',
   toolchain:{node:process.version, npm:tool('npm', ['--version']), python:tool(python, ['--version']), platform:`${process.platform} ${process.arch}`},
-  build:manifest, artifacts:release?.artifacts ?? [], earlierReleases:earlier, checks, totals,
+  build:manifest, artifacts:release?.artifacts ?? [], publicRelease, earlierReleases:earlier, contestDemo:{copies:demoCopies, live:demoLive}, display, checks, totals,
   notVerifiedHere:[
     'physical phones and tablets (only desktop engines and emulated viewports were used)',
     'mobile Safari on iOS (desktop WebKit is a different product)',
     'screen readers and other assistive technology (the accessibility audit is an automated measurement)',
-    'usability with real students',
+    'usability with real students (docs/PHASE11_USABILITY_TEST.md is a plan; no session was held)',
     'whether each official page still says what was recorded (a person re-reads them; see docs/DATA_OPERATIONS.md)',
-    'the hosting platform itself: TLS, compression, HTTP/2, environment binding and custom domain',
+    'the hosting platform itself: a server, a domain and a certificate from a public authority — the TLS proxy was run on this machine with its internal authority only, so issuance and renewal by Let\'s Encrypt were not exercised',
+    'the hosted operating environment (deploy/): the container image, compose file and off-host backup scripts were run on this machine only (the storage was a local S3 stand-in), never on a server or a storage provider; the systemd units were syntax-checked, not run',
+    'operator approval of the collection candidates and external permission from the university',
+    'the operator console with real devices, real operators or assistive technology (automated measurement in desktop engines only)',
     'print preview'
   ]
 };

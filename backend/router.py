@@ -228,12 +228,37 @@ def normalize_preferences(preferences):
     return {'focus': focus, 'maxStops': max_stops, 'avoid': avoid}
 
 
+RESIDENCE_CODES = ('52000','52110','52130','52140','52180','52190','52210','52710','52720',
+                   '52730','52740','52750','52770','52790','52800','outside')
+EMPLOYMENT_CODES = ('employed','unemployed','self-employed')
+
+def regional_profile(profile):
+    facts = {}
+    if profile.get('residence') in RESIDENCE_CODES:
+        facts['residence'] = profile['residence']
+    age = profile.get('age')
+    if type(age) is int and 0 <= age <= 120:
+        facts['age'] = age
+    if profile.get('employment') in EMPLOYMENT_CODES:
+        facts['employment'] = profile['employment']
+    return facts
+
+def program_in_school(program, school_id):
+    return program['schoolId'] == school_id or program.get('policy', {}).get('scope') in ('regional','national')
+
+def policy_scope(program):
+    if program.get('policy'):
+        return program['policy']['scope']
+    if program.get('source', '').startswith('https://www.data.go.kr/data/15028252/'):
+        return 'national'
+    return 'Unknown'
+
 def profile_facts(profile):
     profile = profile or {}
     interests = profile.get('interests')
     return {'schoolId': profile.get('schoolId') or '', 'enrollment': profile.get('enrollment') or '',
             'year': profile.get('year') or '', 'major': profile.get('major') or '',
-            'interests': sorted(interests) if isinstance(interests, list) else []}
+            'interests': sorted(interests) if isinstance(interests, list) else [], **regional_profile(profile)}
 
 
 # ------------------------------------------------------------------ factors
@@ -303,13 +328,15 @@ def classify(catalog, program, profile, now, progress):
         return {'status': 'routable', 'evaluation': evaluation}
     enablers = []
     for condition in [c for c in evaluation['conditions'] if c['state'] == 'ineligible']:
-        rule = next(r for r in program['rules'] if r['field'] == condition['field'])
+        rule = next((r for r in program['rules'] if r['field'] == condition['field']), None)
+        if rule is None:
+            return {'status': 'excluded', 'code': 'ineligible', 'evaluation': evaluation}
         options = []
         for r in relations_of(catalog):
             if not (r['type'] == 'status_effect' and r['certainty'] == 'confirmed' and r['field'] == condition['field'] and r['value'] in rule['allowed']):
                 continue
             other = find_program(catalog, r['program'])
-            if not other or other['schoolId'] != program['schoolId'] or other['id'] == program['id']:
+            if not other or not program_in_school(other, profile.get('schoolId') or program['schoolId']) or other['id'] == program['id']:
                 continue
             e = _evaluate(other, profile, now)
             own = next((c for c in e['conditions'] if c['field'] == condition['field']), None)
@@ -337,7 +364,7 @@ def build_pool(catalog, inp):
     avoid = set(preferences['avoid'])
     excluded, candidates = [], []
     for program in catalog['programs']:
-        if program['schoolId'] != school_id:
+        if not program_in_school(program, school_id):
             continue
         if goal['category'] != 'all' and program['category'] != goal['category']:
             continue
@@ -409,7 +436,7 @@ def assemble(catalog, inp, picked):
             if need['from'] in stops:
                 continue
             program = find_program(catalog, need['from'])
-            cand = prerequisite_candidate(catalog, program, inp) if program and program['schoolId'] == stop['program']['schoolId'] else {'blocked': 'program_removed'}
+            cand = prerequisite_candidate(catalog, program, inp) if program and program_in_school(program, inp['profile']['schoolId']) else {'blocked': 'program_removed'}
             if 'blocked' in cand:
                 title = program['title'] if program else need['from']
                 blocked.append({'programId': sid, 'code': 'blocked_prerequisite', 'label': f'선행 제도 ‘{title}’을 지금 진행할 수 없어요.'})
@@ -464,6 +491,10 @@ def assemble(catalog, inp, picked):
         title = r.get('title') or ('중복 수혜 제한' if r['type'] == 'exclusive' else '수혜 제한')
         route_warnings.append({'code': r['type'], 'certainty': r['certainty'], 'relation': r['id'], 'programs': present,
                                'title': title, 'label': label, 'source': r['source']})
+    off_campus = sum(policy_scope(stop['program']) in ('regional','national') for stop in stops.values())
+    if 0 < off_campus < len(stops):
+        route_warnings.append({'code':'cross_scope_overlap','certainty':'unknown','programs':ids,
+                               'label':'교내외 지원을 함께 검토할 때 중복 수혜 조건은 각 공식 기관에서 확인해 주세요.'})
     return {'stops': stops, 'edges': edges, 'blocked': blocked, 'routeWarnings': route_warnings}
 
 
@@ -811,7 +842,7 @@ def replan_welfare_route(catalog, options):
             before = _evaluate(program, prior_profile, inp['now'])
             facts = profile_facts(inp['profile'])
             prev_profile = previous.get('profile') or {}
-            changed = any((prev_profile.get(f) if prev_profile.get(f) is not None else facts[f]) != facts[f] for f in ('enrollment', 'year', 'major'))
+            changed = any((prev_profile.get(f) if prev_profile.get(f) is not None else facts.get(f)) != facts.get(f) for f in ('enrollment', 'year', 'major', 'residence', 'age', 'employment'))
             code = 'profile_changed' if changed and before['eligibility'] != 'ineligible' else 'condition_changed'
         if code:
             if code in ('profile_changed', 'condition_changed'):
@@ -825,7 +856,7 @@ def replan_welfare_route(catalog, options):
     blocked_categories = uniq([p['category'] for p in (find_program(catalog, b) for b in blocked_ids) if p])
     replacements_pool = []
     for program in catalog['programs']:
-        if program.get('retired') or program['schoolId'] != inp['profile']['schoolId'] or program['id'] in stops:
+        if program.get('retired') or not program_in_school(program, inp['profile']['schoolId']) or program['id'] in stops:
             continue
         if program['category'] not in blocked_categories and not (inp['goal']['destination'] and goal_match(catalog, program, inp['goal']['destination'])):
             continue

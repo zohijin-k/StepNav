@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Template only. It has NOT been installed on any machine; keeping the operating environment running across
+  restarts through launchd is not verified. See docs/PHASE9.md (운영 환경) before using it.
+
+  What it would do: keep `npm run ops` running for the logged-in operator account on one Mac — the StepNav service
+  on 127.0.0.1:8080, the scheduled collector, and the operator console on 127.0.0.1:8090. Nothing listens on the
+  network, and nothing is uploaded. Publishing the service to students needs a host the owner has approved; this
+  file does not do that.
+
+    1. Replace /PATH/TO/StepNav and /PATH/TO/node (the output of `which node`) below.
+    2. cp deploy/com.stepnav.ops.plist.example ~/Library/LaunchAgents/com.stepnav.ops.plist
+    3. launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.stepnav.ops.plist
+    4. The console address with its token is printed to .run/ops/launchd.err.log at every start.
+       Stop: launchctl bootout gui/$(id -u)/com.stepnav.ops
+
+  A laptop that sleeps does not collect while asleep; ticks that were missed are not replayed, and the next tick
+  collects whatever is due. Use a machine that stays awake, or accept the gaps (they are visible in the console).
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.stepnav.ops</string>
+  <key>WorkingDirectory</key><string>/PATH/TO/StepNav</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/PATH/TO/node</string>
+    <string>scripts/ops.mjs</string>
+    <string>--every</string><string>5</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>STEPNAV_ENV</key><string>production</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>60</integer>
+  <key>ProcessType</key><string>Background</string>
+  <key>StandardOutPath</key><string>/PATH/TO/StepNav/.run/ops/launchd.out.log</string>
+  <key>StandardErrorPath</key><string>/PATH/TO/StepNav/.run/ops/launchd.err.log</string>
+</dict>
+</plist>

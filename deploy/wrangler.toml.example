@@ -30,3 +30,24 @@ name = "stepnav"
 
 [env.production.vars]
 STEPNAV_ENV = "production"
+
+# --- Phase 9: dynamic catalog (optional; NOT verified against a live account) --------------------------------
+# With a key-value binding named STEPNAV_CATALOG the Worker serves the catalog version the binding points to
+# instead of the one it was built with, so a reviewed publication is served without building or deploying again.
+# Keys (the same layout as the local store in .run/published, see pipeline/store.mjs):
+#   current               {"schemaVersion":1,"dataVersion":"…","changelogSha256":"…", …}
+#   catalog/<version>     the published catalog
+#   changelog/<version>   its change history
+# The Worker validates what it reads (catalog contract, operational dataset, version = hash of the content,
+# history ending at that version). Anything else — a missing key, a broken value, an unreachable store — leaves
+# it on the last good version (or the built-in one) and is reported in /api/health as catalogStoreError.
+# Without the binding the Worker behaves exactly as before.
+# Writing a publication into a hosted namespace (the upload step) is not implemented: it publishes operating
+# data outside this machine, which needs the owner's approval and confirmed rights to that data.
+#
+# [[env.production.kv_namespaces]]
+# binding = "STEPNAV_CATALOG"
+# id = "<namespace id, set by the owner>"
+#
+# [env.production.vars]
+# STEPNAV_CATALOG_TTL_SECONDS = "60"     # how long one Worker instance keeps a version before asking again

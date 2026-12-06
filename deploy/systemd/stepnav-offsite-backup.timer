@@ -1,0 +1,12 @@
+# 하루 한 번(04:30 KST 전후, 최대 20분 무작위 지연). 서버가 꺼져 있어 놓친 실행은 켜진 뒤 한 번 실행합니다(Persistent).
+#   sudo systemctl enable --now stepnav-offsite-backup.timer
+[Unit]
+Description=Daily StepNav off-host backup
+
+[Timer]
+OnCalendar=*-*-* 04:30:00 Asia/Seoul
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,96 @@
+/* StepNav operator console. Layout rules (Phase 10):
+   - up to 900 px wide, or with a coarse pointer: controls are at least 44×44, text fields use 16 px (iOS zooms the
+     page on a smaller field), the header scrolls with the page, and every table is shown as a list of cards;
+   - wider, with a mouse: dense tables, controls at least 24×24, a table too wide for its area scrolls inside it. */
+:root{color-scheme:light dark;--blue:#2864E8;--blue-ink:#1d4fc0;--blue-soft:#eaf0fe;--ink:#17202f;--muted:#5b6678;--line:#dfe4ec;--bg:#f5f7fa;--card:#fff;--ok:#1f7a4d;--ok-soft:#e6f4ec;--warn:#8a5200;--warn-soft:#fdf1dc;--bad:#b3261e;--bad-soft:#fbe9e7;--idle:#5b6678;--idle-soft:#eef1f5}
+@media (prefers-color-scheme:dark){:root{--ink:#e8ecf3;--muted:#a3adbd;--line:#2b3442;--bg:#11161d;--card:#18202a;--blue-soft:#1b2a4d;--ok:#6bd39b;--ok-soft:#163324;--warn:#f0b65a;--warn-soft:#3a2c12;--bad:#ff8a80;--bad-soft:#3d1a17;--idle:#a3adbd;--idle-soft:#222b37;--blue-ink:#8fb0ff}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--blue-ink)}
+[hidden]{display:none!important}
+.skip{position:absolute;left:8px;top:-60px;z-index:10;padding:10px 14px;border-radius:8px;background:var(--blue);color:#fff}
+.skip:focus{top:8px}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:10px;align-items:center}.brand h1{margin:0;font-size:15px;font-weight:650}.brand small{display:block;color:var(--muted);font-size:12px}
+.mark{flex:none;width:28px;height:28px;border-radius:8px;background:var(--blue);box-shadow:inset 0 0 0 7px var(--blue),inset 0 0 0 10px #fff}
+.bar-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.who{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:13px}
+input[type=text],input[type=password],select,textarea{min-height:32px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);min-width:0;max-width:100%}
+/* Safari draws a native select at its own height whatever min-height says; without the native appearance every engine
+   follows the sizes here. The arrow is drawn in a grey that reads on both colour schemes. */
+select{-webkit-appearance:none;appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237a8494' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+textarea{width:100%;min-height:76px;resize:vertical}
+button{min-height:32px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--blue)}button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}button.primary:hover{background:#1d4fc0}
+button.danger{color:var(--bad);border-color:var(--bad)}button.quiet{border-color:transparent;color:var(--blue-ink)}button.small{min-height:26px;padding:2px 8px;font-size:12px}
+button[aria-pressed=true]{background:var(--blue-soft);border-color:var(--blue);color:var(--blue-ink);font-weight:650}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media (prefers-color-scheme:dark){:focus-visible{outline-color:#8fb0ff}}
+main{max-width:1320px;margin:0 auto;padding:20px}main:focus{outline:none}
+.gate{max-width:520px;margin:10vh auto;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:14px}.gate h2{margin:0 0 8px;font-size:18px}
+#gate-form{display:flex;gap:8px;margin-top:12px}#gate-form input{flex:1}
+#signin-form input{width:100%}#signin-form button{margin-top:6px}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.tile{margin:0;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.tile dt{color:var(--muted);font-size:12px}.tile dd{margin:2px 0 0;font-size:18px;font-weight:650;word-break:break-word;overflow-wrap:anywhere}.tile small{display:block;margin-top:4px;color:var(--muted);font-size:12px;font-weight:400}
+.notice{margin:14px 0 0;padding:10px 14px;border-radius:10px;background:var(--blue-soft)}.notice.bad{background:var(--bad-soft);color:var(--bad)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin:20px 0 0;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:10px 14px;color:var(--muted)}
+.tabs button[aria-selected=true]{color:var(--blue-ink);border-bottom-color:var(--blue);font-weight:650}
+.count{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--idle-soft);color:var(--ink);font-size:12px;text-align:center}.count.hot{background:var(--blue);color:#fff}
+.panel{padding:16px 0}.panel:focus-visible{outline-offset:6px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.tools .grow{flex:1}.tools small{color:var(--muted)}
+.lanes{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;border:0}.lanes legend{padding:0;margin-bottom:6px;color:var(--muted);font-size:12px}
+.table-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse}th,td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{background:var(--card);color:var(--muted);font-size:12px;font-weight:600;white-space:nowrap}tr:last-child td{border-bottom:0}
+td{word-break:break-word;overflow-wrap:anywhere}
+td small{display:block;color:var(--muted);font-size:12px}td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+td a,.meta a,.evidence a{display:inline-block;min-height:24px;padding:3px 0}
+.check{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;cursor:pointer}.check input{width:16px;height:16px;margin:0}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap;background:var(--idle-soft);color:var(--idle)}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}.badge.warn{background:var(--warn-soft);color:var(--warn)}.badge.bad{background:var(--bad-soft);color:var(--bad)}.badge.info{background:var(--blue-soft);color:var(--blue-ink)}
+h2{margin:22px 0 10px;font-size:15px}h2:first-child{margin-top:0}h3{margin:14px 0 6px;font-size:13px}
+.empty{padding:28px;text-align:center;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:12px}
+dialog{width:min(860px,calc(100vw - 16px));max-width:none;max-height:90vh;max-height:90dvh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);overflow:auto}
+dialog::backdrop{background:rgba(10,16,26,.5)}
+#dialog-form{padding:20px}#dialog-form h2{margin:0 0 4px;font-size:17px}.meta{color:var(--muted);font-size:13px;word-break:break-word;overflow-wrap:anywhere}
+.diff{margin:14px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}.diff>div{display:grid;grid-template-columns:110px 1fr 1fr;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}.diff>div:last-child{border-bottom:0}
+.diff .head{background:var(--idle-soft);color:var(--muted);font-size:12px}.diff span{word-break:break-word;overflow-wrap:anywhere;white-space:pre-wrap}.diff .changed{background:var(--warn-soft)}.diff .unknown{color:var(--muted)}
+.diff .side{display:none;color:var(--muted);font-size:12px}
+.precheck{margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px}
+.precheck h3{margin-top:0}.precheck ul{margin:4px 0 8px;padding-left:18px}.precheck li{margin:2px 0}.precheck blockquote{margin:4px 0;padding-left:10px;border-left:2px solid var(--line);color:var(--muted);font-size:13px}
+.field{display:block;margin:10px 0}.field>span{display:block;margin-bottom:4px;color:var(--muted);font-size:12px}
+.dialog-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+.problems{margin:10px 0;padding:10px 14px;border-radius:10px;background:var(--bad-soft);color:var(--bad)}.problems.warn{background:var(--warn-soft);color:var(--warn)}.problems ul{margin:4px 0 0;padding-left:18px}
+
+@media (pointer:coarse),(max-width:900px){
+  input[type=text],input[type=password],select,textarea{min-height:44px;font-size:16px}
+  button,button.small{min-height:44px;min-width:44px;padding:8px 14px;font-size:14px}
+  .tabs button{padding:10px 12px}
+  .check{min-width:44px;min-height:44px}.check input{width:20px;height:20px}
+  td a,.meta a,.evidence a{min-height:44px;padding:11px 0}
+}
+@media (max-width:900px){
+  .bar{position:static;padding:12px}
+  main{padding:12px}
+  .gate{margin:4vh auto;padding:18px}
+  .who{flex:1 1 100%}.who input{flex:1}
+  /* Tables become cards: one block per row, each value under its column name. Roles set in the markup keep the
+     table structure for assistive technology although the boxes are no longer laid out as a table. */
+  .table-wrap{overflow:visible;background:none;border:0;border-radius:0}
+  table,tbody,tr,td{display:block;width:auto}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+  tr{margin-bottom:10px;padding:6px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+  td,tr:last-child td{padding:7px 0;border-bottom:1px solid var(--line)}tr td:last-child{border-bottom:0}
+  td:empty{display:none}
+  td[data-label]::before{content:attr(data-label);display:block;margin-bottom:2px;color:var(--muted);font-size:12px;font-weight:600}
+  td.num{white-space:normal}
+  .diff>div{grid-template-columns:1fr}.diff .head{display:none}.diff .side{display:block}.diff .name{font-weight:650}
+  #dialog-form{padding:14px}.dialog-actions button{flex:1}
+}
+@media (prefers-reduced-motion:no-preference){.skip{transition:top .12s}}
+@media (forced-colors:active){.badge,.count,button[aria-pressed=true],.tabs button[aria-selected=true]{border:1px solid CanvasText}.mark{forced-color-adjust:none}}

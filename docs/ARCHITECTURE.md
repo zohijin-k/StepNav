@@ -1,7 +1,5 @@
 # StepNav 기술 설계
 
-> 공개용 기록: rc.2 시점에 수행한 검증/설계를 보존합니다. 운영 카탈로그·원문·검수 이미지·개인 작업 자료와 아카이브는 공개 저장소에 포함하지 않았습니다. 기재된 과거 배포/업로드 여부는 해당 단계 시점의 기록입니다. 현재 공개 범위는 [README](../README.md) 참조.
-
 ## 실행 아키텍처
 
 ```mermaid
@@ -20,7 +18,7 @@ flowchart LR
   App <--> Store["기기 내 localStorage"]
   FSM --> App
   App --> Views["비교 목록 · 안내 패널 · 가상 지도"]
-  Views --> Official["등록된 학교 공식 페이지"]
+  Views --> Official["학교·지자체·공공기관 공식 페이지"]
 ```
 
 브라우저가 카탈로그를 읽은 뒤 `lib/engine.js`가 목적지 탐색, 지원 조건 판정, 경로 구성 및 대안을 계산합니다. `app.js`는 입력·화면 전환·저장을 담당합니다. 지도와 안내 패널은 같은 단계 기록을 읽습니다. Worker는 브라우저와 동일한 JavaScript 자격 판정 함수를 실행합니다. FastAPI의 Python 구현은 같은 입력과 기준 시각을 넣어 응답 전체를 교차 검증합니다. 브라우저는 검색이나 안내 중에 학생 프로필을 API로 전송하지 않습니다.
@@ -124,7 +122,7 @@ flowchart LR
 
 ### 제도 간 관계 데이터
 
-관계는 개별 제도와 별도로 data/relations.json (로컬 기록; 공개본 미포함)에 기록하고, 생성 스크립트가 카탈로그의 `relations`에 넣습니다. 모든 관계는 공식 출처 URL, 근거 문장, 확인일, 그리고 `certainty`를 가집니다. `confirmed`는 그 출처에서 직접 확인한 관계이고, `unknown`은 가능성은 있지만 공식 자료로 확인하지 못한 관계입니다. 엔진은 `unknown` 관계로 경로를 막거나 순서를 강제하지 않고, 경고와 "추가 확인" 표시로만 보여 줍니다.
+관계는 개별 제도와 별도로 `data/relations.json`에 기록하고, 생성 스크립트가 카탈로그의 `relations`에 넣습니다. 모든 관계는 공식 출처 URL, 근거 문장, 확인일, 그리고 `certainty`를 가집니다. `confirmed`는 그 출처에서 직접 확인한 관계이고, `unknown`은 가능성은 있지만 공식 자료로 확인하지 못한 관계입니다. 엔진은 `unknown` 관계로 경로를 막거나 순서를 강제하지 않고, 경고와 "추가 확인" 표시로만 보여 줍니다.
 
 | 유형 | 의미 | 엔진의 처리 |
 | --- | --- | --- |
@@ -134,7 +132,6 @@ flowchart LR
 | `benefit_limit` | 함께 신청할 수는 있지만 합계 등 수혜 한도가 있음 | 경로에 경고와 출처를 표시합니다. 한도 금액을 계산하지는 않습니다. |
 | `lead_time` | 신청부터 이용까지 확인된 최소 일수 | 기한 계산에 사용합니다. 마감 전에 도달할 수 없는 제도는 `deadline_unreachable`로 제외합니다. |
 
-운영 데이터의 관계는 7건입니다. 휴학·복학의 학적 변화 2건, AI 면접 스튜디오의 당일 예약 불가 1건, 한국장학재단의 학자금 지원 합계 한도와 대출 한도 2건은 `confirmed`입니다. 국가장학금이 교내 장학의 선행 조건인지, J-Point가 학자금 한도에 포함되는지는 공식 자료로 확인하지 못해 `unknown`으로 남겼습니다. 관계 조사는 공개 페이지 조회(GET)만 사용했고, 출처별 확인 내용은 공식 출처 점검 메모 (로컬 기록; 공개본 미포함)에 있습니다.
 
 [카탈로그 계약](../lib/catalog.js)의 `assertRelations`는 다음을 검사합니다.
 
@@ -150,7 +147,7 @@ flowchart LR
 
 카탈로그의 `dataset`은 `operational` 또는 `synthetic`입니다. 운영 카탈로그에 `synthetic-`으로 시작하는 학교·제도·관계 ID나 `synthetic: true` 항목이 있으면 계약 검사가 실패합니다. 빌드는 `dataset`이 `operational`일 때만 진행하고, 브라우저도 API에서 받은 카탈로그가 운영 데이터가 아니면 사용하지 않습니다.
 
-순환 의존성, 중복 수혜 배타, 마감 도달 불가, 학적 변화의 모순처럼 실제 공식 자료에 없는 상황은 [tests/fixtures/synthetic-catalog.json](../tests/fixtures/synthetic-catalog.json)의 가상 데이터로만 검증합니다. 이 파일의 학교는 `synthetic-univ`, URL은 `https://synthetic.invalid/`이며, 테스트 디렉터리에만 있어 화면과 배포 번들에 포함되지 않습니다.
+순환 의존성, 중복 수혜 배타, 마감 도달 불가, 학적 변화의 모순처럼 실제 공식 자료에 없는 상황은 [tests/fixtures/synthetic-catalog.json](../tests/fixtures/synthetic-catalog.json)의 가상 데이터로만 검증합니다. 이 파일의 학교는 `synthetic-univ`, URL은 `https://synthetic.invalid/`이며, 테스트와 루프백 전용 검증 빌드에서만 사용합니다. 운영용 빌드는 합성 카탈로그를 거부합니다.
 
 ### 후보 풀과 6개 평가 요인
 
@@ -263,6 +260,73 @@ flowchart LR
 - 단계가 바뀐 제도는 `routeVersion`이 바뀝니다. 내비게이션은 바뀌지 않은 앞부분의 확인 기록만 유지하고, 나머지는 `confirmedHistory`에 남깁니다.
 - 변경 이력은 새 카탈로그 버전마다 이전 버전과 비교해 계산합니다. 빌드는 이력의 마지막 버전이 카탈로그와 다르면 실패합니다. 형식과 표시 방식은 [Phase 5 기술 문서](PHASE5.md#31-변경-이력-datacatalog-changelogjson)에 있습니다.
 
+## Continuous Data Pipeline (Phase 8)
+
+위 파이프라인에 주기 실행과 자동 판단 단계를 더했습니다. 사람의 승인을 거쳐야 카탈로그에 들어간다는 원칙은 그대로이고, 자동으로 반영되는 것은 "내용이 같음을 다시 확인한 날짜"뿐입니다.
+
+```mermaid
+flowchart LR
+  R[registry\n허용된 출처만] --> T[scheduler tick]
+  T --> I[ingest\n어댑터 · 게시물 식별]
+  I --> K[classifier\n학생지원 여부 · 분야]
+  K --> N[normalizer\nUnknown 유지]
+  N --> V[validate]
+  V --> P{policy}
+  P -->|review| H[사람 승인]
+  P -->|reconfirm| A[system 승인\n확인일만]
+  H --> B[publisher\n감사 · 버전 · 복원]
+  A --> B
+  B --> C[data/catalog.json]
+```
+
+| 모듈 | 책임 | 의존 |
+| --- | --- | --- |
+| `registry.mjs` | 출처·상태·주기·이용 조건. 권한 없는 `allowed` 거부 | — |
+| `scheduler.mjs` | 차례 계산, 재시도 간격, 접근 제한 대기·일시 중지, 틱 | registry, ingest, validate, policy, publisher |
+| `collector.mjs` | 정책·robots 확인, 요청 간격·상한·타임아웃 | — |
+| `adapters.mjs` | 출처 형식별 수집·파싱(`registerAdapter`) | html, portal |
+| `detect.mjs` | 게시물 ID, 판 보존, 삭제 정책, 마감 | — |
+| `classifier.mjs` | 어휘 규칙 분류(모델·네트워크 없음) | — |
+| `validate.mjs` | 후보 검증(구조·출처·근거·권한·링크·계약) | publish |
+| `policy.mjs` | 검토 필요 여부, 시스템 승인 기록 | detect |
+| `publisher.mjs` | 발행 트랜잭션, 버전 기록, 롤백 | publish, data-audit |
+| `status.mjs` | 읽기 전용 상태 보고 | registry, scheduler, publisher |
+
+- 틱은 상태 잠금 안에서 실행됩니다. 발행은 세 파일을 쓰고 감사한 뒤에만 확정하며, 실패하면 이전 바이트로 되돌립니다.
+- 서비스 쪽 변경은 세 곳입니다: 변경 이력 항목의 선택 필드 `publishedAt`(`lib/changelog.js`), 열린 화면의 발행 감지와 알림(`app.js`), `/api/health`의 `dataPublishedAt`. 카탈로그 스키마(3)와 저장 기록 형식(3)은 그대로입니다.
+- 운영 번들에는 파이프라인 코드와 레지스트리가 들어가지 않습니다(패키징 검사 유지).
+
+
+## Live Data Integration (Phase 9)
+
+Phase 8의 파이프라인을 실제로 켜 두는 운영 환경과, 발행본을 다시 빌드하지 않고 제공하는 경로를 더했습니다. 학생 화면과 엔진(`index.html`, `app.js`, `style.css`, `lib/`)은 바꾸지 않았습니다.
+
+```mermaid
+flowchart LR
+  T[scheduler tick\nops.mjs tickOnce] --> B[publisher]
+  A[운영자 콘솔\nadmin.mjs] --> B
+  B --> D[data/catalog.json]
+  D --> S[store.mjs\n버전 파일 + current 포인터]
+  S -->|STEPNAV_CATALOG.get| W[Worker 로더\n검증 · 마지막 정상본 유지]
+  W --> U[/api/catalog → 열린 화면이 갱신/]
+```
+
+| 모듈 | 책임 | 의존 |
+| --- | --- | --- |
+| `survey.mjs` | 공식 디렉터리·robots.txt·첫 화면 조사(공지 본문은 읽지 않음) | collector |
+| `registry.mjs`(확장) | 주제·수집 방식·수집 범위, `site` 유형(허용 불가), 대학 공통 정책(보류만 가능) | portal |
+| `portal.mjs`(확장) | 등록된 파일데이터의 이용허락·제공기관·형식 확인, 행 선택 규칙, 해외유학 데이터 매핑 | collector, html |
+| `store.mjs` | 발행 버전 보관, 검증 후 원자적 전환, 전환 이력, 읽기 바인딩 | catalog, changelog |
+| Worker 로더(`scripts/build.mjs`) | 저장소의 현재 버전을 검증해 제공, TTL, 실패 시 마지막 정상본·내장본 | catalog, changelog(묶음에 포함) |
+| `ops.mjs` | 잠금 안의 틱 한 번과 저장소 동기화, 틱 기록 | scheduler, store |
+| `admin.mjs` | 콘솔이 보여 주고 실행하는 모든 것(출처 상태, 검토 목록, 이력, 오류·오래된 데이터, 결정·발행·롤백) | status, review, publisher, store |
+| `ops-server.mjs` | 서비스·예약 수집기·콘솔을 한 프로세스로 실행. 두 서버 모두 `127.0.0.1` | ops, admin, store |
+
+- **경계**: 파이프라인과 서비스는 저장소의 파일로만 이어집니다. 서비스는 저장소를 읽기만 하고, 세 종류의 키 외에는 읽을 수 없습니다. 콘솔은 서비스와 다른 서버·포트이며 서비스 묶음과 공개 파일 목록에 들어가지 않습니다.
+- **불변식**: 저장소의 버전 이름은 내용의 해시이고, 포인터는 검증이 끝난 뒤 마지막에 바뀝니다. Worker는 저장소를 믿지 않고 읽은 내용을 다시 검증합니다. 어느 단계가 실패해도 학생에게 나가는 것은 마지막으로 검증된 버전입니다.
+- **바뀌지 않은 원칙**: 새 제도와 자격·기한·절차 변경은 사람의 승인을 거쳐야 하고, 여러 후보를 한 번에 승인하는 경로는 없습니다.
+
+
 ## 복합 경로 기록 (Phase 5)
 
 `state.journeys`(최대 8개)와 `state.activeJourney`로 여러 복합 경로를 보관합니다. 활성 경로만 지도와 계획 화면에 그립니다. 다른 경로는 "나의 경로"에서 전환하거나 삭제합니다. 관련 함수는 모두 `lib/navigation.js`의 순수 함수입니다.
@@ -289,4 +353,14 @@ flowchart LR
 
 탐색은 카탈로그 검색어와 제한된 한국어 패턴에 의존합니다. 공식 모집의 시작 정보, 자격 예외와 신청 결과는 학교 자료의 최신 상태에 좌우됩니다. 카탈로그 갱신은 Welfare Data Pipeline의 사람 검토를 거치며, 기본 화면은 실행 시점의 데이터를 사용합니다. 열린 화면은 포커스가 돌아올 때 새 게시본을 확인합니다. 로컬 기록은 현재 브라우저 저장소에 의존합니다. 자유 문장과 목적지는 브라우저 뒤로 가기 기록에 남을 수 있습니다. 여러 탭에서 기록을 동시에 수정하면 마지막 저장이 적용됩니다. 학생 실사용, 물리 휴대전화와 Safari, 실제 공식 로그인 이후 접수, 처리 속도·사용성 개선 효과는 이번 검증 범위 밖입니다.
 
-API 경로와 브라우저 검수 결과는 [제출본 검증 결과](../submission/VERIFICATION.md#핵심-엔진과-안내-상태-검수)에서 확인할 수 있습니다.
+
+
+## Phase 12 지역 청년정책
+
+`pipeline/youth.mjs`의 전주시 PDF와 온통청년 API 어댑터는 기존 Collector·출처 레지스트리·원본 해시·검토·발행 경로를 사용한다. PDF 내용을 판독한 구조화 자료는 원본 바이트 해시에 연결한다. 해시가 바뀌면 신규 원본의 확인을 요구한다. 온통청년은 정책 식별자별로 정규화하고 전체 페이지 확인 뒤 후보를 만든다. 키와 담당자 전용 필드를 제외한 응답 항목만 보관한다. [출처와 이용 조건](PHASE12_SOURCES.md)
+
+카탈로그의 `program.policy`는 선택적이다. 기존 버전의 학교·프로그램·단계 식별자를 그대로 읽으며, 새 정책에서만 적용 범위와 출처 세부값을 추가한다. 시행기관·운영기관, 적용 및 거주지역, 생활권, 연령, 근로, 학적·학년·전공, 소득 및 주거, 중복 수혜, 신청 방법에는 확인된 값 또는 `Unknown`을 사용한다. 연간 안내(`annual-guide`), 회차 공고(`notice`), API 자료(`api-record`)를 기록하고 정밀한 접수 기간과 운영 일정을 구분한다.
+
+`lib/engine.js`가 교내외 검색과 정책 자격을 처리하고 `lib/welfare-router.js`가 하나의 계획을 구성한다. FastAPI에서도 동일한 조건과 정렬 기준을 적용한다. 브라우저의 기존 저장 키와 단계 ID를 사용하고, 복합 경로의 스냅샷에 확인 당시의 거주 시·군·나이·취업 상태를 저장한다. 사용자가 공식 홈페이지에서 실제로 접수했는지는 StepNav 단계 완료에서 추론하지 않는다.
+
+컨테이너는 같은 ID와 URL의 출처 상태를 볼륨에 유지하고 최신 릴리스의 권한 검토 기록을 적용한다. 공개 자료는 정확한 출처 경로의 외부 제공 권한으로 선별한다. 공개 정적 파일, Worker, Python API 패키지는 동일한 공개 카탈로그와 이력으로 검증한다.

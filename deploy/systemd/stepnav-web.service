@@ -1,0 +1,23 @@
+# 템플릿입니다. 어떤 호스트에도 설치해 보지 않았습니다(검증하지 않음). stepnav-ops.service 의 설명을 먼저 읽어 주세요.
+[Unit]
+Description=StepNav 학생용 서비스
+After=network-online.target stepnav-ops.service
+Wants=network-online.target
+
+[Service]
+User=stepnav
+Group=stepnav
+WorkingDirectory=/var/lib/stepnav
+Environment=NODE_ENV=production STEPNAV_ENV=production TZ=Asia/Seoul
+ExecStart=/usr/bin/node /opt/stepnav/scripts/ops.mjs --role service
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# 학생용 서비스는 데이터를 읽기만 합니다.
+ReadOnlyPaths=/var/lib/stepnav
+
+[Install]
+WantedBy=multi-user.target

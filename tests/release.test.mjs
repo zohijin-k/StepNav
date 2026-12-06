@@ -140,12 +140,14 @@ test('the audit refuses unreviewed hosts, hand-edited catalogs, test data and in
   assert.deepEqual(codes({now:new Date('2026-11-30T10:00:00+09:00')}), ['checked-in-future']);
 });
 
-test('collection permission is unchanged: only the licensed open-data source may be collected', () => {
+test('collection permission is limited to reviewed public datasets and their download paths', () => {
   const allowed = Object.entries(sources.policies).filter(([, policy]) => policy.allowPublicCollection).map(([origin]) => origin);
-  assert.deepEqual(allowed, ['https://www.data.go.kr']);
+  assert.deepEqual(allowed, ['https://www.data.go.kr','https://www.jeonju.go.kr','https://www.youthcenter.go.kr']);
+  assert.deepEqual(sources.policies['https://www.jeonju.go.kr'].paths, ['/youth/index.9is','/youth2/images/contents/guidebook.pdf']);
   assert.equal(sources.policies['https://www.jbnu.ac.kr'].allowPublicCollection, false);
   assert.match(sources.policies['https://www.jbnu.ac.kr'].reason, /승낙/);
-  assert.deepEqual([...new Set(catalogLinks(catalog).map(link => new URL(link.url).hostname))].sort(), hosts.hosts);
+  const current = [...new Set(catalogLinks(catalog).map(link => new URL(link.url).hostname))].sort();
+  assert.deepEqual(hosts.hosts, [...current, 'www.jeonbuk.go.kr','www.jeonju.go.kr','www.youthcenter.go.kr','www.work24.go.kr','www.bokjiro.go.kr','www.gov.kr'].sort());
 });
 
 // A scratch copy of the data with an operator archive rebuilt from the published review, so the real archive is never touched.
@@ -286,15 +288,21 @@ test('an earlier release candidate is compared with its recorded checksums and c
   assert(existsSync(join(root, dir, 'SHA256SUMS')), 'the earlier folder is still there');
 });
 
-test('this project records 1.0.0-rc.1, builds a later version, and keeps the superseded packaging script as deprecated', () => {
+test('this project records 1.0.0-rc.1 to 1.3.0-rc.1, builds a later version, and keeps the superseded packaging script as deprecated', () => {
   const recorded = json('scripts/release-history.json').releases;
-  const rc1 = recorded.find(release => release.version === '1.0.0-rc.1');
-  assert.equal(rc1.artifacts.length, 5);
-  assert(rc1.artifacts.every(a => /^[0-9a-f]{64}$/.test(a.sha256)) && /^[0-9a-f]{64}$/.test(rc1.sha256sumsFile));
+  // Phase 9 (1.2.0-rc.1) recorded 1.1.0-rc.1 as an earlier candidate, Phase 10 (1.3.0-rc.1) recorded 1.2.0-rc.1 and
+  // Phase 11 (1.4.0-rc.1) recorded 1.3.0-rc.1; the two contest candidates are unchanged.
+  assert.deepEqual(recorded.map(release => release.version), ['1.0.0-rc.1', '1.0.0-rc.2', '1.1.0-rc.1', '1.2.0-rc.1', '1.3.0-rc.1', '1.4.0-rc.1']);
+  for (const earlier of recorded) {
+    assert.equal(earlier.artifacts.length, 5);
+    assert(earlier.artifacts.every(a => /^[0-9a-f]{64}$/.test(a.sha256)) && /^[0-9a-f]{64}$/.test(earlier.sha256sumsFile) && /^[0-9a-f]{64}$/.test(earlier.buildRecord));
+    // Where the folder exists (the developer machine), it must be intact; elsewhere nothing is claimed.
+    const status = checkEarlierReleases().find(r => r.version === earlier.version).status;
+    assert(existsSync(new URL(`../${earlier.directory}`, import.meta.url)) ? status === 'passed' : status === 'not run', `${earlier.version}: ${status}`);
+  }
   assert(!recorded.some(release => release.version === serviceVersion()), 'the current version is not an earlier candidate');
-  // Where the rc.1 folder exists (the developer machine), it must be intact; elsewhere nothing is claimed.
-  const status = checkEarlierReleases().find(r => r.version === '1.0.0-rc.1').status;
-  assert(existsSync(new URL('../release/stepnav-1.0.0-rc.1', import.meta.url)) ? status === 'passed' : status === 'not run', status);
+  // The contest candidate (1.0.0-rc.2) stays on the 1.0.0 line; the continuous data pipeline is a later line.
+  assert.match(serviceVersion(), /^1\.[1-9]\d*\.\d+/);
   assert.equal(json('package.json').scripts['package:local'], 'node scripts/package-local.mjs', 'the old command still exists');
   assert.match(read('scripts/package-local.mjs'), /^\/\/ DEPRECATED since 1\.0\.0-rc\.2/);
   assert.match(read('scripts/package-local.mjs'), /console\.warn\('\[deprecated\]/);

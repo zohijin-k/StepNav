@@ -33,6 +33,8 @@ coverage/
 tmp/
 output/
 dist/
+dist-public/
+dist-fixture/
 release/
 *.sqlite3
 *.sqlite3-*
@@ -50,7 +52,11 @@ release/
 /data/schools.json
 /data/pipeline/reviewed.json
 /data/pipeline/sources.json
+/data/pipeline/source-survey.json
 /data/pipeline/publish-policy.json
+/data/pipeline/jeonju-guide.json
+/data/pipeline/kosaf-2027-first-round.json
+/data/pipeline/catalog-overrides.json
 /data/**/raw/
 /docs/SOURCE_REVIEW.txt
 /docs/*.pdf
@@ -66,9 +72,10 @@ release/
 /submission/final/thumbnail.png
 /submission/final/screenshots/
 /submission/final/demo.mp4
+/submission/final/demo-mobile.mp4
 # Original operational deployment report includes historical source details.
 /submission/final/DEPLOYMENT.md
 
-# Vercel local account/project linkage and output
+# Vercel CLI의 로컬 계정/프로젝트 연결 정보
 .vercel/
-/submission/final/demo-mobile.mp4
+deploy/stepnav.env

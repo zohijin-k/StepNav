@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 2,
+  "environment": "fixture",
+  "note": "테스트 전용 출처 레지스트리. 실제 기관의 수집 허락을 나타내지 않습니다. 주소는 테스트 하네스가 로컬 파일로만 응답하며 네트워크 요청을 보내지 않습니다. 운영 파이프라인(pipeline/cli.mjs)은 environment가 fixture인 레지스트리를 읽지 않습니다.",
+  "defaults": {"intervalMinutes": 60, "timeoutSeconds": 5, "minDelaySeconds": 2, "retryMinutes": 15, "maxRetryMinutes": 360, "accessCooldownMinutes": 1440, "maxRequestsPerRun": 30, "maxAccessDenials": 3},
+  "deletion": {"minMisses": 3, "minHours": 24},
+  "sources": [
+    {"id": "fixture-hq-notice-board", "name": "[fixture] 본부 공지 목록", "unit": "headquarters", "url": "https://www.jbnu.ac.kr/web/fixture/notice/list.do", "kind": "listing", "adapter": "html-listing", "status": "allowed", "intervalMinutes": 60, "programIds": []},
+    {"id": "fixture-project-notice", "name": "[fixture] 사업단 공지 (30분 주기)", "unit": "project", "url": "https://www.jbnu.ac.kr/web/fixture/project/notice.do", "kind": "detail", "adapter": "html-detail", "status": "allowed", "intervalMinutes": 30, "programIds": []},
+    {"id": "fixture-college-notice", "name": "[fixture] 단과대 공지 (권한 미확인)", "unit": "college", "url": "https://eng.jbnu.ac.kr/fixture/notice/list.do", "kind": "listing", "status": "needs-review", "statusReason": "수집 권한 미확인", "programIds": []},
+    {"id": "fixture-department-notice", "name": "[fixture] 학과 공지 (권한 미확인)", "unit": "department", "url": "https://csai.jbnu.ac.kr/fixture/notice/list.do", "kind": "listing", "status": "needs-review", "statusReason": "수집 권한 미확인", "programIds": []},
+    {"id": "fixture-institute-stopped", "name": "[fixture] 부속기관 안내 (수집 중단)", "unit": "institute", "url": "https://www.jbnu.ac.kr/web/fixture/stopped/info.do", "kind": "detail", "status": "suspended", "statusReason": "기관 요청으로 수집 중단", "programIds": []},
+    {"id": "fixture-public-portal", "name": "[fixture] 공공기관 공개 자료 (권한 미확인)", "unit": "public", "url": "https://www.data.go.kr/data/99999999/fileData.do", "kind": "detail", "status": "needs-review", "statusReason": "이용허락 표시 미확인", "programIds": []}
+  ],
+  "policies": {
+    "https://www.jbnu.ac.kr": {
+      "policyUrl": "https://www.jbnu.ac.kr/web/fixture/policy.do", "reviewedAt": "2026-12-01", "reviewedBy": "fixture (not a real permission)",
+      "allowPublicCollection": true, "paths": ["/web/fixture/", "/web/Board/"], "terms": "테스트 전용. 실제 이용 조건이 아닙니다."
+    },
+    "https://eng.jbnu.ac.kr": {"policyUrl": "https://eng.jbnu.ac.kr/fixture/policy.do", "reviewedAt": "2026-12-01", "reviewedBy": "fixture", "allowPublicCollection": false, "reason": "사전 승낙 필요. 승낙 증빙 미확인."}
+  }
+}

@@ -1,0 +1,16 @@
+# 운영 이미지에 들어가는 것만 남깁니다: 코드(lib, pipeline, scripts, admin, 학생용 화면)와 기준 데이터(data).
+# 공모전 데모, 이전 릴리스 후보, 제출 자료, 테스트, 로컬 운영 기록은 이미지에 넣지 않습니다.
+*
+!package.json
+!package-lock.json
+!index.html
+!app.js
+!style.css
+!favicon.svg
+!lib
+!data
+!scripts
+!pipeline
+!admin
+**/.DS_Store
+**/*.tmp

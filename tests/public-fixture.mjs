@@ -22,8 +22,6 @@ test('synthetic fixture is versioned, validated and clearly separated from opera
   assertCatalog(synthetic);
   assert(synthetic.programs.every(p => p.id.startsWith('synthetic-') && p.synthetic && new URL(p.source).hostname.endsWith('.invalid')));
   assert.throws(() => assertCatalog({...synthetic, dataset:'operational'}), /dataset\.synthetic/);
-  const build = readFileSync(new URL('../scripts/build.mjs', import.meta.url), 'utf8');
-  assert(!build.includes('fixtures'));
 });
 
 test('a confirmed exclusive pair never shares a route and yields an alternative route instead', () => {

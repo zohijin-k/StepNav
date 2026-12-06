@@ -208,6 +208,25 @@ class ReleaseConfigurationTests(unittest.TestCase):
         if name is not None: env['STEPNAV_ENV']=name
         return subprocess.run([sys.executable,'-W','ignore','-c',self.PROBE],env=env,capture_output=True,text=True,cwd=Path(__file__).resolve().parent.parent)
 
+    def test_health_reports_when_the_published_data_last_changed(self):
+        # Phase 8: the publication time comes from the change history; entries without one are reported as unknown, not guessed.
+        import json
+        log=json.loads(backend.CHANGELOG.read_text(encoding='utf-8'))
+        original_db,original_log=backend.DB,backend.CHANGELOG
+        with TemporaryDirectory() as temp:
+            backend.DB=Path(temp)/'catalog.sqlite3'
+            try:
+                with TestClient(app) as client:
+                    published=lambda: client.get('/api/health').json()['dataPublishedAt']
+                    self.assertEqual(published(),log['entries'][-1].get('publishedAt'))
+                    backend.CHANGELOG=Path(temp)/'catalog-changelog.json'
+                    self.assertIsNone(published())
+                    log['entries'][-1]['publishedAt']='2026-12-04T01:00:00.000Z'
+                    backend.CHANGELOG.write_text(json.dumps(log),encoding='utf-8')
+                    self.assertEqual(published(),'2026-12-04T01:00:00.000Z')
+            finally:
+                backend.DB,backend.CHANGELOG=original_db,original_log
+
     def test_version_comes_from_package_json_and_health_reports_data_age_inputs(self):
         import json
         version=json.loads((Path(__file__).resolve().parent.parent/'package.json').read_text(encoding='utf-8'))['version']

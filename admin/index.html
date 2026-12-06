@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<title>StepNav 운영자 콘솔</title>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="bar">
+  <div class="brand"><span class="mark" aria-hidden="true"></span><div><h1>StepNav 운영자 콘솔</h1><small>학생용 화면과 분리된 관리 화면</small></div></div>
+  <div id="bar-actions" class="bar-actions" hidden>
+    <label id="reviewer-field" class="who">검토자 <input id="reviewer" type="text" autocomplete="off" maxlength="80" placeholder="이름"></label>
+    <span id="operator" class="who" hidden></span>
+    <button id="collect" type="button">지금 수집</button>
+    <button id="publish" type="button" class="primary">승인본 발행</button>
+    <button id="refresh" type="button" class="quiet">새로 고침</button>
+    <button id="signout" type="button" class="quiet" hidden>로그아웃</button>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <section id="gate" class="gate" aria-labelledby="gate-title" hidden>
+    <h2 id="gate-title">운영자 토큰이 필요합니다</h2>
+    <p>운영 환경을 시작한 터미널에 표시된 콘솔 주소로 열거나, 아래에 토큰을 붙여 넣어 주세요. 토큰은 이 탭에만 보관됩니다.</p>
+    <form id="gate-form"><input id="gate-token" type="password" autocomplete="off" aria-label="운영자 토큰"><button class="primary">열기</button></form>
+  </section>
+  <section id="signin" class="gate" aria-labelledby="signin-title" hidden>
+    <h2 id="signin-title">운영자 로그인</h2>
+    <p id="signin-note">승인·반려·발행 기록은 로그인한 계정 이름으로 남습니다.</p>
+    <form id="signin-form">
+      <label class="field"><span>계정 이름</span><input id="signin-name" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required></label>
+      <label class="field"><span>비밀번호</span><input id="signin-password" type="password" autocomplete="current-password" maxlength="200" required></label>
+      <p id="signin-problem" class="problems" role="alert" hidden></p>
+      <button class="primary">로그인</button>
+    </form>
+  </section>
+  <div id="app" hidden>
+    <section id="summary" class="summary" aria-label="현재 상태"></section>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <p id="alert" class="notice bad" role="alert" hidden></p>
+    <div class="tabs" role="tablist" aria-label="관리 메뉴">
+      <button type="button" role="tab" id="tab-sources" data-tab="sources" aria-controls="panel" aria-selected="true" tabindex="0">출처별 수집 상태</button>
+      <button type="button" role="tab" id="tab-review" data-tab="review" aria-controls="panel" aria-selected="false" tabindex="-1">검토 목록 <span id="count-review" class="count"></span></button>
+      <button type="button" role="tab" id="tab-history" data-tab="history" aria-controls="panel" aria-selected="false" tabindex="-1">승인·발행 이력</button>
+      <button type="button" role="tab" id="tab-health" data-tab="health" aria-controls="panel" aria-selected="false" tabindex="-1">오류·오래된 데이터 <span id="count-health" class="count"></span></button>
+    </div>
+    <section id="panel" class="panel" role="tabpanel" aria-labelledby="tab-sources" tabindex="0"></section>
+  </div>
+</main>
+<dialog id="dialog" aria-labelledby="dialog-title"><form method="dialog" id="dialog-form"></form></dialog>
+<script src="admin.js"></script>
+</body>
+</html>

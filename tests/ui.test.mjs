@@ -66,7 +66,7 @@ test('missing route has a recoverable empty state',async()=>{const t=await setup
 
 test('adding school data populates school and major selectors without screen changes',async()=>{const second={id:'sample',name:'테스트대학교',shortName:'테스트대',logoText:'T',profileFields:{major:{label:'학과 구분',options:[['','선택 안 함'],['design','디자인학과']]}}};const data={...catalog,schools:[...catalog.schools,second],programs:[...catalog.programs,{...catalog.programs[0],id:'sample-program',schoolId:'sample',rules:[]}]};const t=await setup({profile:{schoolId:'sample',enrollment:'enrolled',interests:[]}},'home',false,data);try{assert.equal(t.doc.getElementById('school-name').textContent,'테스트대학교');assert.equal(t.doc.querySelectorAll('.program-card').length,1);click(t,'[data-action="profile"]');assert.equal(t.doc.querySelectorAll('[name="schoolId"] option').length,2);assert(t.doc.querySelector('[name="major"]').textContent.includes('디자인학과'));}finally{t.close();}});
 
-test('selecting a result opens its route in the map panel and Back restores the list',async()=>{
+test('selecting a result opens its route in the map panel and Back restores the list',{timeout:3000},async()=>{
   const t=await setup(null,'catalog');
   try{
     const background=t.doc.getElementById('map-background').firstElementChild;
@@ -77,8 +77,9 @@ test('selecting a result opens its route in the map panel and Back restores the 
     assert.equal(t.doc.querySelectorAll('.primary-route[data-arrival]').length,1);
     assert(t.doc.querySelector('.alternative-route'));
     assert.equal(t.doc.getElementById('map-background').firstElementChild,background);
+    const popped = new Promise(resolve => t.w.addEventListener('popstate', resolve, {once:true}));
     click(t,'[data-action="back"]');
-    await tick();
+    await popped;
     assert(t.doc.querySelector('.program-card.selected[data-program="personal-counseling"]'));
   }finally{t.close();}
 });

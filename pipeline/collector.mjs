@@ -6,11 +6,12 @@ export const UNKNOWN = 'Unknown';
 export const sha = value => createHash('sha256').update(value).digest('hex');
 export const compact = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 export const DATA_PORTAL = 'https://www.data.go.kr';
+export const ACCESS_RESTRICTED = Object.freeze([401, 403, 429, 503]);
 
 export function canonicalUrl(value) {
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password || url.port ||
-      !(/(^|\.)jbnu\.ac\.kr$/.test(url.hostname) || url.origin === DATA_PORTAL)) {
+      !(/(^|\.)jbnu\.ac\.kr$/.test(url.hostname) || url.origin === DATA_PORTAL || ['www.jeonju.go.kr','www.youthcenter.go.kr','www.jb2030.or.kr','www.jeonbuk.go.kr','www.kosaf.go.kr'].includes(url.hostname))) {
     throw Error('URL is outside the official collection scope');
   }
   url.hash = '';
@@ -77,18 +78,28 @@ export class CollectionError extends Error {
 }
 
 export class Collector {
-  constructor({fetcher = fetch, wait = delay, policies = {}} = {}) {
+  // Phase 8: the request timeout, the minimum gap between requests to one host and the number of requests one run
+  // may send to a host come from the source registry. The defaults are the values used before Phase 8.
+  constructor({fetcher = fetch, wait = delay, policies = {}, timeoutMs = 15000, minDelaySeconds = 2, maxRequestsPerRun = Infinity, now = () => new Date()} = {}) {
     this.fetcher = fetcher;
     this.wait = wait;
     this.policies = policies;
+    this.timeoutMs = timeoutMs;
+    this.minDelaySeconds = minDelaySeconds;
+    this.maxRequestsPerRun = maxRequestsPerRun;
+    this.now = now;
     this.robots = new Map();
     this.last = new Map();
     this.suspended = new Set();
+    this.requests = new Map();
   }
 
-  async request(url, {seconds = 2, form} = {}) {
+  async request(url, {seconds = 2, form, headers = {}} = {}) {
     const origin = new URL(url).origin;
-    const remaining = (this.last.get(origin) ?? 0) + seconds * 1000 - Date.now();
+    const sent = this.requests.get(origin) ?? 0;
+    if (sent >= (this.policies[origin]?.maxRequestsPerRun ?? this.maxRequestsPerRun)) throw new CollectionError('rate', 'Request limit for this run reached: ' + origin);
+    this.requests.set(origin, sent + 1);
+    const remaining = (this.last.get(origin) ?? 0) + Math.max(seconds, this.minDelaySeconds) * 1000 - Date.now();
     if (remaining > 0) await this.wait(remaining);
     this.last.set(origin, Date.now());
     let response;
@@ -96,11 +107,11 @@ export class Collector {
       response = await this.fetcher(url, {
         method:form ? 'POST' : 'GET',
         body:form && new URLSearchParams(form),
-        headers:{'User-Agent':UA, Accept:'text/html, text/plain, text/csv, application/json, application/octet-stream'},
-        redirect:'manual', signal:AbortSignal.timeout(15000)
+        headers:{'User-Agent':UA, Accept:'text/html, text/plain, text/csv, application/json, application/pdf, application/octet-stream',...headers},
+        redirect:'manual', signal:AbortSignal.timeout(this.timeoutMs)
       });
     } catch (error) {
-      throw new CollectionError('network', error.cause?.code || error.message);
+      throw new CollectionError(error.name === 'TimeoutError' ? 'timeout' : 'network', error.cause?.code || error.message);
     }
     if (response.status >= 300 && response.status < 400) {
       await response.body?.cancel();
@@ -113,10 +124,15 @@ export class Collector {
     }
     const chunks = [];
     let size = 0;
-    if (response.body) for await (const chunk of response.body) {
-      size += chunk.length;
-      if (size > limit) throw new CollectionError('size', 'Response exceeds 4 MB');
-      chunks.push(Buffer.from(chunk));
+    try {
+      if (response.body) for await (const chunk of response.body) {
+        size += chunk.length;
+        if (size > limit) throw new CollectionError('size', 'Response exceeds 4 MB');
+        chunks.push(Buffer.from(chunk));
+      }
+    } catch (error) {
+      if (error instanceof CollectionError) throw error;
+      throw new CollectionError('network', 'Response body interrupted (' + (error.cause?.code ?? error.name) + ')');
     }
     return {status:response.status, type:response.headers.get('content-type') || '', raw:Buffer.concat(chunks)};
   }
@@ -125,7 +141,7 @@ export class Collector {
     this.suspended.add(origin);
   }
 
-  async collect(value, {types = /^text\/html\b/i, form} = {}) {
+  async collect(value, {types = /^text\/html\b/i, form, headers} = {}) {
     const url = canonicalUrl(value);
     const {origin, pathname} = new URL(url);
     const policy = this.policies[origin];
@@ -145,12 +161,15 @@ export class Collector {
     const robots = await this.robots.get(origin);
     const rule = robotsAllowed(robots.body, url);
     if (!rule.allowed || rule.delay > 60) throw new CollectionError('robots', 'robots.txt restriction');
-    const response = await this.request(url, {seconds:rule.delay, form});
-    if ([401, 403, 429, 503].includes(response.status)) this.suspend(origin);
-    if (![200, 404, 410].includes(response.status)) throw new CollectionError('http', 'HTTP ' + response.status);
+    const response = await this.request(url, {seconds:rule.delay, form, headers});
+    if (ACCESS_RESTRICTED.includes(response.status)) this.suspend(origin);
+    if (![200, 404, 410].includes(response.status)) {
+      // 401/403/429/503 are access restrictions: the host is left alone for the rest of the run and nothing is retried around it.
+      throw Object.assign(new CollectionError('http', 'HTTP ' + response.status), {status:response.status, restricted:ACCESS_RESTRICTED.includes(response.status)});
+    }
     if (response.status === 200 && !types.test(response.type)) {
       throw new CollectionError('content-type', 'Unexpected resource type: ' + response.type);
     }
-    return {...response, url, collectedAt:new Date().toISOString(), robotsHash:robots.hash, policyUrl:policy.policyUrl};
+    return {...response, url, collectedAt:this.now().toISOString(), robotsHash:robots.hash, policyUrl:policy.policyUrl};
   }
 }

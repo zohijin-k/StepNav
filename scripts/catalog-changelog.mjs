@@ -20,18 +20,20 @@ function reviewEvidence(catalog, ids, reviewed) {
   });
 }
 
-export function buildEntry(previous, next, {basis, recordedAt = todayKST(), reviewed = null} = {}) {
+export function buildEntry(previous, next, {basis, recordedAt = todayKST(), reviewed = null, publishedAt = null} = {}) {
   const changes = diffCatalogs(previous, next);
   if (previous && isEmptyDiff(changes)) return null;
   const ids = new Set([...changes.added, ...changes.changed, ...changes.retired, ...changes.reopened].map(p => p.id));
   const evidence = reviewEvidence(next, ids, reviewed);
   return {
-    dataVersion:next.dataVersion, previousVersion:previous?.dataVersion ?? null, recordedAt, basis,
+    dataVersion:next.dataVersion, previousVersion:previous?.dataVersion ?? null, recordedAt,
+    // Phase 8: the moment this version was published, shown to students as the last data update time.
+    ...(publishedAt ? {publishedAt} : {}), basis,
     changes, ...(evidence.length ? {evidence} : {})
   };
 }
 
-export function appendChangelog(path, previous, next, {source = 'prepare-data', recordedAt} = {}) {
+export function appendChangelog(path, previous, next, {source = 'prepare-data', recordedAt, publishedAt = new Date().toISOString()} = {}) {
   if (previous?.dataVersion === next.dataVersion) return null;
   const log = readChangelog(path);
   // Only the latest entry is compared: a rollback returns to an earlier version and is recorded as a new entry.
@@ -40,8 +42,9 @@ export function appendChangelog(path, previous, next, {source = 'prepare-data', 
   const restored = log.entries.some(entry => entry.dataVersion === next.dataVersion);
   const basis = source === 'pipeline-revoke' ? '검토 승인을 철회해 이전 검토본으로 되돌림'
     : restored ? '이전에 게시한 자료로 되돌림'
+    : source === 'pipeline-reconfirm' ? '공식 출처를 다시 수집해 내용이 같음을 확인(확인일 갱신)'
     : source === 'pipeline-publish' ? '공식 공지 수집 후 검토 승인된 내용 반영' : '공식 안내 조사 자료로 다시 정리';
-  const entry = buildEntry(previous, next, {basis, recordedAt, reviewed});
+  const entry = buildEntry(previous, next, {basis, recordedAt: recordedAt ?? todayKST(new Date(publishedAt)), reviewed, publishedAt});
   if (!entry) return null;
   log.entries.push(entry);
   writeJson(path, assertChangelog(log));

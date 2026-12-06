@@ -1,0 +1,29 @@
+# 템플릿입니다. 어떤 호스트에도 설치해 보지 않았습니다(검증하지 않음). 컨테이너 없이 Node 22 이상만 있는 리눅스 호스트용.
+#   코드: /opt/stepnav (릴리스의 source 묶음을 풀고 `node scripts/build.mjs` 실행)   데이터: /var/lib/stepnav
+#   설치: cp deploy/systemd/*.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now stepnav-ops stepnav-web
+[Unit]
+Description=StepNav 예약 수집 + 운영자 콘솔
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=stepnav
+Group=stepnav
+WorkingDirectory=/var/lib/stepnav
+Environment=NODE_ENV=production STEPNAV_ENV=production TZ=Asia/Seoul
+Environment=STEPNAV_BACKUP_DIR=/var/lib/stepnav/.run/backups
+# 콘솔 공개 주소(프록시 뒤 https). 비우면 127.0.0.1:8090 으로만 엽니다.
+Environment=STEPNAV_OPS_ORIGIN=
+ExecStartPre=/usr/bin/node /opt/stepnav/scripts/workspace.mjs
+ExecStart=/usr/bin/node /opt/stepnav/scripts/ops.mjs --role ops --accounts
+Restart=always
+RestartSec=5
+TimeoutStopSec=120
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/stepnav
+
+[Install]
+WantedBy=multi-user.target
