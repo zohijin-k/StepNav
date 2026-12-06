@@ -23,7 +23,8 @@
     "test:operational": "node --test tests/*.test.mjs",
     "test:backend:operational": ".venv/bin/python -m unittest discover -s tests -p 'test_*.py'",
     "build:fixture": "node scripts/build.mjs --fixture",
-    "preview:fixture": "STEPNAV_ENV=development STEPNAV_WORKER=dist-fixture/server/index.js node scripts/preview.mjs"
+    "preview:fixture": "STEPNAV_ENV=development STEPNAV_WORKER=dist-fixture/server/index.js node scripts/preview.mjs",
+    "package:local": "node scripts/package-local.mjs"
   },
   "devDependencies": {
     "jsdom": "^31.0.1"
