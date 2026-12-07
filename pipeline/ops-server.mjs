@@ -11,7 +11,7 @@ import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:f
 import {createServer} from 'node:http';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {candidateDetail, collectNow, decideCandidate, decideMany, overview, publishNow, resumeSource, revalidate, rollbackNow} from './admin.mjs';
+import {candidateDetail, consoleCollectionResult, decideCandidate, decideMany, overview, publishNow, publicStoreResult, resumeSource, revalidate, rollbackNow} from './admin.mjs';
 import {createAuth} from './auth.mjs';
 import {backupIfDue, listBackups, verifyBackup} from './backup.mjs';
 import {archiveRoot, tickOnce} from './ops.mjs';
@@ -119,7 +119,7 @@ export function adminHandler({token = null, port, actions, ops = () => null, fil
       else if (route === 'POST /api/candidates/reject') result = await actions.decideMany({ids:body.ids, command:'reject', by:body.by, note:body.note});
       else if (route === 'POST /api/revalidate') result = await actions.revalidate();
       else if (route === 'POST /api/collect') result = await actions.collectNow();
-      else if (route === 'POST /api/publish') result = await actions.publishNow({by:body.by});
+      else if (route === 'POST /api/publish') result = await actions.publishNow({by:body.by, expected:body.expected ?? null});
       else if (route === 'POST /api/rollback') result = await actions.rollbackNow({to:body.to, by:body.by, note:body.note});
       else if (source && req.method === 'POST') result = await actions.resumeSource({id:source[1], by:body.by, note:body.note});
       else if (route === 'POST /api/store/sync') result = actions.syncStore({by:body.by});
@@ -157,6 +157,9 @@ export async function startOperations({workerPath = 'dist/server/index.js', serv
   service:serveService = true, console:serveConsole = true, host = '127.0.0.1', accounts = false, publicOrigin = null, trustProxy = false, onStall = null,
   watchdogSeconds = 60, backup = null, appVersion = null, edition = null, publicRoot = publicStoreRoot()} = {}) {
   if (!serveService && !serveConsole && !scheduler) throw Error('Nothing to run: service, console and scheduler are all off');
+  if (registryEnvironment === 'staging' && (environment !== 'staging' || serveService || edition || publicRoot || publicOrigin || !LOOPBACK.includes(host))) {
+    throw Error('The staging registry requires loopback operation without service or public store');
+  }
   if (serveConsole && !accounts && !LOOPBACK.includes(host)) throw Error('The start token is for one machine only; a console on a network address needs operator accounts (--accounts)');
   if (publicOrigin !== null && !/^https?:\/\/[^/]+$/.test(publicOrigin)) throw Error('The console origin must look like https://ops.example.kr');
   if (edition !== null && !['internal', 'public'].includes(edition)) throw Error('The edition must be internal or public');
@@ -195,7 +198,7 @@ export async function startOperations({workerPath = 'dist/server/index.js', serv
     const lock = clearAbandonedLock(archive);
     if (lock.cleared) record({event:'lock-cleared', holder:lock.pid ?? null, since:lock.since ?? null, reason:lock.reason ?? 'holder is not running'});
     // The store goes live with what is published before the service takes its first request.
-    state.lastStore = trySyncStore({root:storeRoot, publicRoot, trigger:'startup'});
+    if (registryEnvironment !== 'staging') state.lastStore = trySyncStore({root:storeRoot, publicRoot, trigger:'startup'});
   }
   let service = null;
   if (serveService) {
@@ -205,13 +208,14 @@ export async function startOperations({workerPath = 'dist/server/index.js', serv
     serviceUrl = `http://${host.includes(':') ? `[${host}]` : host}:${await listen(service, servicePort, host)}`;
   }
 
+  const lastRequests = new Map();
   const tickNow = async (options = {}) => {
     Object.assign(state, {running:true, runningSince:stamp()});
     let summary;
-    try { summary = await tickOnce({root:archive, storeRoot, publicRoot, registryEnvironment, ...(collector ? {collector} : {}), ...(now ? {now} : {}), ...options}); }
+    try { summary = await tickOnce({root:archive, storeRoot, publicRoot, registryEnvironment, lastRequests, ...(collector ? {collector} : {}), ...(now ? {now} : {}), ...options}); }
     catch (error) { summary = {status:'error', error:error.message}; }
     Object.assign(state, {running:false, runningSince:null, ticks:state.ticks + 1, heartbeatAt:stamp(), lastStore:summary.store ?? state.lastStore,
-      lastTick:{at:stamp(), status:summary.status, collected:summary.collected?.length ?? 0, failures:summary.failures?.length ?? 0, newCandidates:summary.newCandidates ?? 0,
+      lastTick:{at:stamp(), trigger:summary.trigger ?? options.trigger, status:summary.status, collected:summary.collected?.length ?? 0, failures:summary.failures?.length ?? 0, newCandidates:summary.newCandidates ?? 0,
         reviewRequired:summary.reviewRequired ?? 0, publication:summary.publication?.status ?? null, store:summary.store?.status ?? null, ...(summary.error ? {error:summary.error} : {})}});
     record({event:'tick', ...state.lastTick});
     if (backup && summary.status !== 'skipped') {
@@ -239,7 +243,9 @@ export async function startOperations({workerPath = 'dist/server/index.js', serv
     if (accounts) rmSync(tokenFile, {force:true});
     else { token = randomBytes(32).toString('hex'); writeFileSync(tokenFile, token + '\n', {mode:0o600}); }
     const actions = {overview, candidateDetail, decideCandidate, decideMany, revalidate, publishNow, rollbackNow, resumeSource,
-      collectNow:() => tickNow({trigger:'manual', force:true}), syncStore:({by} = {}) => (state.lastStore = trySyncStore({root:storeRoot, publicRoot, trigger:'manual', by:by ?? null}))};
+      collectNow:async () => consoleCollectionResult(await tickNow({trigger:'manual', force:true})), syncStore:({by} = {}) => registryEnvironment === 'staging'
+        ? {status:'failed', error:'격리 스테이징은 운영 저장소에 동기화하지 않습니다.'}
+        : publicStoreResult(state.lastStore = trySyncStore({root:storeRoot, publicRoot, trigger:'manual', by:by ?? null}))};
     const scoped = Object.fromEntries(Object.entries(actions).map(([name, action]) => [name, ['collectNow', 'syncStore'].includes(name) ? action
       : (input, options) => action(input, {root:archive, storeRoot, publicRoot, registryEnvironment, ...(now ? {now:now()} : {}), ...options})]));
     scoped.overview = ({ops}) => overview({root:archive, storeRoot, ops, registryEnvironment, ...(now ? {now:now()} : {})});

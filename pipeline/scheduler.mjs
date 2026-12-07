@@ -11,7 +11,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {todayKST} from '../lib/engine.js';
 import {catalogPath} from '../scripts/prepare-data.mjs';
 import {closedBetween} from './detect.mjs';
-import {ingest} from './ingest.mjs';
+import {allowsDiscovered, ingest} from './ingest.mjs';
 import {decide, detailChanges, lastApproved, reviewedBase, systemDecision} from './policy.mjs';
 import {ensureBaseline, publishQueue, publishRelease} from './publisher.mjs';
 import {activeSources} from './registry.mjs';
@@ -37,6 +37,10 @@ export function plan(registry, state, now, {force = false, intervalOverride = nu
       inactive.push({id:source.id, status:source.status, reason:source.status === 'allowed' ? source.permission.reason : source.statusReason ?? source.permission.reason});
       continue;
     }
+    if (source.credentialEnv === 'STEPNAV_YOUTH_API_KEY' && process.env.STEPNAV_YOUTH_COLLECTION === 'disabled') {
+      waiting.push({id:source.id, reason:'operator-disabled'});
+      continue;
+    }
     if (source.credentialEnv && !process.env[source.credentialEnv]?.trim()) {
       waiting.push({id:source.id, reason:'credentials-required'});
       continue;
@@ -57,17 +61,18 @@ export function plan(registry, state, now, {force = false, intervalOverride = nu
 export function settle(entry, result, source, defaults, now, intervalOverride = null) {
   entry.lastAttemptAt = now;
   const interval = minutes(intervalOverride ?? source.intervalMinutes);
-  if (['ok', 'needs-mapping', 'not-found'].includes(result.outcome)) {
-    // The site answered. (A "not found" answer is handled by the deletion policy, not as a failure of the source.)
+  if (result.outcome === 'ok') {
     Object.assign(entry, {lastSuccessAt:now, consecutiveFailures:0, accessDenials:0, lastError:null, nextAttemptAt:plus(now, interval)});
     return entry;
   }
   entry.lastFailureAt = now;
-  entry.lastError = {code:result.code ?? 'collection', stage:result.stage ?? 'collection', ...(result.status ? {status:result.status} : {})};
+  entry.lastError = {code:result.code ?? (result.outcome === 'needs-mapping' ? 'mapping' : 'collection'),
+    stage:result.stage ?? 'collection', ...(result.status ? {status:result.status} : {}), ...(result.retryAt ? {retryAt:result.retryAt} : {})};
   if (result.restricted) {
     // Access restriction: wait out the cool-down, never work around it. Repeated restrictions pause the source.
     entry.accessDenials = (entry.accessDenials ?? 0) + 1;
     entry.nextAttemptAt = plus(now, minutes(defaults.accessCooldownMinutes));
+    if (result.status === 429 && Date.parse(result.retryAt) > Date.parse(entry.nextAttemptAt)) entry.nextAttemptAt = result.retryAt;
     if (entry.accessDenials >= defaults.maxAccessDenials) entry.paused = {reason:'access-restricted', at:now, denials:entry.accessDenials};
     return entry;
   }
@@ -82,6 +87,9 @@ export function resume(state, id, {by, note, now = new Date().toISOString()}) {
   if (!by?.trim() || !note?.trim()) throw Error('Resuming a source requires --by and --note');
   const entry = scheduleOf(state).sources[id];
   if (!entry?.paused) throw Error('This source is not paused: ' + id);
+  if (entry.lastError?.status === 429 && Date.parse(entry.nextAttemptAt) > Date.parse(now)) {
+    throw Error('Rate limit cooldown is active until ' + entry.nextAttemptAt);
+  }
   entry.resumed = [...(entry.resumed ?? []), {...entry.paused, resumedAt:now, by, note}];
   delete entry.paused;
   Object.assign(entry, {accessDenials:0, consecutiveFailures:0, nextAttemptAt:now});
@@ -131,14 +139,17 @@ export async function runTick({state, root, registry, seed, collector, policy, h
   // Unconfirmed sources are named in every run record, so "not collected" is never mistaken for "nothing new".
   const skipped = inactive.map(item => ({id:item.id, status:item.status}));
   const active = activeSources(registry);
-  const discoveredDue = Object.values(state.discovered ?? {}).some(item => active.some(source => new URL(source.url).origin === new URL(item.url).origin));
+  const detailParents = registry.environment === 'staging' ? due : active;
+  const discoveredDue = Object.values(state.discovered ?? {}).some(item => allowsDiscovered(item, detailParents));
   let run;
   if (due.length || (discoveredDue && active.length)) {
-    run = await ingest({state, root, seed, collector, now, trigger, config:{...registry, sources:due}, knownSources:registry.sources,
-      includeDiscovered:true, discoveredIntervalMinutes:intervalOverride ?? registry.defaults.intervalMinutes});
-    for (const result of run.sources) {
-      const source = registry.sources.find(item => item.url === result.url);
-      if (!source) continue;
+    run = await ingest({state, root, seed, collector, now, trigger, config:{...registry, sources:due}, knownSources:registry.sources, activeSources:detailParents,
+      // Staging details follow their parent's due decision, including its interval and access backoff.
+      includeDiscovered:true, discoveredIntervalMinutes:registry.environment === 'staging' ? 0 : intervalOverride ?? registry.defaults.intervalMinutes});
+    for (const source of due) {
+      const details = run.sources.filter(item => item.parentSourceId === source.id);
+      const result = details.find(item => item.restricted) ?? details.find(item => item.outcome !== 'ok') ?? run.sources.find(item => item.url === source.url);
+      if (!result) continue;
       settle(schedule.sources[source.id] ||= {}, result, source, registry.defaults, run.finishedAt, intervalOverride);
     }
   } else {
@@ -168,8 +179,8 @@ export async function runTick({state, root, registry, seed, collector, policy, h
   if (existsSync(catalogPath)) run.closedSinceLastTick = closedBetween(readJson(catalogPath), schedule.lastTickAt ?? startedAt, now());
 
   const queue = publishQueue(state);
-  if (publish && policy.autoPublish && (queue.add.length || queue.withdraw.length) && !queue.blocked.length) {
-    const result = publishRelease({state, root, now, trigger, by:null, hooks});
+  if (registry.environment !== 'staging' && publish && policy.autoPublish && (queue.add.length || queue.withdraw.length) && !queue.blocked.length) {
+    const result = publishRelease({state, root, now, trigger, by:null, hooks, registryEnvironment:registry.environment});
     run.publication = {status:result.status, dataVersion:result.dataVersion ?? null, ...(result.error ? {error:result.error, restoredVersion:result.restoredVersion ?? null} : {})};
     if (result.status === 'failed') {
       // Nothing of a failed publication stays live; automatic approvals of this tick are withdrawn so they are retried.

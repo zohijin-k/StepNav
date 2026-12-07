@@ -14,6 +14,10 @@ const POST_PARAMETERS = ['bwrite_id', 'seqNo', 'articleNo', 'nttId', 'boardSeq']
 /** The site's own identifier of a post, or null when the address carries none (a fixed information page). */
 export function postIdOf(value) {
   const url = new URL(value);
+  if (url.origin === 'https://www.korea.kr' && url.pathname === '/news/policyNewsView.do') {
+    const id = url.searchParams.get('newsId');
+    return /^\d{9}$/.test(id ?? '') ? 'newsId:' + id : null;
+  }
   for (const [pattern, format] of POST_PATTERNS) {
     const match = url.pathname.match(pattern);
     if (match) return format(match);

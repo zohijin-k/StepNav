@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#edf1ef">
-  <meta name="description" content="전북대학교 복지제도 검색과 단계별 신청 내비게이션">
+  <meta name="description" content="교내·전북·전국 지원제도 검색과 단계별 신청 내비게이션">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4Y+hY2MhfOJEvEwT2CVGd19PYgmFrYV+1eGtsCh/K0I='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>StepNav · 전북대학교 제도 안내</title>
@@ -45,22 +45,22 @@
         </nav>
         <div class="route-inputs" id="route-inputs">
           <button class="route-field departure-field profile-link" id="departure-button" data-action="profile">
-            <span class="route-field-label"><i class="route-field-origin"></i>출발지</span>
+            <span class="route-field-label"><i class="route-field-origin"></i>내 상황</span>
             <span id="profile-summary">내 상황 설정</span>
             <span class="field-chevron" data-icon="chevron"></span>
           </button>
           <form id="destination-form" class="route-field">
             <label for="destination-query" class="route-field-label"><span data-icon="pin"></span><span>목적지</span></label>
-            <input id="destination-query" name="destination" type="search" maxlength="180" placeholder="장학금, 생활비, 상담 등" autocomplete="off" enterkeyhint="search">
-            <button type="submit" class="find-button">경로 찾기</button>
+            <input id="destination-query" name="destination" type="search" maxlength="180" placeholder="장학금, 주거, 취업" autocomplete="off" enterkeyhint="search" disabled>
+            <button type="submit" class="find-button" disabled>경로 찾기</button>
           </form>
           <div class="destination-suggestions" id="destination-suggestions" role="group" aria-label="목적지 추천 검색어" hidden></div>
         </div>
         <div class="situation-search" id="situation-search">
           <form id="search-form" class="route-field">
             <label for="situation-query" class="sr-only">필요한 도움이나 내 상황</label>
-            <textarea id="situation-query" name="query" rows="1" maxlength="180" placeholder="필요한 도움이나 내 상황을 적어보세요" aria-describedby="search-error" enterkeyhint="search"></textarea>
-            <button type="submit" class="icon-button" aria-label="상황 검색"><span data-icon="search"></span></button>
+            <textarea id="situation-query" name="query" rows="1" maxlength="180" placeholder="필요한 도움이나 내 상황을 적어보세요" aria-describedby="search-error" enterkeyhint="search" disabled></textarea>
+            <button type="submit" class="icon-button" aria-label="상황 검색" disabled><span data-icon="search"></span></button>
           </form>
           <p id="search-error" class="field-error" role="alert" hidden></p>
         </div>
@@ -121,20 +121,24 @@
         <button type="button" class="icon-button" data-action="close-profile" aria-label="상황 설정 닫기" data-icon="close"></button>
       </header>
       <div class="sheet-body">
-        <p class="dialog-intro">내 상황에 맞춰 지원 조건을 비교해요.</p>
-        <div class="profile-fields">
-          <button type="button" data-action="profile-choice" data-field="schoolId"><span data-icon="building"></span><span class="profile-field-label">학교</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
-          <button type="button" data-action="profile-choice" data-field="enrollment"><span data-icon="cap"></span><span class="profile-field-label">학적</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
-          <button type="button" data-action="profile-choice" data-field="year"><span data-icon="book"></span><span class="profile-field-label">학년</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
-          <button type="button" data-action="profile-choice" data-field="major"><span data-icon="grid"></span><span class="profile-field-label">전공·모집 구분</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
+        <p class="dialog-intro">학교는 기본으로 설정돼요. 나머지는 아는 항목만 입력하세요. 이 브라우저에만 저장돼요.</p>
+        <div class="profile-fields" role="group" aria-labelledby="profile-campus">
+          <h3 class="profile-group-title" id="profile-campus">학교·학적</h3>
+          <button type="button" data-action="profile-choice" data-field="schoolId"><span class="profile-field-label">학교</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
+          <button type="button" data-action="profile-choice" data-field="enrollment"><span class="profile-field-label">학적</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
+          <button type="button" data-action="profile-choice" data-field="year"><span class="profile-field-label">학년</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
+          <button type="button" data-action="profile-choice" data-field="major"><span class="profile-field-label">전공·모집 구분</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
           <select name="schoolId" hidden><option value="jbnu">전북대학교</option></select>
           <select name="enrollment" hidden><option value="">선택 안 함</option><option value="enrolled">재학 중</option><option value="leave">휴학 중</option><option value="graduate">졸업생</option></select>
           <select name="year" hidden><option value="">선택 안 함</option><option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option><option value="4">4학년</option><option value="5">5학년 이상</option></select>
           <select name="major" hidden><option value="">선택 안 함</option></select>
-          <button type="button" data-action="profile-choice" data-field="residence"><span data-icon="pin"></span><span class="profile-field-label">거주지역</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
+        </div>
+        <div class="profile-fields" role="group" aria-labelledby="profile-regional">
+          <h3 class="profile-group-title" id="profile-regional">거주·활동 조건 <span>선택</span></h3>
+          <button type="button" data-action="profile-choice" data-field="residence"><span class="profile-field-label">거주 지역</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
           <select name="residence" hidden></select>
           <label class="profile-age"><span>만 나이</span><input name="age" type="number" inputmode="numeric" min="0" max="120" step="1" placeholder="선택 안 함"></label>
-          <button type="button" data-action="profile-choice" data-field="employment"><span data-icon="user"></span><span class="profile-field-label">취업 상태</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
+          <button type="button" data-action="profile-choice" data-field="employment"><span class="profile-field-label">취업 상태</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
           <select name="employment" hidden></select>
         </div>
         <fieldset class="interests-field">

@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {collectYouth, parseYouth} from '../pipeline/youth.mjs';
+import {collectYouth, parseYouth, YOUTH_API} from '../pipeline/youth.mjs';
+import {externalUseFor, publicEdition} from '../pipeline/editions.mjs';
 import {evaluate} from '../lib/engine.js';
+import {Collector} from '../pipeline/collector.mjs';
+import {resume, settle} from '../pipeline/scheduler.mjs';
+import {DEFAULTS} from '../pipeline/registry.mjs';
 
 test('the youth API requires a key, paginates through all records and strips the key and contact fields', async () => {
   const prior = process.env.STEPNAV_YOUTH_API_KEY;
@@ -79,6 +84,35 @@ test('an empty inventory, a throttle result and an echoed key all fail before ar
   }
 });
 
+test('Youth API HTTP 429 honors Retry-After without sending another page or bypassing a pause', async () => {
+  const previous = process.env.STEPNAV_YOUTH_API_KEY;
+  process.env.STEPNAV_YOUTH_API_KEY = 'fixture-credential';
+  const {origin, pathname} = new URL(YOUTH_API);
+  const at = '2026-12-07T09:00:00.000Z';
+  const later = '2026-12-09T09:00:00.000Z';
+  const minimum = '2026-12-08T09:00:00.000Z';
+  try {
+    for (const [header, retryAt, next] of [['172800',later,later], [new Date(later).toUTCString(),later,later], ['60','2026-12-07T09:01:00.000Z',minimum], ['bad',undefined,minimum]]) {
+      const collector = new Collector({policies:{[origin]:{allowPublicCollection:true, reviewedBy:'fixture', reviewedAt:'2026-12-07',
+        policyUrl:'https://www.data.go.kr/', paths:[pathname]}},now:() => new Date(at),wait:async () => {},
+      fetcher:async value => new URL(value).pathname === '/robots.txt' ? new Response(null,{status:404}) :
+        new Response('limited',{status:429,headers:{'Retry-After':header}})});
+      await assert.rejects(collectYouth(collector), error => {
+        assert.equal(error.status,429);
+        assert.equal(error.retryAt,retryAt);
+        const entry = settle({accessDenials:DEFAULTS.maxAccessDenials-1},{outcome:'failed',...error}, {intervalMinutes:1440},DEFAULTS,at);
+        assert.equal(entry.nextAttemptAt,next);
+        assert.throws(() => resume({schedule:{sources:{youth:entry}}},'youth',{by:'operator',note:'reviewed',now:at}),/Rate limit cooldown/);
+        return true;
+      });
+      assert.equal(collector.requests.get(origin),2);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.STEPNAV_YOUTH_API_KEY;
+    else process.env.STEPNAV_YOUTH_API_KEY = previous;
+  }
+});
+
 test('full region lists from local providers and missing region values require a scope review', async () => {
   const all = '11110,12130,26110,27110,28110,30110,31110,36110,41111,43111,44131,47111,48121,50110,51110,52113';
   const raw = Buffer.from(JSON.stringify([
@@ -89,11 +123,27 @@ test('full region lists from local providers and missing region values require a
   const {records} = parseYouth(raw,{});
   assert.deepEqual(records.map(item=>item.details.policy.scope),['national','Unknown','Unknown']);
   assert.deepEqual(records.map(item=>evaluate({policy:item.details.policy}).availability),['open','unverified','closed']);
-  const {externalUseFor} = await import('../pipeline/editions.mjs');
-  const {YOUTH_API} = await import('../pipeline/collector.mjs');
-  const record = {status:'confirmed',basis:'fixture',reviewedBy:'fixture',reviewedAt:'2026-12-07'};
-  const policies = {'https://www.youthcenter.go.kr':{externalUse:record}};
-  assert.equal(externalUseFor(policies,YOUTH_API).confirmed,false);
+});
+
+test('Youth API source rights can be confirmed while production publication is still pending', () => {
+  const catalog = JSON.parse(readFileSync(new URL('./fixtures/synthetic-catalog.json', import.meta.url)));
+  const [seed] = catalog.programs;
+  catalog.programs = [{...seed,source:YOUTH_API}];
+  catalog.relations = [];
+  const {origin, pathname} = new URL(YOUTH_API);
+  const record = {status:'confirmed',basis:'fixture',reviewedBy:'fixture',reviewedAt:'2026-12-07',paths:[pathname]};
+  const policies = {[origin]:{externalUse:record}};
+  const pending = externalUseFor(policies,YOUTH_API);
+  assert.equal(pending.confirmed,true);
+  assert.equal(pending.publicationPending,true);
+  assert.equal(pending.reason,null);
+  const withheld = publicEdition(catalog,policies);
+  assert.equal(withheld.catalog,null);
+  assert.equal(withheld.withheld[0].basis,record.basis);
+  assert.match(withheld.withheld[0].reason,/발행 승인 대기/);
   record.releaseApproved = true;
-  assert.equal(externalUseFor(policies,YOUTH_API).confirmed,true);
+  assert.equal(publicEdition(catalog,policies).included.length,1);
+  record.paths = ['/other'];
+  assert.equal(externalUseFor(policies,YOUTH_API).confirmed,false);
+  assert.equal(publicEdition(catalog,policies).catalog,null);
 });

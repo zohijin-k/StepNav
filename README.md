@@ -1,39 +1,155 @@
-# StepNav
+<h1 align="center"><img src="favicon.svg" width="38" height="38" alt=""> StepNav</h1>
 
-StepNav는 전북대학교 학생지원 제도와 전북 지역 청년정책을 한곳에서 찾아보고, 지원 조건과 신청 순서를 확인하는 비공식 안내 도구입니다. 학적·전공과 거주지·연령·취업 상태처럼 제도 선택에 필요한 조건을 브라우저에 입력할 수 있습니다. 경로는 확인된 마감과 선행 관계를 반영하며, 확인이 필요한 조건을 표시합니다. 실제 신청과 선발은 각 기관에서 이뤄집니다.
+<p align="center"><strong>학생의 상황에 맞는 지원정책을 찾아 신청 순서까지 안내하는 정책 길찾기 도구입니다.</strong></p>
 
-## 개발 상태
+<p align="center">
+  <img src="docs/screenshots/student-service-overview.webp" width="100%" alt="왼쪽은 정책 검색 결과와 지도 마커를 함께 보여 주는 데스크톱 화면, 오른쪽은 지도와 현재 신청 단계를 보여 주는 모바일 화면">
+  <br>
+  <sub><a href="docs/screenshots/desktop-search.webp">데스크톱 정책 탐색</a> · <a href="docs/screenshots/mobile-guidance.webp">모바일 신청 안내</a> · 가상 정책 데모</sub>
+</p>
 
-이 브랜치의 버전은 **Phase 13 · `1.6.0-rc.1`**입니다. `main`의 공모전 제출 버전 `1.0.0-rc.2`와 공모전 Vercel 데모는 별도로 유지합니다. 공모전 데모는 시연용 가상 제도 12개를 보여 줍니다. 교내·지역·전국 정책의 통합 경로 탐색, 온통청년 수집과 운영자 검토, 공개용 카탈로그 선별을 지원합니다. [공모전 데모](https://step-nav.vercel.app/)
+교내 지원 제도와 전북·전국 청년정책은 여러 기관에 흩어져 있습니다. 공고를 찾은 뒤에도 자격 요건, 모집 기간, 먼저 해야 할 신청을 각각 확인해야 합니다. StepNav는 조건과 목적에 맞는 정책을 한 화면에서 비교하고, 공식 신청처까지 이어지는 단계를 지도에 표시합니다.
 
-온통청년 Open API 수집은 발급키와 사용 권한이 확인된 운영 레지스트리를 사용합니다. 검토 콘솔에서 적용 범위, 모집 회차, 유사 정책과 신청 조건을 확인할 수 있습니다. 실제 정책을 공개판에 반영하려면 별도 발행 승인 기록이 필요합니다.
+학생 화면은 2026년 12월 7일 KST를 기준으로 실행한 가상 정책 데모입니다. 화면의 지도는 정책과 신청 단계의 관계를 보여줍니다.
 
-## 아키텍처
+## 핵심 기능
 
-| 구성 | 역할 |
+- **정책 탐색과 자격 판정** — 학적·전공·거주지·연령·고용 상태를 바탕으로 교내·전북·전국 정책을 검색하고 범위를 필터링합니다. 입력과 대조한 결과를 지원 조건 일치, 불일치, 추가 확인으로 나눠 근거를 표시합니다.
+- **복합 경로 비교** — 신청 목표에 맞는 단일·복합 경로를 제안하고, 선행 신청과 중복 수혜 제한, 소요일, 한국 시간 모집 마감을 반영합니다. [복합 경로 비교 화면](docs/screenshots/composite-comparison.webp)
+- **신청 안내와 재탐색** — 각 단계에서 서류·체크리스트·공식 링크를 확인합니다. 정책이 바뀌거나 마감되면 대안을 제안합니다. 내 상황과 진행 기록은 브라우저에 저장되며, 진행 기록은 파일로 내보내고 복원할 수 있습니다.
+- **운영자 콘솔** — 출처 관리, 수집 이력과 오류, 정규화 전후와 유사 정책 비교, 발행 미리보기 및 롤백을 제공합니다. 계정 모드에서는 조회 권한과 변경 권한을 분리합니다. [콘솔 화면](#운영자-콘솔)
+
+<table width="100%">
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <a href="docs/screenshots/mobile-search.webp"><img src="docs/screenshots/mobile-search.webp" width="100%" alt="모바일에서 지원금을 검색해 정책 목록과 조건 판정 결과를 확인하는 화면"></a><br>
+      <sub>정책 탐색</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="docs/screenshots/mobile-comparison.webp"><img src="docs/screenshots/mobile-comparison.webp" width="100%" alt="모바일에서 추천 경로의 제도 순서와 소요 단계를 지도에서 비교하는 화면"></a><br>
+      <sub>복합 경로</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="docs/screenshots/mobile-guidance.webp"><img src="docs/screenshots/mobile-guidance.webp" width="100%" alt="모바일 지도에서 현재 위치와 다음 단계 안내를 함께 보는 화면"></a><br>
+      <sub>신청 안내</sub>
+    </td>
+  </tr>
+</table>
+
+
+| 데스크톱 정책 탐색 | 데스크톱 복합 경로 비교 |
 | --- | --- |
-| 브라우저 · JavaScript, HTML, CSS | 지도, 상황별 제도 검색, 자격 판정, 단계 안내와 재탐색. 학생의 설정과 진행 기록은 브라우저에 저장합니다. |
-| FastAPI · Python, SQLite | 카탈로그 조회, 자격 판정과 경로 계산 API. SQLite에 카탈로그를 캐시합니다. |
-| Worker · JavaScript | 정적 화면과 공개 API를 제공하고, 검증된 카탈로그 버전을 읽습니다. 브라우저와 경로 엔진을 공유합니다. |
-| 파이프라인·콘솔 · Node.js, jsdom | 출처와 이용 조건, 수집 상태, 변경 후보, 검토 결정, 발행 버전과 롤백을 관리합니다. |
-| 배포 구성 · Docker Compose, Caddy, Worker 예시 | 학생용 서비스와 운영자 콘솔을 별도 프로세스로 구성합니다. |
+| [![데스크톱에서 정책 검색 결과와 지도를 함께 확인하는 화면](docs/screenshots/desktop-search.webp)](docs/screenshots/desktop-search.webp) | [![데스크톱에서 신청 순서와 복합 경로를 확인하는 화면](docs/screenshots/composite-comparison.webp)](docs/screenshots/composite-comparison.webp) |
 
-[기술 설계](docs/ARCHITECTURE.md) · [실행과 배포 구성](docs/DEPLOYMENT.md)
+## 기술 스택
 
-## 데이터 흐름과 이용 조건
+| 영역 | 기술과 역할 |
+| --- | --- |
+| 프론트엔드 | HTML, CSS, JavaScript ES Modules로 학생 화면, 반응형 SVG 정책 지도, 운영자 콘솔을 구현합니다. 브라우저 경로 엔진과 `localStorage`가 학생 설정과 안내 상태를 처리합니다. |
+| 백엔드 | Python·FastAPI·Uvicorn이 카탈로그와 판정·경로 API를 제공합니다. Worker 번들은 Web Fetch API로 정적 자산과 API를 제공하고 브라우저와 JavaScript 엔진을 공유합니다. |
+| 데이터 수집 | Node.js·Fetch·jsdom으로 HTML과 JSON을 처리합니다. CSV의 Windows-949 디코딩에는 Python 표준 라이브러리를 사용합니다. PDF는 원본 해시를 검토 추출본에 연결합니다. |
+| 데이터 저장 | 정규화 후보, 승인, 실행 상태와 카탈로그 버전을 파일로 관리합니다. FastAPI는 카탈로그 조회용 SQLite 캐시를 갱신합니다. |
+| 테스트 | Node.js 테스트 러너와 Python `unittest`·FastAPI 테스트 클라이언트로 회귀를, Playwright로 브라우저 여정과 UI·접근성·성능을 확인합니다. |
+| 인프라 | Docker Compose의 학생 Worker와 운영 프로세스를 분리합니다. Caddy는 학생 서비스의 선택적 TLS 리버스 프록시입니다. FastAPI 개발 서버와 운영 Worker는 별도 실행 경로입니다. |
 
-1. 출처별 수집 범위와 허용 경로를 기록합니다. 권한이 확인된 출처의 응답만 수집 대상으로 삼습니다.
-2. 출처 어댑터가 응답을 정규화하고 원본 해시와 연결합니다. 기존 버전과의 차이는 검토 후보로 만듭니다.
-3. 사람이 출처·조건·접수 기간을 검토합니다. 승인된 변경으로 내부 카탈로그와 변경 이력을 생성합니다.
-4. 외부 제공 권한이 확인된 자료를 공개 카탈로그로 선별합니다. 공개용 변경 이력은 선별된 자료로 따로 계산합니다.
+## 시스템 아키텍처
 
-공개 소스의 실행에는 자체 작성 합성 데이터만 사용합니다. 운영 카탈로그·출처 레지스트리·원문·검토 기록·운영 접속 정보는 권한이 관리되는 별도 환경에서 다룹니다. 전북대학교 자료는 사전 승낙과 대상 경로 확인이 필요합니다. 전북 지자체 및 기관 자료는 자료별 수집 조건과 외부 제공 조건을 각각 확인합니다. [출처 및 검증 범위](docs/PHASE12_SOURCES.md)
+```mermaid
+flowchart TD
+  S["예약 스케줄러 · 출처 주기와 백오프"] --> C["출처 레지스트리 · 수집기"]
+  O["운영자 콘솔"] -->|수동 수집 요청| C
+  C --> H["HTML · 목록과 상세"]
+  C --> A["온통청년 Open API"]
+  C --> F["CSV · 행과 인코딩"]
+  C --> P["PDF · 원본 해시와 검토 추출본"]
+  H --> N["공통 정책 필드 정규화 · 원본 해시"]
+  A --> N
+  F --> N
+  P --> N
+  N --> D["공식 ID · 서명 · 이전 값 비교"]
+  D --> Q["검토 대기열과 수집 이력"]
+  Q --> O
+  O -->|승인 후 별도 발행| V["카탈로그 컴파일 · 발행 전 감사"]
+  V --> R["버전 파일 · 활성 포인터 · 변경 이력"]
+  R -. 과거 승인 집합으로 롤백 .-> V
+  R --> API["FastAPI · SQLite 캐시"]
+  R --> E["외부 이용허락과 공개 발행 승인 확인"]
+  E --> W["공개 카탈로그 · Worker"]
+  API --> UI["학생 UI · 검색 및 지도"]
+  W --> UI
+  UI --> JS["브라우저 엔진 · 자격 · 경로 · 재탐색"]
+  JS <--> L["기기 내 설정과 단계 기록"]
+  API --> PY["명시적 경로 API · Python 엔진"]
+```
 
-## 로컬 실행과 테스트
+[기술 설계](docs/ARCHITECTURE.md) · [수집기](pipeline/adapters.mjs) · [스케줄러](pipeline/scheduler.mjs) · [발행 저장소](pipeline/store.mjs) · [복합 경로 엔진](lib/welfare-router.js)
 
-Node.js 22 계열과 Python 3.14를 기준으로 검증합니다. 아래 명령의 Worker 미리보기는 `http://127.0.0.1:8080`에서 가상 카탈로그를 제공합니다.
+## 운영자 콘솔
+
+아래는 Mission 05의 격리 실행에서 캡처한 가상 수집·발행 자료입니다. 화면을 선택하면 큰 이미지로 볼 수 있습니다.
+
+<table width="100%">
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <a href="docs/screenshots/console-sources.webp"><img src="docs/screenshots/console-sources.webp" width="100%" alt="출처별 수집 방식, 이용허락과 최근 수집 상태를 보여 주는 운영자 콘솔"></a><br>
+      <sub>출처 관리</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <a href="docs/screenshots/console-collection.webp"><img src="docs/screenshots/console-collection.webp" width="100%" alt="예약 수집과 수동 수집의 결과, 정규화 수, 신규 후보와 오류 건수를 보여 주는 이력"></a><br>
+      <sub>수집 실행 이력</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <a href="docs/screenshots/console-normalization.webp"><img src="docs/screenshots/console-normalization.webp" width="100%" alt="정책 검토 상세에서 이용허락, 발행 승인 상태와 기존 게시값 및 정규화 값을 대조하는 표"></a><br>
+      <sub>정규화·검토</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <a href="docs/screenshots/console-releases.webp"><img src="docs/screenshots/console-releases.webp" width="100%" alt="현재 카탈로그 버전, 발행 전 확인 항목 및 발행·되돌림 이력을 보여 주는 화면"></a><br>
+      <sub>발행·롤백</sub>
+    </td>
+  </tr>
+</table>
+
+## 데이터 파이프라인과 경로 탐색
+
+정책브리핑 목록·상세 HTML과 온통청년의 페이지별 JSON, 한국장학재단 CSV, 전주시 PDF가 공통 검토 흐름으로 들어갑니다. 제목, 자격, 기간, 지원 내용, 공식 링크를 공통 필드로 옮기고 확인할 수 없는 값은 `Unknown`으로 남깁니다. PDF의 구조화 입력은 검토자가 확인한 원본 해시에 연결합니다. 한 출처에서 불완전한 응답이 오면 기존 후보와 마지막 성공 기록을 보존하고 같은 실행의 다른 출처를 처리합니다.
+
+명시적인 조건 불일치가 있으면 제외하고, 입력이나 근거가 부족하면 추가 확인을 표시합니다. 검색 순위는 목적과 정책명의 일치, 분야, 자격 및 모집 기간을 함께 고려합니다. 복합 경로는 확인된 선행 관계와 필요 일수를 적용해 신청 순서를 계산합니다. 정책 버전이나 조건이 바뀌면 남은 경로를 다시 계산하고 완료한 단계 ID를 유지합니다. 일반 학생 화면의 검색·판정·경로 계산은 브라우저에서 실행됩니다. [판정과 검색](lib/engine.js) · [진행 기록](lib/navigation.js) · [Python 경로 API](backend/router.py)
+
+## 기술적 문제 해결
+
+| 문제 | 원인 | 해결 | 검증 결과 |
+| --- | --- | --- | --- |
+| 반복 수집의 중복 후보 | 같은 공고가 실행마다 다시 들어옵니다. | 출처·공식 ID의 관찰 기록과 정규화 내용의 서명을 비교합니다. [중복 감지](pipeline/detect.mjs) | 동일 입력 재생 시 신규 0건, 동일 924건을 확인했습니다. |
+| 같은 제목의 다른 모집 회차 | 제목과 기관이 같아도 기간과 자격이 달라질 수 있습니다. | 공식 ID를 유지하고 기간·자격 등의 비교 근거를 운영자에게 보여줍니다. [후보 비교](pipeline/catalog-review.mjs) | 합성 동명 두 회차의 ID가 유지됐고, 실제 PDF·API의 동명 후보는 추가 확인을 위해 보류했습니다. |
+| 발행 중 카탈로그 불일치 | 준비한 이력과 서비스의 현재 카탈로그가 서로 다른 시점에 기록될 수 있습니다. | 잠금 안에서 미리보기 버전을 재확인하고, 감사 후 카탈로그와 활성 버전을 전환합니다. [발행 코드](pipeline/publisher.mjs) | 전환 직전 실패를 주입해 기존 버전과 파일 해시가 유지됨을 확인했습니다. 재시도 후 FastAPI가 새 버전을 읽었습니다. |
+| 이용허락과 발행 승인 혼동 | 검토를 통과해도 외부 제공 조건이 확인되지 않을 수 있습니다. | 출처의 이용 조건과 자료별 공개 발행 승인으로 공개판을 따로 구성합니다. [공개 투영](pipeline/editions.mjs) | 이용허락 미확인과 공개 승인 대기 사례를 각각 제외했습니다. 당시 운영 복제본 25건 중 공개판에 1건이 포함됐습니다. |
+| 재탐색·롤백 후 진행 분실 | 모집 마감이나 자격 변경으로 추천 경로의 구성이 바뀝니다. | 브라우저의 진행 상태를 정책·신청 단계 ID로 보존하고 새 경로 계산에 반영합니다. [재탐색 테스트](tests/public-fixture.mjs) | 마감 후 대체 경로 적용과 이전 카탈로그 롤백을 거쳐 같은 완료 단계가 남았습니다. |
+
+## 테스트 및 성능
+
+온통청년 실수집 보관본은 40쪽·4,000행이며 고유 정책 ID도 **4,000개**였습니다. 별도의 스테이징 재생에서는 보관 API 응답 908건, 보관 CSV 2건과 PDF 13건, 보관된 정규화 사실로 재구성한 HTML 1건이 검토 후보 **924건**이 됐습니다. 요청 누락·동명 회차·마감 변경·발행 실패는 합성 입력으로 재현했습니다. Mission 06의 정책 제공자 신규 요청은 0회였습니다.
+
+| 최종 QA 범위 | 결과 |
+| --- | --- |
+| 운영 데이터 격리 복제본 회귀 | JavaScript 273개, Python 22개 통과 |
+| 공개 합성 회귀 | JavaScript 18개, Python 3개 통과. 운영 복제본 및 브라우저 여정과 별도 스위트입니다. |
+| 브라우저 접근성 자동 검사 | Chromium·Firefox·WebKit 각각 학생 UI 160개·콘솔 132개 상태에서 검사 항목 위반 0건. 화면 넘침·대비·이름·키보드 등 자동 측정 범위입니다. |
+| 저사양 모바일 에뮬레이션 | 초기 전송 **115.1 KiB**, 검색 **65.5 ms**, 복합 경로 표시 **53.2 ms** |
+| 스테이징 콘솔 924건 | 받아 둔 목록의 정책명 필터 표시 **33.4 ms** |
+
+학생 성능은 Chrome 158, 루프백 gzip Worker, 격리 데이터 25건, CPU 6배 감속·Slow 4G에서 5회 중앙값입니다. 콘솔은 같은 Chrome의 1440×960에서 준비 실행을 제외한 9회 중앙값입니다. Mission 05의 Chromium 151 시간 초과 후 Mission 06에서 카탈로그 준비 전 검색을 제출할 때 생기는 초기화 오류를 재현해 수정했습니다. 수정 뒤 같은 Chromium에서 두 차례 통과했으며, 최초 시간 초과의 정확한 이벤트 순서는 확인되지 않았습니다. [성능 측정 코드](tests/perf.e2e.mjs) · [학생 접근성 검사](tests/ui-audit.e2e.mjs) · [콘솔 접근성 검사](tests/admin-audit.e2e.mjs)
+
+## 로컬 실행
+
+### 학생 데모와 합성 테스트
+
+Node.js 22 이상과 Python 3.14 검증 환경을 기준으로 합니다. GitHub에서 `develop` 브랜치를 선택해 소스를 받습니다. GitHub 기본 브랜치는 공모전 제출판입니다.
 
 ```bash
+git clone --branch develop --single-branch https://github.com/zohijin-k/StepNav.git StepNav
+cd StepNav
 npm ci --ignore-scripts --no-audit --no-fund
 python3 -m venv .venv
 .venv/bin/python -m pip install -r backend/requirements.lock
@@ -42,6 +158,36 @@ npm run test:backend
 npm run preview:fixture
 ```
 
-`npm test`는 합성 Worker 빌드, 자격 판정·경로·재탐색, 권한에 따른 공개 카탈로그 선별 및 온통청년 모의 응답을 검증합니다. `npm run test:backend`는 합성 카탈로그를 임시 SQLite에 로드해 FastAPI 응답과 검증 동작을 테스트합니다. 현재 공개 검증은 Node 테스트 16개, FastAPI 테스트 3개를 통과했습니다. 운영 자료를 사용하는 원본 테스트의 실행 조건은 [실행과 배포 구성](docs/DEPLOYMENT.md)에 기록했습니다.
+출력된 주소(기본 `http://127.0.0.1:8080`)에서 **로컬 검증용 가상 데이터** 표시를 확인합니다. **내 상황**에서 재학을 선택한 뒤 **지원금**을 검색하고 **복합 경로 비교 → 이 경로로 안내 시작**을 엽니다. 단계를 완료한 뒤 **나의 경로**에서 진행 상태를 확인합니다. 화면의 모집 가능 여부는 실행 날짜에 따라 바뀝니다. 마감 경계와 재탐색은 위 합성 테스트에서 고정 시각으로 재현합니다.
 
-[공모전 이후 브랜치 전환 계획](docs/BRANCH_TRANSITION.md)
+합성 미리보기는 환경 파일과 API 키 없이 실행됩니다. 포트가 사용 중이면 `STEPNAV_WEB_PORT=8088 npm run preview:fixture`를 사용합니다. 로컬 환경 변수는 [설정 예시](.env.example)에 정리되어 있습니다. 운영 계정과 수집 키는 별도 운영 환경에서 관리합니다.
+
+### 운영자 콘솔 재현
+
+가상 공지와 별도 조회 계정으로 기존 콘솔을 루프백에서 실행합니다. 수집 이력과 정규화 후보를 열 수 있으며 발행과 롤백은 위의 합성 캡처로 확인할 수 있습니다. 데모를 종료하면 임시 계정과 자료가 정리됩니다. [가상 콘솔 실행 명령](docs/ARCHITECTURE.md#가상-데이터로-운영자-콘솔-실행) · [권한 검증](tests/production-readiness.test.mjs)
+
+기존 검토 자료를 넣은 권한 있는 작업본에서는 `STEPNAV_ENV=development npm run ops -- --role ops --no-scheduler --accounts`로 예약 수집 없이 콘솔을 엽니다. 계정 설정은 [CLI 구현](pipeline/cli.mjs)을 참고합니다.
+
+### Docker에서 합성 Worker 확인
+
+운영용 이미지는 권한을 확인한 별도 카탈로그가 필요합니다. 아래 명령은 합성 Worker 파일만 읽기 전용으로 연결하고 컨테이너 네트워크를 끈 채 카탈로그 응답을 검증합니다. 이미지가 로컬에 없으면 Docker가 먼저 가져옵니다.
+
+```bash
+npm run build:fixture
+docker run --rm --network none \
+  --mount "type=bind,source=$PWD/dist-fixture/server/index.js,target=/fixture.mjs,readonly" \
+  node:22-bookworm-slim node --input-type=module -e '
+    import worker from "/fixture.mjs";
+    const response = await worker.fetch(new Request("http://127.0.0.1/api/health"),
+      { STEPNAV_ENV: "development" }, {});
+    const health = await response.json();
+    if (!response.ok || health.dataset !== "synthetic" || health.programs !== 9) process.exit(1);
+    console.log(health.dataset, health.programs);
+  '
+```
+
+[운영용 Compose 구성](deploy/compose.yaml) · [격리 스케줄러 교체 검증](scripts/verify-scheduler-container.mjs)
+
+## 검증 범위와 한계
+
+이 작업본은 포트폴리오용 로컬 시연입니다. 합성 정책은 실제 신청이 불가합니다. 실제 스냅샷으로 검증한 공개판은 1건이어서 다건 비교는 합성판에서 보여줍니다. 실제 제도는 해당 기관이 신청과 최종 선발을 처리합니다. 최신 공고 전수 확인, API 계정별 운영 한도, 상시 운영 환경, 모바일 실기기·스크린리더 검증은 남아 있습니다.

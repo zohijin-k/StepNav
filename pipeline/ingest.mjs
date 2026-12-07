@@ -1,17 +1,17 @@
 import {randomUUID} from 'node:crypto';
-import {canonicalUrl, CollectionError, compact, sha, UNKNOWN} from './collector.mjs';
+import {canonicalUrl, CollectionError, sha, UNKNOWN} from './collector.mjs';
 import {adapterFor, FIELD_NAMES} from './adapters.mjs';
 import {classify} from './classifier.mjs';
 import {clearMisses, diffFields, postIdOf, postKey, trackMiss, trackPost} from './detect.mjs';
 import {officialApply} from './html.mjs';
 import {archive} from './state.mjs';
-import {flagMissingYouth, youthMatches} from './youth-review.mjs';
+import {flagMissingYouth, policyMatches} from './youth-review.mjs';
+import {BRIEFING_ADAPTER, BRIEFING_DETAIL, BRIEFING_NOTICE_PATH} from './korea-briefing.mjs';
 
 const fieldNames = FIELD_NAMES;
 // Deletion policy of the manual `collect` command before Phase 8; the source registry sets the values used in operation.
 const LEGACY_DELETION = {minMisses:2, minHours:0};
 const digest = value => sha(JSON.stringify(value));
-const keyText = value => compact(value).normalize('NFKC').toLowerCase().replace(/\s/g,'');
 const validDate = value => {
   const day = value.slice(0, 10);
   const date = new Date(day);
@@ -27,14 +27,18 @@ export function validateFields(fields) {
   }
   if (fields.title === UNKNOWN) throw Error('The official program title is missing');
   if (fields.apply !== UNKNOWN && officialApply(fields.apply) === UNKNOWN) throw Error('Invalid official application link');
-  for (const date of [fields.opensAt, fields.deadline]) {
+  validatePeriod(fields);
+  return fields;
+}
+
+export function validatePeriod({opensAt, deadline}) {
+  for (const date of [opensAt, deadline]) {
     if (date !== UNKNOWN && !validDate(date)) throw Error('Invalid application period: ' + date);
   }
-  if (fields.opensAt !== UNKNOWN && fields.deadline !== UNKNOWN &&
-      Date.parse(fields.opensAt.includes('T') ? fields.opensAt : fields.opensAt + 'T00:00:00+09:00') > endTime(fields.deadline)) {
+  if (opensAt !== UNKNOWN && deadline !== UNKNOWN &&
+      Date.parse(opensAt.includes('T') ? opensAt : opensAt + 'T00:00:00+09:00') > endTime(deadline)) {
     throw Error('Application period starts after the deadline');
   }
-  return fields;
 }
 
 export function baselineFields(program) {
@@ -45,22 +49,23 @@ export function baselineFields(program) {
   };
 }
 
+function programIdFor(state, sourceUrl, {programId, identity}) {
+  if (programId) return programId;
+  const key = sourceUrl + '\n' + identity;
+  if (state.identities?.[key]) return state.identities[key];
+  const legacy = state.identities?.[identity];
+  const legacyKey = sourceUrl + '\n' + legacy;
+  if (legacy && (state.sources[legacyKey] || state.proposals.some(item => item.key === legacyKey))) return legacy;
+  return 'welfare-' + digest([sourceUrl, identity]).slice(0,16);
+}
+
 function propose(state, seed, record, observation, now) {
   const fields = record.fields && validateFields(record.fields);
-  // A reviewed title/department pair also identifies the same program across multiple official sources.
   const policy = record.details?.policy;
   const scope = policy?.scope;
-  const sameProgram = program => fields && program.fields && keyText(program.fields.title) === keyText(fields.title) &&
-    fields.department !== UNKNOWN && keyText(program.fields.department) === keyText(fields.department) &&
-    (!scope || scope === program.details?.policy?.scope &&
-      policy.documentType === program.details.policy.documentType && policy.sourceId === program.details.policy.sourceId);
-  const known = fields && state.proposals.find(item => item.programId && sameProgram(item));
-  const original = seed.programs.find(program => program.id === record.programId ||
-    (!record.programId && sameProgram({fields:baselineFields(program), details:{policy:program.policy}})));
-  // The same post (or the same program inside a post) stays the same program when its department or wording changes.
-  const tracked = !record.programId && record.identity ? state.identities?.[record.identity] : null;
-  const programId = record.programId || tracked || original?.id || known?.programId ||
-    'welfare-' + digest(policy?.sourceId ? record.identity : fields?.department !== UNKNOWN && fields ? [keyText(fields.department), keyText(fields.title), ...(scope ? [scope, record.details.policy.documentType] : [])] : record.identity).slice(0,16);
+  // An explicit registry mapping or an existing identity can retain a catalog ID. Similar titles are review leads.
+  const programId = programIdFor(state, observation.sourceUrl, record);
+  const original = seed.programs.find(program => program.id === programId);
   const key = observation.sourceUrl + '\n' + programId;
   const prior = state.sources[key];
   const previous = scope && state.proposals.findLast(item => item.key === key && item.fields);
@@ -82,7 +87,7 @@ function propose(state, seed, record, observation, now) {
     classification = override
       ? {support:true, category:override.category, confidence:'high', reason:'operator-override', by:override.by, note:override.note}
       : record.category ? {support:true, category:record.category, confidence:'high', reason:'official-source-category'} : classify(fields);
-    if (!classification.support && !record.programId && !record.curated && !known) {
+    if (!classification.support && !record.programId && !record.curated) {
       const signature = digest([fields, record.textHash]);
       const excluded = state.excluded ||= {};
       if (excluded[record.identity]?.signature !== signature) {
@@ -97,7 +102,7 @@ function propose(state, seed, record, observation, now) {
     }
     if (state.excluded?.[record.identity]) delete state.excluded[record.identity];
   }
-  if (fields && !record.programId && record.identity) (state.identities ||= {})[record.identity] = programId;
+  if (fields && !record.programId && record.identity) (state.identities ||= {})[observation.sourceUrl + '\n' + record.identity] = programId;
   const before = prior?.fields || approved?.fields || (original && baselineFields(original)) || null;
   const closed = Boolean(fields && (policy?.applicationStatus === 'closed' || fields.deadline !== UNKNOWN && endTime(fields.deadline) < Date.parse(now)));
   const status = record.deleted ? 'removed' : closed ? 'closed' : 'present';
@@ -105,6 +110,10 @@ function propose(state, seed, record, observation, now) {
   if (prior?.signature === signature) {
     // Seen again, nothing changed: no duplicate proposal. The time is kept so the source can be reconfirmed.
     Object.assign(prior, {lastSeenAt:now, lastObservationId:observation.id});
+    if (record.matches) {
+      const existing = state.proposals.findLast(item => item.key === key && !item.decision);
+      if (existing && (existing.matches?.length || record.matches.length)) existing.matches = record.matches;
+    }
     return 'unchanged';
   }
   state.sources[key] = {fields, status, signature, lastSeenAt:now, lastObservationId:observation.id};
@@ -124,6 +133,7 @@ function propose(state, seed, record, observation, now) {
   }
   state.proposals.push({
     id:randomUUID(), key, programId, kinds, status, before, fields, changes,
+    ...(record.identity ? {identity:record.identity} : {}),
     observationId:observation.id, createdAt:now, ...(record.textHash ? {textHash:record.textHash} : {}),
     ...(postIdOf(observation.sourceUrl) ? {postId:postIdOf(observation.sourceUrl)} : {}),
     ...(record.segment ? {segment:true} : {}), ...(record.details ? {details:record.details} : {}),
@@ -137,30 +147,45 @@ function propose(state, seed, record, observation, now) {
 function registerLinks(state, source, staticUrls, links, now) {
   const {origin} = new URL(source.url);
   const known = new Set([...staticUrls, ...Object.keys(state.discovered)].map(postKey));
-  for (const {url, title} of links) {
+  for (const {url, title, adapter} of links) {
     if (new URL(url).origin !== origin || staticUrls.has(url) || Object.hasOwn(state.discovered,url)) continue;
     // The same post listed under another address (menu or paging parameters) is not collected twice.
     if (known.has(postKey(url))) continue;
     known.add(postKey(url));
     if (Object.keys(state.discovered).length >= 1000) break;
-    state.discovered[url] = {url, kind:'detail', programIds:[], title, discoveredAt:now};
+    state.discovered[url] = {url, kind:'detail', programIds:[], title, discoveredAt:now,
+      ...(adapter ? {adapter, parentSourceId:source.id, method:source.method} : {})};
   }
 }
 
+export function allowsDiscovered(source, active) {
+  if (source.adapter !== BRIEFING_DETAIL) return active.some(parent => new URL(parent.url).origin === new URL(source.url).origin);
+  const url = new URL(source.url);
+  return url.pathname === BRIEFING_NOTICE_PATH && active.some(parent => parent.id === source.parentSourceId &&
+    parent.adapter === BRIEFING_ADAPTER && new URL(parent.url).origin === url.origin && parent.board.noticeIds.includes(url.searchParams.get('newsId')));
+}
+
 export async function ingest({state, root, seed, config, collector, includeDiscovered = true, now = () => new Date().toISOString(),
-  trigger = 'manual', knownSources = config.sources, discoveredIntervalMinutes = 0}) {
+  trigger = 'manual', knownSources = config.sources, activeSources = config.sources, discoveredIntervalMinutes = 0}) {
   const run = {id:randomUUID(), trigger, startedAt:now(), observations:0, parsed:0, failures:[], drafts:0, unchanged:0, excluded:0, sources:[]};
+  run.provenance = config.environment === 'fixture' ? 'fixture' : collector.provenance ?? 'unrecorded';
   const before = state.proposals.length;
   const deletion = {...LEGACY_DELETION, ...(config.deletion ?? {})};
   const urls = new Set(knownSources.map(source => canonicalUrl(source.url)));
   const details = () => Object.values(state.discovered).filter(source => !urls.has(source.url))
+    .filter(source => source.adapter !== BRIEFING_DETAIL || allowsDiscovered(source, activeSources) &&
+      !run.sources.some(result => result.id === source.parentSourceId && result.restricted))
     .filter(source => !discoveredIntervalMinutes || !source.lastAttemptAt ||
       Date.parse(now()) - Date.parse(source.lastAttemptAt) >= discoveredIntervalMinutes * 60_000)
     .sort((a,b) => (a.lastAttemptAt || '').localeCompare(b.lastAttemptAt || '')).slice(0,5);
   const collect = async source => {
     const sourceUrl = canonicalUrl(source.url);
     if (Object.hasOwn(state.discovered,sourceUrl)) state.discovered[sourceUrl].lastAttemptAt = now();
-    const result = {url:sourceUrl, ...(source.id ? {id:source.id} : {}), outcome:'failed'};
+    const startedAt = now();
+    const result = {url:sourceUrl, startedAt, method:source.method, adapter:source.adapter, ...(source.id ? {id:source.id} : {}),
+      ...(source.parentSourceId ? {parentSourceId:source.parentSourceId} : {}), outcome:'failed'};
+    const provenance = collector.provenanceFor?.(source);
+    if (provenance) result.provenance = provenance;
     run.sources.push(result);
     let observation;
     let stage = 'collection';
@@ -168,9 +193,13 @@ export async function ingest({state, root, seed, config, collector, includeDisco
       const adapter = adapterFor(source);
       const response = await adapter.collect(collector, source, sourceUrl);
       const {raw, status, collectedAt, type, robotsHash, policyUrl, url} = response;
-      observation = {id:randomUUID(), runId:run.id, sourceUrl, url, collectedAt, status, type, robotsHash, policyUrl};
+      const minimal = [BRIEFING_ADAPTER, BRIEFING_DETAIL].includes(adapter.id);
+      observation = {id:randomUUID(), runId:run.id, sourceUrl, url, collectedAt, status, type, robotsHash, policyUrl,
+        ...(source.method ? {method:source.method, adapter:adapter.id} : {}), ...(source.parentSourceId ? {parentSourceId:source.parentSourceId} : {})};
       // Soft-error HTML is kept out of the publication path, even if a server replies 200.
-      if (status === 200) observation.rawHash = archive(root, raw);
+      if (Number.isInteger(response.attempts)) result.attempts = response.attempts;
+      if (status === 200 && !minimal) observation.rawHash = archive(root, raw);
+      if (minimal && raw) Object.assign(observation, {responseHash:sha(raw), bytes:raw.length, attempts:response.attempts});
       state.observations.push(observation);
       run.observations++;
       const metadata = state.sources[sourceUrl] ||= {misses:0, managedIds:[]};
@@ -180,20 +209,20 @@ export async function ingest({state, root, seed, config, collector, includeDisco
         const miss = trackMiss(state, metadata, {url:sourceUrl, status, now:now(), policy:deletion});
         if (source.kind === 'detail' && miss.candidate) {
           const ids = new Set([...source.programIds, ...metadata.managedIds]);
-          for (const programId of ids) propose(state, seed, {programId, deleted:true}, observation, now());
+          result.withdrawn = 0;
+          for (const programId of ids) if (propose(state, seed, {programId, deleted:true}, observation, now()) === 'withdrawn') result.withdrawn++;
         }
         run.failures.push({sourceUrl, stage, code:'http', message:'HTTP ' + status});
         Object.assign(result, {outcome:'not-found', code:'http', status, misses:miss.misses, deletionCandidate:miss.candidate});
         return;
       }
-      clearMisses(metadata);
       if (response.coverage) {
         observation.coverage = response.coverage;
         observation.robotsStatus = response.robotsStatus ?? 200;
       }
       stage = 'parsing';
-      const resultData = adapter.parse(raw, source, {previous:metadata, type});
-      const {records, rowCount, links = [], textHash, unmapped} = resultData;
+      const resultData = adapter.parse(raw, source, {previous:metadata, type, response});
+      const {records, rowCount, links = [], textHash, unmapped, evidence, crawl} = resultData;
       if (rowCount) observation.rowCount = rowCount;
       if (unmapped) run.failures.push({sourceUrl, stage, code:'mapping', message:'Source changed; configure a section for each program: ' + unmapped.join(', ')});
       const unique = new Map();
@@ -205,15 +234,22 @@ export async function ingest({state, root, seed, config, collector, includeDisco
         }
         unique.set(identity, record);
       }
-      const matches = response.coverage ? youthMatches([...unique.values()],state,seed,baselineFields) : null;
-      const outcomes = {proposed:0, unchanged:0, excluded:0};
+      if (minimal) {
+        observation.rawHash = archive(root, JSON.stringify(evidence));
+        observation.evidenceKind = 'html-facts';
+      }
+      clearMisses(metadata);
+      const recordsWithIds = [...unique.values()].map(record => ({...record, programId:programIdFor(state,sourceUrl,record)}));
+      const matches = policyMatches(recordsWithIds,state,seed,baselineFields,sourceUrl);
+      const outcomes = {proposed:0, unchanged:0, excluded:0, withdrawn:0};
+      const proposalStart = state.proposals.length;
       for (const record of unique.values()) {
-        const outcome = propose(state, seed, matches ? {...record, matches:matches.get(record.identity)} : record, observation, now());
+        const outcome = propose(state, seed, {...record, matches:matches.get(record.identity)}, observation, now());
         if (outcome in outcomes) outcomes[outcome]++;
       }
       const observedIds = state.proposals.filter(item => item.observationId === observation.id).map(item => item.programId);
-      if (matches) {
-        const programIds = [...unique.keys()].map(identity => state.identities[identity]).filter(Boolean);
+      if (response.coverage) {
+        const programIds = recordsWithIds.map(record => record.programId);
         response.coverage.possibleDuplicates = [...matches.values()].filter(list => list.length).length;
         response.coverage.missing = flagMissingYouth(state,metadata,observation,programIds,deletion,now(),randomUUID);
       }
@@ -228,15 +264,23 @@ export async function ingest({state, root, seed, config, collector, includeDisco
       run.parsed++;
       run.unchanged += outcomes.unchanged;
       run.excluded += outcomes.excluded;
+      const proposals = state.proposals.slice(proposalStart);
       Object.assign(result, {outcome:unmapped ? 'needs-mapping' : 'ok', change:observation.change, records:unique.size, ...outcomes,
+        newCandidates:proposals.filter(item => item.kinds.includes('new')).length,
+        changedCandidates:proposals.filter(item => item.kinds.includes('changed')).length,
+        ...(crawl ? {crawl} : {}), ...(adapter.id === BRIEFING_DETAIL ? {possibleDuplicates:[...matches.values()].filter(list => list.length).length} : {}),
         ...(response.coverage ? {coverage:response.coverage} : {})});
     } catch (error) {
       if (error instanceof CollectionError && error.code === 'parse') stage = 'parsing';
       const code = error.code || (stage === 'parsing' ? 'parse' : 'collection');
-      run.failures.push({sourceUrl, stage, code, message:error.message});
+      run.failures.push({sourceUrl, stage, code, message:error.message, ...(error.status ? {status:error.status} : {}),
+        ...(error.retryAt ? {retryAt:error.retryAt} : {})});
       // A failed request or an unreadable page is a temporary condition of the source, never evidence about the post.
-      Object.assign(result, {outcome:'failed', stage, code, ...(error.status ? {status:error.status} : {}),
+      Object.assign(result, {outcome:'failed', stage, code, ...(error.status ? {status:error.status} : {}), ...(error.retryAt ? {retryAt:error.retryAt} : {}),
         restricted:Boolean(error.restricted || ['access', 'robots', 'policy'].includes(code))});
+    } finally {
+      result.finishedAt = now();
+      result.durationMs = Date.parse(result.finishedAt) - Date.parse(startedAt);
     }
   };
   for (const source of config.sources) await collect(source);

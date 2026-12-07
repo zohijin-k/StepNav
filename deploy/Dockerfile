@@ -1,5 +1,5 @@
 # StepNav 운영 이미지 (Phase 10). 빌드 위치는 프로젝트 루트입니다:
-#   docker build -f deploy/Dockerfile -t stepnav:1.5.0-rc.1 .
+#   docker build -f deploy/Dockerfile -t stepnav:1.6.0-rc.3 .
 #
 # 이 이미지에는 운영 데이터(data/)가 들어 있습니다. 공개 레지스트리에 올리지 마세요. 운영 호스트에서 직접
 # 빌드하거나 비공개 레지스트리만 사용합니다. 공모전 데모(tmp/, release/, submission/)는 이미지에 들어가지 않습니다

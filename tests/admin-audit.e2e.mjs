@@ -34,12 +34,13 @@ const scratch = () => { const dir = mkdtempSync(join(tmpdir(), 'stepnav-admin-au
 
 const viewports = [
   {name:'320', width:320, height:568, mobile:true}, {name:'390', width:390, height:844, mobile:true}, {name:'768', width:768, height:1024, mobile:true},
-  {name:'1024', width:1024, height:768, mobile:false}, {name:'1440', width:1440, height:900, mobile:false}
+  {name:'1024', width:1024, height:768, mobile:false}, {name:'1280', width:1280, height:800, mobile:false}, {name:'1440', width:1440, height:900, mobile:false}
 ];
 const openTab = name => async page => { await page.locator(`[data-tab="${name}"]`).click(); await page.locator('#panel > *').first().waitFor(); };
 const states = [
   {name:'01-token-gate', console:'token', open:'', ready:'#gate:not([hidden])'},
-  {name:'02-sources', console:'token', ready:'#panel .table-wrap'},
+  {name:'02-sources', console:'token', ready:'#panel .table-wrap', prepare:openTab('sources')},
+  {name:'00-overview', console:'token', ready:'#panel .table-wrap', prepare:openTab('overview')},
   {name:'03-review', console:'token', ready:'#panel .table-wrap', prepare:openTab('review')},
   {name:'04-candidate', console:'token', ready:'#panel .table-wrap', prepare:async page => {
     await openTab('review')(page);
@@ -47,8 +48,10 @@ const states = [
     await page.locator('#dialog[open] .diff').waitFor();
   }},
   {name:'05-history', console:'token', ready:'#panel .table-wrap', prepare:openTab('history')},
+  {name:'10-releases', console:'token', ready:'#panel .table-wrap', prepare:openTab('release')},
   {name:'06-health', console:'token', ready:'#panel .table-wrap', prepare:openTab('health')},
   {name:'07-publish', console:'token', ready:'#panel .table-wrap', prepare:async page => {
+    await openTab('release')(page);
     await page.locator('#reviewer').fill('감사 검토자');
     await page.locator('#publish').click();
     await page.locator('#dialog[open]').waitFor();
@@ -106,12 +109,12 @@ async function keyboardChecks(page) {
     await page.locator('[data-tab="sources"]').focus();
     await page.keyboard.press('ArrowRight');
     const next = await active();
-    if (next?.tab !== 'review') return 'ArrowRight does not move to the next tab';
-    if (await page.locator('[data-tab="review"]').getAttribute('aria-selected') !== 'true') return 'the tab reached with an arrow key is not shown';
+    if (next?.tab !== 'history') return 'ArrowRight does not move to the next tab';
+    if (await page.locator('[data-tab="history"]').getAttribute('aria-selected') !== 'true') return 'the tab reached with an arrow key is not shown';
     await page.keyboard.press('End');
     if ((await active())?.tab !== 'health') return 'End does not move to the last tab';
     await page.keyboard.press('Home');
-    return (await active())?.tab === 'sources' ? null : 'Home does not move to the first tab';
+    return (await active())?.tab === 'overview' ? null : 'Home does not move to the first tab';
   });
   await check('filter: focus', async () => {
     await page.locator('[data-tab="sources"]').click();
@@ -143,13 +146,11 @@ async function keyboardChecks(page) {
     return after && !after.inDialog && after.tag === 'button' && after.name === before.name ? null : `focus does not return to the control that opened the dialog (now on ${after?.tag ?? 'nothing'} “${after?.name ?? ''}”)`;
   });
   await check('errors: announced', async () => {
+    await openTab('release')(page);
     await page.locator('#reviewer').fill('');
     await page.locator('#publish').click();
-    await page.waitForTimeout(150);
-    return page.evaluate(() => {
-      const alert = [...document.querySelectorAll('[role=alert]')].find(el => !el.hidden && el.textContent.trim());
-      return alert ? null : 'a refused action is not announced as an alert';
-    });
+    await page.getByRole('alert').filter({hasText:'검토자 이름을 먼저 입력해 주세요'}).waitFor({timeout:3000});
+    return null;
   });
   return failed;
 }
@@ -203,7 +204,8 @@ try {
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(address(state));
-        await page.locator(state.ready).first().waitFor({timeout:8000});
+        try { await page.locator(state.ready).first().waitFor({timeout:8000}); }
+        catch (error) { throw Error(`${state.name} at ${viewport.name}: ${errors.join(' / ') || (await page.locator('#alert').textContent()) || error.message}`); }
         if (state.prepare) await state.prepare(page);
         await page.waitForTimeout(200);
         const findings = {...await page.evaluate(measure, {minTarget:24, ownTarget:44, scrollers:[]}), ...await page.evaluate(extras, {mobile:viewport.mobile})};
@@ -224,6 +226,7 @@ try {
         const page = await context.newPage();
         await page.goto(address(states[1]));
         await page.locator(states[1].ready).first().waitFor({timeout:8000});
+        await states[1].prepare(page);
         mkdirSync(join(shots, scheme, viewport.name), {recursive:true});
         await page.screenshot({path:join(shots, scheme, viewport.name, '02-sources.png')});
         await page.close();

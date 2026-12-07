@@ -26,8 +26,10 @@ export function fixtureAssetBodies() {
   const html = replace(read('index.html'), '<body>',
     '<body><p role="status">StepNav 로컬 검증용 가상 데이터 · 실제 신청 불가</p>');
   const fixtureGuard = "if(data?.dataset!=='synthetic')throw new Error('Only synthetic data can be shown in fixture preview');";
-  const app = replace(read('app.js'),
-    "if(data?.dataset!=='operational')throw new Error('Only operational data can be shown');", fixtureGuard);
+  const app = replace(read('app.js'), [
+    "const localReview=data?.dataset==='staging'&&location.hostname==='127.0.0.1'&&response.headers.get('X-StepNav-Review')==='1';",
+    "  if(data?.dataset!=='operational'&&!localReview)throw new Error('Catalog is unavailable for this environment');"
+  ].join('\n'), fixtureGuard);
   const fixtureApp = replace(app, "const storageKey='stepnav-v2';", "const storageKey='stepnav-fixture-v1';");
   const changelog = {
     schemaVersion:CHANGELOG_SCHEMA_VERSION,

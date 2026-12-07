@@ -4,7 +4,7 @@
 // publication without a rebuild.
 import {existsSync} from 'node:fs';
 import {join, resolve} from 'node:path';
-import {manualCatalog} from '../scripts/prepare-data.mjs';
+import {pipelineSeed} from '../scripts/prepare-data.mjs';
 import {Collector} from './collector.mjs';
 import {loadPolicy} from './policy.mjs';
 import {readRegistry} from './registry.mjs';
@@ -25,7 +25,7 @@ export const collectorFor = (registry, options = {}) => new Collector({policies:
 export function tickSummary(run) {
   return {
     status:run.status, trigger:run.trigger, startedAt:run.startedAt, finishedAt:run.finishedAt,
-    collected:run.sources.map(source => ({source:source.id ?? source.url, outcome:source.outcome, ...(source.code ? {code:source.code} : {}), ...(source.change ? {change:source.change} : {}), ...(source.coverage ? {coverage:source.coverage} : {})})),
+    collected:run.sources.map(({id, url, ...source}) => ({source:id ?? url, ...source})),
     notCollected:{count:run.skippedSources.length, reason:'수집 권한 미확인 또는 수집 중단 상태 — 요청을 보내지 않음', sources:run.skippedSources.map(source => source.id)},
     waiting:run.waiting, newCandidates:run.drafts, unchanged:run.unchanged, excluded:run.excluded, reconfirmed:run.reconfirmed,
     autoApproved:run.autoApproved.length, reviewRequired:run.reviewRequired.length, invalid:run.invalid.length,
@@ -36,7 +36,8 @@ export function tickSummary(run) {
 // One line per tick, including skipped ones, so the scheduler's history can be read without opening the state file.
 export function logTick(root, summary, now = new Date().toISOString()) {
   // Phase 10: the log starts a new file past 5 MB (three older files are kept), so it cannot fill the disk of a host that stays on.
-  appendLog(join(root, 'scheduler.log'), JSON.stringify({at:now, status:summary.status, ...(summary.reason ? {reason:summary.reason} : {}),
+  appendLog(join(root, 'scheduler.log'), JSON.stringify({at:now, trigger:summary.trigger, startedAt:summary.startedAt, finishedAt:summary.finishedAt,
+    status:summary.status, ...(summary.reason ? {reason:summary.reason} : {}),
     collected:summary.collected?.length ?? 0, failures:summary.failures?.length ?? 0, newCandidates:summary.newCandidates ?? 0,
     autoApproved:summary.autoApproved ?? 0, reviewRequired:summary.reviewRequired ?? 0, publication:summary.publication?.status ?? null,
     dataVersion:summary.publication?.dataVersion ?? null, ...(summary.store ? {store:summary.store.status, liveVersion:summary.store.dataVersion ?? summary.store.keptVersion ?? null} : {}),
@@ -49,12 +50,13 @@ export function logTick(root, summary, now = new Date().toISOString()) {
  * the last good data. collector/now/registryEnvironment are test seams (the fixture registry is never loaded otherwise).
  */
 export async function tickOnce({root = archiveRoot(), storeRoot = defaultStoreRoot(), trigger = 'schedule', force = false, intervalOverride = null,
-  publish = true, collector = null, now = undefined, sync = true, registryEnvironment = 'operational', publicRoot = publicStoreRoot()} = {}) {
+  publish = process.env.STEPNAV_AUTO_PUBLISH !== '0', collector = null, now = undefined, sync = true, registryEnvironment = 'operational', publicRoot = publicStoreRoot(),
+  lastRequests = undefined} = {}) {
   let summary;
   try {
     summary = await withState(root, async state => {
       const registry = readRegistry(undefined, {environment:registryEnvironment});
-      const run = await runTick({state, root, registry, seed:manualCatalog(), collector:collector ?? collectorFor(registry), policy:loadPolicy(), hosts:readHosts(),
+      const run = await runTick({state, root, registry, seed:pipelineSeed(registryEnvironment), collector:collector ?? collectorFor(registry,{lastRequests}), policy:loadPolicy(), hosts:readHosts(),
         trigger, force, intervalOverride, publish, ...(now ? {now} : {})});
       const summary = tickSummary(run);
       // Phase 10: old run records and unreferenced observations move to monthly history files (nothing is deleted).
@@ -65,10 +67,10 @@ export async function tickOnce({root = archiveRoot(), storeRoot = defaultStoreRo
   } catch (error) {
     if (error.code !== 'LOCKED') throw error;
     // Another run is in progress: this one is skipped, not queued and not forced.
-    summary = {status:'skipped', reason:'another run holds the state lock', holder:error.holder};
+    summary = {status:'skipped', trigger, reason:'another run holds the state lock', holder:error.holder};
   }
   // The store follows what data/ holds after every tick, so a store that could not be written earlier catches up.
-  if (sync && summary.status !== 'skipped' && existsSync('data/catalog.json')) {
+  if (sync && registryEnvironment !== 'staging' && summary.status !== 'skipped' && existsSync('data/catalog.json')) {
     summary.store = trySyncStore({root:storeRoot, publicRoot, trigger:summary.publication?.status === 'published' ? trigger : 'sync', ...(now ? {now:now()} : {})});
   }
   logTick(root, summary, now ? now() : undefined);

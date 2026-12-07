@@ -5,6 +5,7 @@ import {UNKNOWN, sha} from './collector.mjs';
 import {officialApply} from './html.mjs';
 import {baselineFields, validateFields} from './ingest.mjs';
 import {reviewedOrigin} from './policy.mjs';
+import {BRIEFING_DETAIL} from './korea-briefing.mjs';
 
 const fingerprint = value => sha(JSON.stringify(value)).slice(0,16);
 const publicText = value => value === UNKNOWN ? '공식 안내에서 확인해 주세요.' : value;
@@ -128,6 +129,9 @@ export function compileCatalog(seed, reviewed) {
   let updatedAt = seed.updatedAt;
   for (const entry of reviewed.changes) {
     const {review, source} = entry;
+    if ((source?.adapter === BRIEFING_DETAIL || entry.details?.html) && seed.dataset !== 'staging') {
+      throw Error('HTML crawl approvals are limited to staging');
+    }
     if (!review?.by || !review.note || review.status !== 'approved' || !source?.collectedAt ||
         !source.sourceUrl || !['present','closed','removed'].includes(entry.status) ||
         (entry.status === 'removed' ? ![404,410].includes(source.status) : source.status !== 200 || !/^[a-f0-9]{64}$/.test(source.rawHash))) {

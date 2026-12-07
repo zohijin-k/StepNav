@@ -115,6 +115,9 @@ function pageOf(raw, key, expectedPage) {
 }
 
 export async function collectYouth(collector) {
+  if (process.env.STEPNAV_YOUTH_COLLECTION === 'disabled') {
+    throw new CollectionError('policy','Youth API collection is disabled by the operator');
+  }
   const key = process.env.STEPNAV_YOUTH_API_KEY?.trim();
   if (!key) throw new CollectionError('credentials','STEPNAV_YOUTH_API_KEY is required');
   const found = new Map();
@@ -128,7 +131,8 @@ export async function collectYouth(collector) {
       const codes = ['http','network','timeout','robots','policy','access','redirect','size','rate','content-type'];
       const code = codes.includes(error?.code) ? error.code : 'network';
       throw Object.assign(new CollectionError(code, 'Youth API request failed (' + code + ')'),
-        {status:Number.isInteger(error?.status) ? error.status : undefined, restricted:error?.restricted === true});
+        {status:Number.isInteger(error?.status) ? error.status : undefined, restricted:error?.restricted === true,
+          ...(error?.status === 429 && Number.isFinite(Date.parse(error.retryAt)) ? {retryAt:new Date(error.retryAt).toISOString()} : {})});
     }
     first ??= last;
     receivedBytes += last.raw.length;

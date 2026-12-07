@@ -79,3 +79,11 @@ release/
 # Vercel CLI의 로컬 계정/프로젝트 연결 정보
 .vercel/
 deploy/stepnav.env
+
+# Keep operator review material alongside the local working copy.
+/docs/learning/
+/docs/interview/
+/portfolio/
+/docs/final/evidence/normalized-example.json
+/docs/final/evidence/*.png
+/docs/final/evidence/02_scheduler/02-review.png

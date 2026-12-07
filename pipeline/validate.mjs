@@ -4,7 +4,8 @@ import {existsSync} from 'node:fs';
 import {FIELD_NAMES} from './adapters.mjs';
 import {canonicalUrl, UNKNOWN} from './collector.mjs';
 import {postIdOf} from './detect.mjs';
-import {validateFields} from './ingest.mjs';
+import {allowsDiscovered, validateFields} from './ingest.mjs';
+import {BRIEFING_DETAIL, BRIEFING_TERMS} from './korea-briefing.mjs';
 import {compileCatalog, reviewedChanges} from './publish.mjs';
 import {readJson, readOriginal} from './state.mjs';
 
@@ -45,12 +46,25 @@ export function validateCandidate({state, root, seed, proposal, registry = null,
     if (removed ? ![404, 410].includes(observation.status) : observation.status !== 200) fail('evidence', '수집 응답 상태가 후보의 상태와 맞지 않습니다.');
     if (!removed) {
       if (!/^[a-f0-9]{64}$/.test(observation.rawHash ?? '')) fail('original', '보관된 원문이 없습니다.');
-      else try { readOriginal(root, observation.rawHash); } catch { fail('original', '보관된 원문이 없거나 해시가 달라졌습니다.'); }
+      else try {
+        const archived = readOriginal(root, observation.rawHash);
+        if (observation.adapter === BRIEFING_DETAIL) {
+          const facts = JSON.parse(archived);
+          if (observation.evidenceKind !== 'html-facts' || !/^[a-f0-9]{64}$/.test(observation.responseHash ?? '') ||
+              facts.details?.html?.license !== 'KOGL-1-text' || facts.details.html.policyUrl !== BRIEFING_TERMS ||
+              JSON.stringify(facts.fields) !== JSON.stringify(proposal.fields) || JSON.stringify(facts.details) !== JSON.stringify(proposal.details)) {
+            fail('html-evidence', '수집 사실과 공공누리 이용표시 기록을 확인할 수 없습니다.');
+          }
+        }
+      } catch { fail('original', '보관된 증빙이 없거나 해시가 달라졌습니다.'); }
     }
     if (url && registry) {
       const origin = new URL(url).origin;
       const registered = registry.sources.find(source => source.url === url);
-      const parent = registered ?? (state.discovered?.[url] && registry.sources.find(source => source.kind === 'listing' && new URL(source.url).origin === origin));
+      const discovered = state.discovered?.[url];
+      const parent = observation.adapter === BRIEFING_DETAIL
+        ? registry.sources.find(source => discovered && source.id === observation.parentSourceId && allowsDiscovered(discovered, [source]))
+        : registered ?? (discovered && registry.sources.find(source => source.kind === 'listing' && new URL(source.url).origin === origin));
       if (!parent) fail('unregistered-source', '출처 레지스트리에 없는 주소에서 수집된 후보입니다.');
       else if (parent.status !== 'allowed' || !parent.permission.confirmed) fail('permission', `출처 "${parent.id}"는 수집 허용 상태가 아닙니다(${parent.status}).`);
     }
@@ -61,7 +75,7 @@ export function validateCandidate({state, root, seed, proposal, registry = null,
     !state.proposals.some(item => item.programId === proposal.programId && item.decision?.status === 'approved' && item !== proposal);
   const category = decision?.edit?.category ?? (proposal.classification?.confidence === 'high' ? proposal.classification.category : null);
   if (isNew && !removed && !missing) {
-    if (proposal.classification && !proposal.classification.support && !decision?.edit?.category) fail('classification', '학생지원 공지로 분류되지 않았습니다.');
+    if (proposal.classification && !proposal.classification.support && !decision?.edit?.category && !proposal.details?.html) fail('classification', '학생지원 공지로 분류되지 않았습니다.');
     if (category && !seed.categories.some(item => item.id === category)) fail('classification', '카탈로그에 없는 분야입니다: ' + category);
     if (!category) warn('category', '분야 분류의 확신이 낮습니다. 검토자가 분야를 지정해야 게시할 수 있습니다.');
   }
@@ -95,7 +109,7 @@ export function validateCandidate({state, root, seed, proposal, registry = null,
   }
   if (apiPolicy?.documentType === 'api-record') {
     warn('api-conditions', '소득·주거·중복 수혜와 추가 신청 조건은 담당 기관의 회차별 공고를 확인해 주세요.');
-    if (proposal.matches?.length) warn('possible-duplicate', '이름 또는 신청처가 겹치는 정책을 비교하고 모집 회차를 확인해 주세요.');
   }
+  if (proposal.matches?.length) warn('possible-duplicate', '이름 또는 신청처가 겹치는 정책을 비교하고 모집 회차를 확인해 주세요.');
   return {ok:errors.length === 0, errors, warnings, unknownFields, at:now};
 }

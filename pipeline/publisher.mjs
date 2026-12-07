@@ -1,12 +1,12 @@
 // Publishing (Phase 8): validated, approved candidates → catalog, as one all-or-nothing step, with a version record
-// for every publication and a way back to an earlier version. If anything fails after files were written, the three
-// published files are put back byte for byte, so the service keeps showing the last good data.
+// for every publication and a way back to an earlier version. The catalog rename is the final visibility switch.
 import {randomUUID} from 'node:crypto';
 import {existsSync, readFileSync, rmSync} from 'node:fs';
 import {join} from 'node:path';
+import {diffCatalogs} from '../lib/changelog.js';
 import {appendChangelog, changelogPath} from '../scripts/catalog-changelog.mjs';
 import {auditData, catalogLinks} from '../scripts/data-audit.mjs';
-import {catalogPath, manualCatalog, reviewedPath} from '../scripts/prepare-data.mjs';
+import {catalogPath, pipelineSeed, reviewedPath} from '../scripts/prepare-data.mjs';
 import {SYSTEM_REVIEWER} from './policy.mjs';
 import {compileCatalog, reviewedChanges} from './publish.mjs';
 import {registryPath} from './registry.mjs';
@@ -34,11 +34,25 @@ export function publishQueue(state) {
   };
 }
 
+// Compile the same reviewed inputs for the console preview and the eventual publication.
+export function publicationDraft(state, registryEnvironment, previous) {
+  const dataset = registryEnvironment === 'staging' ? 'staging' : 'operational';
+  if (previous && previous.dataset !== dataset || dataset === 'staging' && (!previous ||
+      !existsSync(registryPath) || readJson(registryPath).environment !== 'staging')) throw Error('The catalog and registry must belong to the publication environment');
+  const seed = pipelineSeed(registryEnvironment);
+  const queue = publishQueue(state);
+  if (queue.blocked.length) throw Error('Approved candidates failed validation and are not publication targets: ' + queue.blocked.map(item => item.id).join(', '));
+  const revoked = new Set(state.proposals.filter(item => item.decision?.status === 'revoked').map(item => item.id));
+  if (queue.withdraw.some(id => !revoked.has(id))) throw Error('Published decisions are missing from this state; restore the operator archive before publishing');
+  const reviewed = reviewedChanges(state);
+  return {seed, queue, reviewed, catalog:compileCatalog(seed, reviewed)};
+}
+
 /**
  * Publishes the approved state. Returns {status:'published'|'unchanged'|'failed', dataVersion, …}; it does not throw
- * for a failed publication, so the caller can record the failure. hooks.afterWrite is a test seam for I/O faults.
+ * for a failed publication, so the caller can record the failure. hooks.beforeCatalogSwitch is a test seam for I/O faults.
  */
-export function publishRelease({state, root, now = () => new Date().toISOString(), trigger = 'manual', by = null, hooks = {}}) {
+export function publishRelease({state, root, now = () => new Date().toISOString(), trigger = 'manual', by = null, hooks = {}, registryEnvironment = 'operational', expected = null}) {
   ensureBaseline(state, now());
   const record = {id:randomUUID(), at:now(), trigger, by};
   const fail = (error, extra = {}) => {
@@ -47,16 +61,15 @@ export function publishRelease({state, root, now = () => new Date().toISOString(
     return failed;
   };
   const previous = existsSync(catalogPath) ? readJson(catalogPath) : null;
+  const dataset = registryEnvironment === 'staging' ? 'staging' : 'operational';
   record.previousVersion = previous?.dataVersion ?? null;
-  let reviewed, catalog, queue;
+  let reviewed, catalog, queue, seed;
   // Everything that can be checked without touching a published file is checked first.
   try {
-    queue = publishQueue(state);
-    if (queue.blocked.length) throw Error('Approved candidates failed validation and are not publication targets: ' + queue.blocked.map(item => item.id).join(', '));
-    reviewed = reviewedChanges(state);
-    const revoked = new Set(state.proposals.filter(item => item.decision?.status === 'revoked').map(item => item.id));
-    if (queue.withdraw.some(id => !revoked.has(id))) throw Error('Published decisions are missing from this state; restore the operator archive before publishing');
-    catalog = compileCatalog(manualCatalog(), reviewed);
+    ({seed, queue, reviewed, catalog} = publicationDraft(state, registryEnvironment, previous));
+    if (expected && (expected.currentVersion !== record.previousVersion || expected.targetVersion !== catalog.dataVersion)) {
+      throw Object.assign(Error('발행 대상이 변경되었습니다. 발행 화면을 새로 고치고 변경 내용을 다시 확인해 주세요.'), {code:'STALE_PREVIEW'});
+    }
     for (const proposal of state.proposals.filter(item => item.decision?.status === 'approved')) {
       const observation = state.observations.find(item => item.id === proposal.observationId);
       if (!observation) throw Error('Missing official observation');
@@ -65,34 +78,41 @@ export function publishRelease({state, root, now = () => new Date().toISOString(
     const hosts = new Set(readHosts());
     const stray = catalogLinks(catalog).filter(link => !hosts.has(new URL(link.url).hostname));
     if (stray.length) throw Error('Links on hosts that were not reviewed: ' + [...new Set(stray.map(link => new URL(link.url).hostname))].join(', '));
-  } catch (error) { return fail(error, {stage:'validation'}); }
+  } catch (error) {
+    if (error.code === 'STALE_PREVIEW') throw error;
+    return fail(error, {stage:'validation'});
+  }
 
-  const files = [reviewedPath, catalogPath, changelogPath];
+  const files = [reviewedPath, changelogPath];
   const backup = files.map(path => [path, existsSync(path) ? readFileSync(path) : null]);
   const reconfirmOnly = queue.add.length > 0 && !queue.withdraw.length &&
     queue.add.every(item => item.decision.by === SYSTEM_REVIEWER && item.decision.policy?.rule === 'reconfirm');
   const source = queue.withdraw.length ? 'pipeline-revoke' : reconfirmOnly ? 'pipeline-reconfirm' : 'pipeline-publish';
+  const snapshot = join(root, 'catalogs', catalog.dataVersion + '.json');
+  let createdSnapshot = false;
   try {
     writeJson(reviewedPath, reviewed);
-    writeJson(catalogPath, catalog);
     const history = appendChangelog(changelogPath, previous, catalog, {source, publishedAt:record.at});
-    hooks.afterWrite?.();
-    // What is on disk now is audited the way a release is: contract, version, reproducibility, history, hosts, policies.
+    hooks.beforeCatalogSwitch?.();
+    // Audit the candidate against its prepared review and history before the catalog becomes readable.
     const report = auditData({
-      catalog:readJson(catalogPath), changelog:readJson(changelogPath), hosts:readJson(linkHostsPath),
+      catalog, changelog:readJson(changelogPath), hosts:readJson(linkHostsPath),
       policies:existsSync(registryPath) ? readJson(registryPath).policies : {},
-      reproduced:compileCatalog(manualCatalog(), readJson(reviewedPath)).dataVersion, now:new Date(record.at)
+      reproduced:compileCatalog(seed, readJson(reviewedPath)).dataVersion, now:new Date(record.at), dataset
     });
     if (!report.ok) throw Error('Published data failed its audit: ' + report.errors.map(item => `[${item.code}] ${item.message}`).join(' '));
     const result = {...record, status:previous?.dataVersion === catalog.dataVersion ? 'unchanged' : 'published', dataVersion:catalog.dataVersion,
       reviewedIds:reviewed.changes.map(entry => entry.id), added:queue.add.map(item => item.id), withdrawn:queue.withdraw,
-      source, programs:catalog.programs.filter(program => !program.retired).length, historyRecorded:Boolean(history)};
+      changes:diffCatalogs(previous, catalog), source, programs:catalog.programs.filter(program => !program.retired).length, historyRecorded:Boolean(history)};
+    if (!existsSync(snapshot)) {
+      atomicWrite(snapshot, JSON.stringify({catalog, reviewed}) + '\n');
+      createdSnapshot = true;
+    }
+    if (result.status === 'published') writeJson(catalogPath, catalog);
     state.publications.push(result);
-    // A copy of every published version stays in the operator archive.
-    const snapshot = join(root, 'catalogs', catalog.dataVersion + '.json');
-    if (!existsSync(snapshot)) atomicWrite(snapshot, JSON.stringify({catalog, reviewed}) + '\n');
     return result;
   } catch (error) {
+    if (createdSnapshot) rmSync(snapshot);
     for (const [path, data] of backup) {
       if (data === null) rmSync(path, {force:true}); else atomicWrite(path, data);
     }
@@ -108,7 +128,7 @@ export const versions = state => (state.publications ?? []).filter(item => item.
  * contained that were revoked since are restored, and the result is published as a new history entry.
  * Throws (and changes nothing that is saved) when the version is not recorded or cannot be rebuilt.
  */
-export function rollbackTo({state, root, target, by, note, now = () => new Date().toISOString(), hooks}) {
+export function rollbackTo({state, root, target, by, note, now = () => new Date().toISOString(), hooks, registryEnvironment = 'operational'}) {
   if (!by?.trim() || !note?.trim()) throw Error('Rollback requires --by and --note');
   ensureBaseline(state, now());
   const publication = state.publications.findLast(item => item.dataVersion === target && item.status !== 'failed' && item.reviewedIds);
@@ -132,7 +152,7 @@ export function rollbackTo({state, root, target, by, note, now = () => new Date(
     proposal.decisionHistory = [...(proposal.decisionHistory ?? []), proposal.decision, {status:'restored', by, note, at, rollbackTo:target}];
     proposal.decision = earlier;
   }
-  const result = publishRelease({state, root, now, trigger:'rollback', by, hooks});
+  const result = publishRelease({state, root, now, trigger:'rollback', by, hooks, registryEnvironment});
   if (result.status === 'failed') throw Error('Rollback was not published; the data on disk is unchanged: ' + result.error);
   // The manual research data may have changed since that version; in that case the reviews are restored but the
   // version differs, and that is reported instead of being presented as an exact return.

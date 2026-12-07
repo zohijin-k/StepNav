@@ -26,13 +26,13 @@ export function catalogLinks(catalog) {
   return links.map(([owner, role, url]) => ({owner, role, url}));
 }
 
-export function auditData({catalog, changelog, hosts, policies = {}, reproduced = null, now = new Date(), strict = false}) {
+export function auditData({catalog, changelog, hosts, policies = {}, reproduced = null, now = new Date(), strict = false, dataset = 'operational'}) {
   const errors = [], warnings = [];
   const fail = (code, message, detail) => errors.push({code, message, ...(detail ? {detail} : {})});
   const warn = (code, message, detail) => (strict && code === 'stale' ? errors : warnings).push({code, message, ...(detail ? {detail} : {})});
 
   try { assertCatalog(catalog); } catch (error) { fail('contract', `카탈로그 계약 위반: ${error.message}`); return {ok:false, errors, warnings}; }
-  if (catalog.dataset !== 'operational') fail('dataset', '운영 데이터가 아닙니다.');
+  if (catalog.dataset !== dataset) fail('dataset', `카탈로그가 ${dataset} 데이터셋에 속하지 않습니다.`);
   if (catalogVersion(catalog) !== catalog.dataVersion) fail('version', '카탈로그 내용과 데이터 버전이 일치하지 않습니다. 직접 수정하지 말고 원본에서 다시 생성하세요.');
   if (reproduced && reproduced !== catalog.dataVersion) fail('reproducible', `원본 자료에서 다시 만든 버전(${reproduced})이 게시본(${catalog.dataVersion})과 다릅니다.`);
   try {

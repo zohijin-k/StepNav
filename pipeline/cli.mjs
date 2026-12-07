@@ -96,7 +96,8 @@ async function operatorCommand() {
 
 const registryOrNull = () => existsSync(registryPath) ? readRegistry() : null;
 // Phase 9: ticks run through the operations runtime, which also brings the catalog store up to date.
-const lockedTick = trigger => tickOnce({root, trigger, force:Boolean(options.force), intervalOverride:intervalOverride(), publish:!options['no-publish']});
+const lockedTick = trigger => tickOnce({root, trigger, force:Boolean(options.force), intervalOverride:intervalOverride(),
+  ...(options['no-publish'] ? {publish:false} : {})});
 const syncAfter = (trigger, by) => trySyncStore({trigger, by:by?.trim() || null});
 
 function registryCommand() {

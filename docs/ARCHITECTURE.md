@@ -258,7 +258,7 @@ flowchart LR
 - 수집기는 등록된 출처만 GET으로 읽고, 원문을 SHA-256으로 보관합니다. 승인된 변경만 `reviewed.json`을 거쳐 카탈로그에 들어갑니다. `verify`는 보관된 원본과 검토 기록으로 게시 카탈로그를 다시 만들어 비교합니다.
 - 공식 안내가 끝난 제도는 `retired: true`가 됩니다. 엔진은 탐색과 추천에서 빼고, 라우터는 `retired` 코드로 제외합니다. 이미 시작한 기록은 그대로 열 수 있습니다.
 - 단계가 바뀐 제도는 `routeVersion`이 바뀝니다. 내비게이션은 바뀌지 않은 앞부분의 확인 기록만 유지하고, 나머지는 `confirmedHistory`에 남깁니다.
-- 변경 이력은 새 카탈로그 버전마다 이전 버전과 비교해 계산합니다. 빌드는 이력의 마지막 버전이 카탈로그와 다르면 실패합니다. 형식과 표시 방식은 [Phase 5 기술 문서](PHASE5.md#31-변경-이력-datacatalog-changelogjson)에 있습니다.
+- 변경 이력은 새 카탈로그 버전마다 이전 버전과 비교해 계산합니다. 빌드는 이력의 마지막 버전이 카탈로그와 다르면 실패합니다. [변경 이력 생성](../scripts/catalog-changelog.mjs)과 [검증 계약](../lib/changelog.js)에서 형식을 확인할 수 있습니다.
 
 ## Continuous Data Pipeline (Phase 8)
 
@@ -339,7 +339,7 @@ flowchart LR
 | `localJourneyFields` | 저장용 필드. 이전 버전을 위해 활성 경로를 `journey`에도 기록 |
 | `portableJourneys`, `mergeJourneys` | 기록 파일용(내 상황 제외)과 가져오기(중복 제거, 가져오는 기기의 상황 사용) |
 
-카탈로그 버전만 바뀌고 남은 경로가 같으면, 재탐색 안내 없이 스냅숏의 `dataVersion`만 갱신합니다. 자세한 내용은 [Phase 5 기술 문서](PHASE5.md)에 있습니다.
+카탈로그 버전만 바뀌고 남은 경로가 같으면, 재탐색 안내 없이 스냅숏의 `dataVersion`만 갱신합니다. [재탐색과 진행 기록 처리](../lib/welfare-router.js)에서 조건별 동작을 확인할 수 있습니다.
 
 ## 기술적 결정과 검수 범위
 
@@ -357,10 +357,79 @@ flowchart LR
 
 ## Phase 12 지역 청년정책
 
-`pipeline/youth.mjs`의 전주시 PDF와 온통청년 API 어댑터는 기존 Collector·출처 레지스트리·원본 해시·검토·발행 경로를 사용한다. PDF 내용을 판독한 구조화 자료는 원본 바이트 해시에 연결한다. 해시가 바뀌면 신규 원본의 확인을 요구한다. 온통청년은 정책 식별자별로 정규화하고 전체 페이지 확인 뒤 후보를 만든다. 키와 담당자 전용 필드를 제외한 응답 항목만 보관한다. [출처와 이용 조건](PHASE12_SOURCES.md)
+`pipeline/youth.mjs`의 전주시 PDF와 온통청년 API 어댑터는 기존 Collector·출처 레지스트리·원본 해시·검토·발행 경로를 사용한다. PDF 내용을 판독한 구조화 자료는 원본 바이트 해시에 연결한다. 해시가 바뀌면 신규 원본의 확인을 요구한다. 온통청년은 정책 식별자별로 정규화하고 전체 페이지 확인 뒤 후보를 만든다. 키와 담당자 전용 필드를 제외한 응답 항목만 보관한다. [어댑터](../pipeline/adapters.mjs) · [외부 제공 조건](../pipeline/editions.mjs)
 
 카탈로그의 `program.policy`는 선택적이다. 기존 버전의 학교·프로그램·단계 식별자를 그대로 읽으며, 새 정책에서만 적용 범위와 출처 세부값을 추가한다. 시행기관·운영기관, 적용 및 거주지역, 생활권, 연령, 근로, 학적·학년·전공, 소득 및 주거, 중복 수혜, 신청 방법에는 확인된 값 또는 `Unknown`을 사용한다. 연간 안내(`annual-guide`), 회차 공고(`notice`), API 자료(`api-record`)를 기록하고 정밀한 접수 기간과 운영 일정을 구분한다.
 
 `lib/engine.js`가 교내외 검색과 정책 자격을 처리하고 `lib/welfare-router.js`가 하나의 계획을 구성한다. FastAPI에서도 동일한 조건과 정렬 기준을 적용한다. 브라우저의 기존 저장 키와 단계 ID를 사용하고, 복합 경로의 스냅샷에 확인 당시의 거주 시·군·나이·취업 상태를 저장한다. 사용자가 공식 홈페이지에서 실제로 접수했는지는 StepNav 단계 완료에서 추론하지 않는다.
 
 컨테이너는 같은 ID와 URL의 출처 상태를 볼륨에 유지하고 최신 릴리스의 권한 검토 기록을 적용한다. 공개 자료는 정확한 출처 경로의 외부 제공 권한으로 선별한다. 공개 정적 파일, Worker, Python API 패키지는 동일한 공개 카탈로그와 이력으로 검증한다.
+
+## 가상 데이터로 운영자 콘솔 실행
+
+Node.js 의존성을 설치한 저장소 루트에서 실행합니다. Mission 05 시연과 같은 가상 HTML 응답을 한 차례 재생하고, 읽기 전용 계정으로 콘솔을 엽니다. 화면에 보이는 공지, 수집 권한과 계정은 이 시연을 위한 자료입니다. 공지의 주소는 모의 응답의 키로 사용합니다. 서버는 루프백에서만 열며 예약 수집과 학생 서비스는 끈 상태입니다.
+
+```bash
+node --input-type=module <<'JS'
+import {randomBytes} from 'node:crypto';
+import {mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {addOperator} from './pipeline/auth.mjs';
+import {collectorFor, tickOnce} from './pipeline/ops.mjs';
+import {startOperations} from './pipeline/ops-server.mjs';
+import {readRegistry} from './pipeline/registry.mjs';
+import {readJson, writeJson} from './pipeline/state.mjs';
+import {catalogVersion} from './scripts/catalog-version.mjs';
+import {fixtureRegistry, standardSite} from './tests/fixtures/pipeline/harness.mjs';
+
+const root = mkdtempSync(join(tmpdir(), 'stepnav-console-'));
+const archive = join(root, 'archive');
+const opsDir = join(root, 'ops');
+const password = randomBytes(18).toString('hex');
+const fixture = readJson('tests/fixtures/synthetic-catalog.json');
+const {synthetic, ...program} = fixture.programs[0];
+const seed = {...fixture, dataset:'staging', coverage:'가상 제도 시연',
+  schools:[{...fixture.schools[0], id:'jbnu'}],
+  programs:[{...program, id:'demo-base', schoolId:'jbnu'}], relations:[]};
+seed.dataVersion = catalogVersion(seed);
+const registryEnvironment = 'staging';
+const now = () => '2026-12-04T00:00:00.000Z';
+
+try {
+  process.chdir(root);
+  writeJson('data/catalog.json', seed);
+  writeJson('data/pipeline/staging-seed.json', seed);
+  writeJson('data/pipeline/reviewed.json', {schemaVersion:1, changes:[]});
+  writeJson('data/pipeline/link-hosts.json', {hosts:['synthetic.invalid','www.jbnu.ac.kr']});
+  writeJson('data/pipeline/sources.json', {...fixtureRegistry(), environment:registryEnvironment});
+  const registry = readRegistry(undefined, {environment:registryEnvironment});
+  const site = standardSite();
+  const collector = collectorFor(registry, {
+    fetcher:site.fetcher, wait:site.wait, minDelaySeconds:0, now:() => new Date(now()),
+  });
+  collector.provenance = 'fixture';
+  const run = await tickOnce({root:archive, registryEnvironment, collector, now, publish:false, publicRoot:null});
+  if (run.status !== 'success' || !run.newCandidates) throw Error('가상 공지 재생 실패');
+  await addOperator(opsDir, {name:'demo-viewer', displayName:'가상 자료 조회', role:'viewer', password});
+  const consoleServer = await startOperations({archive, opsDir, storeRoot:join(root,'store'),
+    environment:'staging', registryEnvironment, service:false, scheduler:false,
+    accounts:true, publicRoot:null, adminPort:0, now});
+  try {
+    console.log(consoleServer.adminUrl);
+    console.log('가상 자료 조회 계정', 'demo-viewer', password);
+    await new Promise(resolve => {
+      process.once('SIGINT', resolve);
+      process.once('SIGTERM', resolve);
+    });
+  } finally {
+    await consoleServer.stop();
+  }
+} finally {
+  process.chdir(tmpdir());
+  rmSync(root, {recursive:true, force:true});
+}
+JS
+```
+
+출력된 주소에서 임시 계정으로 로그인하고 **수집 이력**과 **정책 검토**를 엽니다. 후보를 선택하면 정규화 필드를 볼 수 있습니다. 터미널에서 Ctrl+C로 종료합니다. 외부에 화면을 공유할 때는 터미널의 임시 비밀번호를 제외합니다.

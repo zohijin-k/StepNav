@@ -787,10 +787,7 @@ school-name, .panel-nav button, .category-tab, .button, .text-button { font-weig
   .find-button { padding-inline: 9px; }
   .query-examples { gap: 4px; }
   .query-examples button { padding-inline: 7px; font-size: .72rem; }
-  [data-mode="explore"] .welfare-app:not(.compact-sheet) { --sheet-min: 148px; }
-  [data-searching="true"] .welfare-app:not(.compact-sheet) { --sheet-min: 258px; }
   .is-comparing .program-card .card-description { display: none; }
-  .is-comparing .match-reason { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (max-width: 899px) and (max-height: 450px) {
   .welfare-app { --visible-sheet: clamp(64px, var(--sheet-height), calc(100dvh - var(--panel-top-height) - var(--bottom-offset) - 86px)); }
@@ -880,7 +877,8 @@ school-name, .panel-nav button, .category-tab, .button, .text-button { font-weig
 .certainty-badge { flex: none; padding: 0 6px; border-radius: 999px; font-size: .6875rem; font-weight: 700; line-height: 1.6; white-space: nowrap; }
 .certainty-badge.confirmed { background: var(--selection); color: var(--action-hover); }
 .certainty-badge.unknown { background: var(--warning-bg); color: var(--warning); }
-.plan-start { padding-block: 14px 6px; }
+.plan-start { padding-block: 8px 12px; }
+.plan-start:empty { display: none; }
 .plan-start .button { width: 100%; min-height: 48px; }
 .plan-excluded { margin-top: 8px; color: var(--muted); font-size: .8125rem; }
 .plan-excluded summary { display: flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 650; }
@@ -951,16 +949,10 @@ button.map-marker.district-label { width: 94px; height: 44px; }
   .sheet-handle { position: absolute; top: -10px; left: 50%; translate: -50% 0; height: 44px; }
 }
 
-/* First visit: three plain steps, no illustration. */
+/* Short orientation below the search examples. */
 .welcome-lead { margin-top: 4px; color: var(--muted); font-size: .875rem; }
-.first-steps { display: grid; gap: 0; margin-block: 12px 4px; list-style: none; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.first-steps li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; }
-.first-steps li + li { border-top: 1px solid var(--line); }
-.first-steps li > span { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border: 1.5px solid var(--navigation-blue); border-radius: 50%; color: var(--action-hover); font-size: .75rem; font-weight: 700; }
-.first-steps li > div { display: grid; flex: 1; min-width: 0; gap: 1px; }
-.first-steps strong { color: var(--ink); font-size: .875rem; }
-.first-steps small { color: var(--muted); font-size: .75rem; line-height: 1.4; }
-@media (max-width: 899px) { .first-steps li { padding-block: 7px; } }
+.first-steps { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-block: 10px 4px; list-style: none; color: var(--muted); font-size: .75rem; }
+.first-steps li + li::before { content: '→'; margin-inline-end: 8px; color: var(--action-hover); }
 
 /* Saved composite journeys: the guided one is outlined in Navigation Blue. */
 .composite-list { display: grid; gap: 8px; margin-bottom: 14px; }
@@ -1013,6 +1005,62 @@ button.map-marker.district-label { width: 94px; height: 44px; }
 }
 
 .profile-age {display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:48px; padding:6px 12px;}
-.profile-age input, #policy-scope {font:inherit; color:inherit; border:1px solid var(--control-line); border-radius:8px; background:var(--surface); padding:8px;}
-.profile-age input {width:110px;}
+.profile-age input {font:inherit; color:inherit; border:1px solid var(--control-line); border-radius:8px; background:var(--surface); padding:8px;}
+.profile-age input { width: 112px; min-height: 44px; padding: 5px 8px; }
 .policy-scope {font-weight:650; color:var(--text);}
+
+/* Scope, source, application schedule and eligibility have separate reading lines. */
+.policy-scopes { display: grid; grid-template-columns: .8fr .8fr 1.35fr .8fr; border-bottom: 1px solid var(--line); }
+.policy-scopes button {
+  min-width: 0; min-height: 44px; padding: 3px; border-bottom: 2px solid transparent;
+  color: var(--muted); font-size: .8125rem; font-weight: 650;
+}
+.policy-scopes button[aria-pressed="true"] { border-bottom-color: var(--navigation-blue); color: var(--action-hover); }
+.program-source, .application-meta {
+  display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px;
+  color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere;
+}
+.program-card .program-source { margin-block: 0 3px; }
+.program-card .application-meta { margin-block: 0 4px; }
+.program-source .policy-scope { color: var(--text); }
+.availability { font-weight: 700; }
+.availability.open { color: var(--success); }
+.availability.upcoming { color: var(--action-hover); }
+.application-date { font-variant-numeric: tabular-nums; }
+.route-header .program-source { margin-block: 4px 5px; font-size: .8125rem; }
+.trip-overview > .application-meta { margin-bottom: 6px; }
+.route-header h1 { overflow-wrap: anywhere; }
+.profile-group-title {
+  display: flex; align-items: baseline; gap: 8px; margin-block: 10px 0;
+  padding: 7px 0 4px; color: var(--text); font-size: .8125rem; font-weight: 700;
+}
+.profile-group-title span { color: var(--muted); font-weight: 500; }
+.profile-dialog .profile-fields { border-top: 0; }
+.profile-dialog .profile-fields button { min-height: 46px; }
+.profile-dialog .profile-field-value { min-width: 0; overflow-wrap: anywhere; }
+.profile-dialog .profile-age { border-bottom: 1px solid var(--line); padding-inline: 0; }
+.focus-description { margin: 5px 0 8px; color: var(--muted); font-size: .8125rem; }
+.guide-actions .guide-record:not(.check) { color: var(--muted); }
+.replan-replacement strong, .replan-preserved strong { margin-inline-end: 4px; }
+
+@media (max-width: 899px) {
+  .departure-field #profile-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .data-notice { padding-block: 5px; font-size: .75rem; }
+  .guide-progress-row { margin-bottom: 7px; }
+  .journey-strip { gap: 0 6px; margin-bottom: 6px; padding-block: 0; }
+  .journey-strip-goal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plan-start:has(.button:disabled) { padding-block: 6px; }
+}
+@media (max-width: 359px) {
+  [data-mode="explore"] .welfare-app:not(.compact-sheet) { --sheet-min: 185px; }
+  [data-mode="guide"] .welfare-app:not(.compact-sheet) { --sheet-min: 270px; }
+  [data-mode="plan"] .welfare-app:not(.compact-sheet) { --sheet-min: 320px; }
+  .plan-screen .page-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 8px; margin-bottom:6px; }
+  .plan-screen .page-heading h1 { font-size:1.25rem; }
+  .welcome-heading { margin-bottom: 3px; }
+  .quick-situations { margin-block: 2px; }
+  .program-card .match-reason { white-space: normal; }
+}
+@media (max-width: 899px) and (max-height: 620px) {
+  [data-searching="true"] .welfare-app:not(.compact-sheet) { --sheet-min: 286px; --controls-reserve: 65px; }
+}

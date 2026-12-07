@@ -22,7 +22,7 @@ function reviewEvidence(catalog, ids, reviewed) {
 
 export function buildEntry(previous, next, {basis, recordedAt = todayKST(), reviewed = null, publishedAt = null} = {}) {
   const changes = diffCatalogs(previous, next);
-  if (previous && isEmptyDiff(changes)) return null;
+  if (previous?.dataVersion === next.dataVersion && isEmptyDiff(changes)) return null;
   const ids = new Set([...changes.added, ...changes.changed, ...changes.retired, ...changes.reopened].map(p => p.id));
   const evidence = reviewEvidence(next, ids, reviewed);
   return {

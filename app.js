@@ -9,13 +9,31 @@ const icon=(name)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id), content=$('page-content');
 const storageKey='stepnav-v2';
+const catalogStorageKey=()=>catalog?.dataset==='staging'?'stepnav-catalog-review-v1':storageKey;
 const policyLink=p=>p.policy?.officialUrl&&p.policy.officialUrl!=='Unknown'?p.policy.officialUrl:p.source;
+function referenceLabel(program, href, index){
+  if(href==='https://www.korea.kr/guide/copyRight.do')return '정책브리핑 저작권정책';
+  if(href==='https://www.work24.go.kr/')return '고용24 누리집';
+  return program.policy?'관련 공식 공지':index===0?'학교 공지':'공식 재단 공지';
+}
 let catalog, storageAvailable=true, toastTimer;
-let state={profile:{schoolId:'jbnu',interests:[]},saved:[],navigation:{},lastRoute:null};
+let state=readLocalState(storageKey);
 let view='home', routeId=null, query='', category='all', scope='all', includeClosed=false, onlyMatched=false, journeyFilter='all', expandedStep=null, returnView='catalog', destinationQuery='', selectedId=null, mapOverview=false, showAllResults=false, filterExpanded=false;
 let routeMode='detail', rerouting=false;
 let planGoal=null, planRouteId=null, planFocus='balanced', activePlan=null;
-try{const raw=JSON.parse(localStorage.getItem(storageKey));if(raw&&typeof raw==='object'){const profile=raw.profile||{};state={...state,...raw,profile:{schoolId:typeof profile.schoolId==='string'?profile.schoolId.slice(0,50):'jbnu',enrollment:['enrolled','leave','graduate'].includes(profile.enrollment)?profile.enrollment:'',year:['1','2','3','4','5'].includes(profile.year)?profile.year:'',major:typeof profile.major==='string'?profile.major.slice(0,50):'',interests:Array.isArray(profile.interests)?profile.interests:[],...regionalProfile(profile)}};}}catch{storageAvailable=false;}
+function readLocalState(key){
+  const initial={profile:{schoolId:'jbnu',interests:[]},saved:[],navigation:{},lastRoute:null};
+  try{
+    const raw=JSON.parse(localStorage.getItem(key));
+    if(!raw||typeof raw!=='object')return initial;
+    const profile=raw.profile||{};
+    return {...initial,...raw,profile:{schoolId:typeof profile.schoolId==='string'?profile.schoolId.slice(0,50):'jbnu',
+      enrollment:['enrolled','leave','graduate'].includes(profile.enrollment)?profile.enrollment:'',
+      year:['1','2','3','4','5'].includes(profile.year)?profile.year:'',
+      major:typeof profile.major==='string'?profile.major.slice(0,50):'',
+      interests:Array.isArray(profile.interests)?profile.interests:[],...regionalProfile(profile)}};
+  }catch{storageAvailable=false;return initial;}
+}
 const hasProfile=()=>Boolean(state.profile.enrollment||state.profile.year||state.profile.major||Object.keys(regionalProfile(state.profile)).length||state.profile.interests.length);
 const effectiveProfile=()=>searchProfile(catalog,state.profile,query);
 const welfareText=value=>value==='Unknown'?'공식 안내에서 확인해 주세요.':value;
@@ -25,7 +43,33 @@ const currentSchool=()=>catalog.schools.find(s=>s.id===state.profile.schoolId)||
 const here=p=>Boolean(p&&programInSchool(p,currentSchool().id));
 const currentPrograms=()=>catalog.programs.filter(p=>!p.retired&&here(p));
 const savedHere=()=>state.saved.filter(id=>here(programById(id)));
-const hasRegionalData=()=>catalog.programs.some(p=>p.policy?.scope==='regional'&&!p.retired&&here(p));
+const usesPolicyScopes=()=>catalog.programs.some(p=>!p.retired&&['regional','national'].includes(policyScope(p))&&here(p));
+const scopeNames={...POLICY_SCOPES,regional:'전북 지역',national:'전국'};
+const scopeLabel=p=>scopeNames[policyScope(p)]??'지원 범위 확인 필요';
+const eligibilityDisplay={
+  eligible:['matched','조건 일치'], unknown:['check','조건 확인 필요'], ineligible:['ineligible','조건 불일치']
+};
+const eligibilityDetails={eligible:'입력 조건과 맞아요',unknown:'추가 확인 필요',ineligible:'조건이 맞지 않아요'};
+const availabilityLabels={open:'접수 가능',upcoming:'접수 예정',closed:'접수 마감',unverified:'일정 확인'};
+const shortDate=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'numeric',day:'numeric'});
+const shortTime=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function dateLabel(value){
+  const timed=value.includes('T'), date=new Date(timed?value:value+'T00:00:00+09:00');
+  return shortDate.format(date)+(timed?' '+shortTime.format(date):'');
+}
+function programSourceLine(p){
+  const scopeName=scopeLabel(p);
+  return `<p class="program-source"><span class="policy-scope">${esc(scopeName)}</span><span>${esc(p.publisher==='Unknown'?'제공기관 확인 필요':p.publisher)}</span></p>`;
+}
+function applicationAvailability(p,e){
+  const upcoming=e.availability==='upcoming';
+  const boundary=upcoming?p.opensAt:p.deadline;
+  const label=e.availability==='closed'&&p.retired?'공식 안내 종료':availabilityLabels[e.availability];
+  return `<div class="application-meta" aria-label="접수 일정">
+    <span class="availability ${e.availability}">${label}</span>
+    ${boundary?`<span class="application-date">${upcoming?'시작':'마감'} ${esc(dateLabel(boundary))}</span>`:''}
+  </div>`;
+}
 const recordFor=p=>navigationRecord(state.navigation,p);
 const completedFor=p=>completedIndexes(p,recordFor(p));
 const startedFor=p=>recordFor(p).phase!=='ready';
@@ -67,7 +111,7 @@ function profileSummary(profile){
   return profile.major?'전공·모집 구분 설정됨':'내 상황 미설정';
 }
 function saveState(){
-  try{localStorage.setItem(storageKey,JSON.stringify({...state,...localNavigationFields(catalog,state.navigation),...localJourneyFields(state)}));storageAvailable=true;}
+  try{localStorage.setItem(catalogStorageKey(),JSON.stringify({...state,...localNavigationFields(catalog,state.navigation),...localJourneyFields(state)}));storageAvailable=true;}
   catch{storageAvailable=false;toast('브라우저 저장을 사용할 수 없어 이번 접속 중에만 기록이 유지돼요.');}
   updateShell();
 }
@@ -89,7 +133,9 @@ function updateShell(){
   }
   $('saved-count').textContent=savedHere().length;
   $('school-name').textContent=currentSchool().name;
-  $('profile-summary').textContent=hasProfile()?profileSummary(state.profile):'내 상황 설정';
+  const situation=hasProfile()?profileSummary(state.profile):'내 상황 설정';
+  $('profile-summary').textContent=situation;
+  $('departure-button').setAttribute('aria-label',`내 상황 · ${situation}`);
   document.querySelectorAll('button[data-view]').forEach(button=>{
     const active=button.dataset.view===(view==='route'||view==='plan'?returnView:view);
     button.classList.toggle('active',active);
@@ -117,8 +163,9 @@ const map=createWelfareMap({
     const left=mobile?6:panel.hidden?56:panel.getBoundingClientRect().right-box.left+20;
     const top=mobile?Math.max(topPanel.bottom,filtersBottom)-box.top+7:Math.max(26,filtersBottom-box.top+12);
     const bottom=mobile?sheet.getBoundingClientRect().top-box.top-18:box.height-32;
-    const legend=document.querySelector('.map-key').getBoundingClientRect();
-    const obstacles=[{left:legend.left-box.left,right:legend.right-box.left,top:legend.top-box.top,bottom:legend.bottom-box.top}];
+    const obstacles=['.map-key','.map-controls'].map(selector=>document.querySelector(selector).getBoundingClientRect())
+      .filter(rect=>rect.width&&rect.height)
+      .map(rect=>({left:rect.left-box.left,right:rect.right-box.left,top:rect.top-box.top,bottom:rect.bottom-box.top}));
     return {x:left,y:top,width:Math.max(1,box.width-left-(mobile?53:64)),height:Math.max(1,bottom-top),mobile,obstacles};
   }
 });
@@ -200,7 +247,7 @@ function discoveryItems(){
 // Programs hidden only because their official period is over (shown on request, never silently).
 function closedMatches(){
   if(includeClosed||rerouting)return 0;
-  const options={profile:state.profile,query,destination:destinationQuery,category,onlyMatched,now:new Date()};
+  const options={profile:state.profile,query,destination:destinationQuery,category,scope,onlyMatched,now:new Date()};
   return recommend(catalog,{...options,includeClosed:true}).length-recommend(catalog,options).length;
 }
 function displayedItems(items=discoveryItems()){
@@ -212,8 +259,9 @@ function dockMobileAction(){
   dockPlaceholder=null;
   mobileAction.replaceChildren();
   mobileAction.hidden=true;
-  if(!mobileLayout()||view!=='route')return;
-  dockedAction=content.querySelector('.trip-start .button.primary:not(:disabled), .guide-actions .button.primary, .arrival-actions .button.primary');
+  if(!mobileLayout())return;
+  if(view==='route')dockedAction=content.querySelector('.trip-start .button.primary:not(:disabled), .guide-actions .button.primary, .arrival-actions .button.primary');
+  if(view==='plan')dockedAction=content.querySelector('.replan-banner [data-action="accept-replan"], .plan-start .button:not(:disabled)');
   if(!dockedAction)return;
   dockPlaceholder=document.createComment('mobile action');
   dockedAction.replaceWith(dockPlaceholder);
@@ -275,7 +323,8 @@ function empty(title,description,button='전체 제도 보기',action='browse',h
 }
 function bookmark(p){const saved=state.saved.includes(p.id);return `<button class="bookmark-button" data-action="save" data-id="${esc(p.id)}" aria-pressed="${saved}" aria-label="${esc(p.title)} ${saved?'저장 해제':'경로 저장'}">${icon('bookmark')}</button>`;}
 function card(p,index){
-  const c=catOf(p),e=p.eligibilityResult||evaluate(p,effectiveProfile(),new Date()),d=e.deadline;
+  const c=catOf(p),e=p.eligibilityResult||evaluate(p,effectiveProfile(),new Date());
+  const [tone,condition]=eligibilityDisplay[e.eligibility];
   const comparing=hasSearch(), active=p.id===selectedId;
   const reason=(destinationQuery||rerouting)&&p.why?p.why:e.conflicts[0]||e.reasons[0]||e.missing[0]||p.why;
   return `<article class="program-card ${active?'selected':''}" data-program="${esc(p.id)}">
@@ -284,11 +333,11 @@ function card(p,index){
       <h2><button class="card-title" data-action="route" data-id="${esc(p.id)}" aria-label="${esc(p.title)} 경로 상세">${esc(p.title)}</button></h2>
       ${bookmark(p)}
     </div>
-    <div class="program-meta">
+    ${programSourceLine(p)}
+    ${applicationAvailability(p,e)}
+    <div class="program-meta" aria-label="자격과 정책 분야">
+      <span class="status-text ${tone}">${condition}</span>
       <span class="category-name ${esc(c.id)}">${esc(c.name)}</span>
-      ${hasRegionalData()&&POLICY_SCOPES[policyScope(p)]?`<span class="policy-scope">${POLICY_SCOPES[policyScope(p)]}</span>`:''}
-      <span class="status-text ${e.status}">${esc(e.label)}</span>
-      ${p.deadline&&e.availability==='open'?`<span class="status-text ${d.days<=7?'check':''}">${esc(d.label)}</span>`:''}
       ${comparing?`<span>${p.steps.length}단계</span>`:''}
     </div>
     <p class="card-description">${esc(p.summary)}</p>
@@ -320,9 +369,16 @@ function filters(){
     ${catalog.categories.map(c=>`<button class="category-tab ${esc(c.id)}" data-action="category" data-category="${esc(c.id)}" aria-pressed="false">${icon(c.icon)}${esc(c.name)}</button>`).join('')}
   </div>`;
 }
+function scopeFilters(){
+  if(!usesPolicyScopes()||rerouting)return '';
+  return `<div class="policy-scopes" role="group" aria-label="지원 범위">
+    ${[['all','전체'],...Object.entries(scopeNames)].map(([id,label])=>
+      `<button data-action="policy-scope" data-scope="${id}" aria-pressed="${id===scope}">${label}</button>`).join('')}
+  </div>`;
+}
 function filterRow(){
   const count=Number(onlyMatched)+Number(includeClosed&&!rerouting);
-  return `<details class="advanced-filters" ${filterExpanded?'open':''}><summary>필터${count?` (${count})`:''}${icon('down')}</summary><div class="filter-options">${hasRegionalData()&&!rerouting?`<label for="policy-scope">지원 범위 <select id="policy-scope"><option value="all">전체</option>${Object.entries(POLICY_SCOPES).map(([id,label])=>`<option value="${id}" ${scope===id?'selected':''}>${label}</option>`).join('')}</select></label>`:''}<label><input type="checkbox" id="only-matched" ${onlyMatched?'checked':''}>조건이 일치하는 제도만</label>${rerouting?'':`<label><input type="checkbox" id="include-closed" ${includeClosed?'checked':''}>모집이 마감된 제도 포함</label>`}</div></details>`;
+  return `<details class="advanced-filters" ${filterExpanded?'open':''}><summary>필터${count?` (${count})`:''}${icon('down')}</summary><div class="filter-options"><label><input type="checkbox" id="only-matched" ${onlyMatched?'checked':''}>조건이 일치하는 제도만</label>${rerouting?'':`<label><input type="checkbox" id="include-closed" ${includeClosed?'checked':''}>모집이 마감된 제도 포함</label>`}</div></details>`;
 }
 function resumeBanner(){
   const p=programById(state.lastRoute);
@@ -336,16 +392,14 @@ function renderWelcome(){
   content.innerHTML=`<div class="page-frame welcome-screen">
     <header class="page-heading welcome-heading">
       <h1>길찾기</h1>
-      <p class="welcome-lead">학교 복지제도의 신청 순서를 지도처럼 안내해요.</p>
+      <p class="welcome-lead">${usesPolicyScopes()?'교내·전북·전국 지원제도를 찾아보세요.':'필요한 지원을 찾고 신청 순서를 확인하세요.'}</p>
     </header>
-    ${firstVisit()?`<ol class="first-steps" aria-label="이용 순서">
-      <li><span>1</span><div><strong>내 상황 설정</strong><small>학적·학년을 고르면 지원 조건과 비교해요.</small></div><button class="text-button" data-action="profile">설정</button></li>
-      <li><span>2</span><div><strong>목적지 검색</strong><small>장학금, 상담처럼 필요한 도움을 입력해요.</small></div></li>
-      <li><span>3</span><div><strong>단계 따라가기</strong><small>공식 신청 페이지까지 순서대로 안내해요. 기록은 이 브라우저에만 남아요.</small></div></li>
-    </ol>`:''}
     <div class="quick-situations">
       <div class="query-examples" aria-label="검색 예시">${situations.map(s=>`<button data-action="example" data-query="${s}">${s}</button>`).join('')}</div>
     </div>
+    ${firstVisit()?`<ol class="first-steps" aria-label="이용 순서">
+      <li>내 상황 설정</li><li>목적지 검색</li><li>신청 단계 확인</li>
+    </ol>`:''}
     ${resume}
     <button class="text-button write-situation" data-action="show-situation" aria-controls="situation-search" aria-expanded="false">상황을 문장으로 검색 ${icon('chevron')}</button>
     <section class="welcome-categories" aria-labelledby="category-title">
@@ -369,6 +423,7 @@ function renderDiscovery(){
   const limited=view==='home'&&!destinationQuery&&!showAllResults;
   const visible=displayedItems(items);
   const selectedCategory=catalog.categories.find(c=>c.id===category);
+  const matchingClosed=!items.length&&(query||destinationQuery)?closedMatches():0;
   let emptyResults;
   if(onlyMatched&&!hasProfile()&&!Object.keys(analyzeSituation(query,catalog.categories).profile).length){
     emptyResults=empty('비교할 상황을 알려주세요','학적·학년을 입력하면 제도 조건과 비교할 수 있어요.','내 상황 설정','profile');
@@ -376,8 +431,10 @@ function renderDiscovery(){
     emptyResults=empty('필터에 맞는 제도가 없어요','적용한 조건을 해제하면 다른 제도도 볼 수 있어요.','필터 초기화','clear-filters');
   }else if(rerouteResult){
     emptyResults=empty('같은 목적의 대안이 없어요','공식 자료로 확인된 다른 제도는 복지 탐색에서 볼 수 있어요.','전체 제도 보기','browse');
-  }else if((query||destinationQuery)&&closedMatches()){
-    emptyResults=empty('접수 중인 제도가 없어요',`검색어와 맞는 제도 ${closedMatches()}개가 모두 마감됐거나 공식 안내가 끝났어요. 다음 모집 일정은 공식 안내에서 확인해 주세요.`,'마감된 제도 보기','include-closed');
+  }else if(matchingClosed){
+    emptyResults=empty('접수 중인 제도가 없어요',`마감된 제도 ${matchingClosed}건이 있어요. 다음 모집은 공식 안내에서 확인해 주세요.`,'마감된 제도 보기','include-closed');
+  }else if(scope!=='all'){
+    emptyResults=empty('이 범위에 맞는 제도가 없어요','지원 범위를 넓혀 다시 확인해 보세요.','전체 범위 보기','all-scopes');
   }else if(query||destinationQuery){
     emptyResults=`<section class="empty-state"><h2>검색 결과가 없어요</h2><p>제도 이름보다 필요한 도움으로 검색해 보세요.</p><div class="query-examples empty-examples">${['장학금','상담','생활비','공간 예약'].map(q=>`<button data-action="example" data-query="${q}">${q}</button>`).join('')}</div><button class="button subtle" data-action="clear-search">검색 지우기</button></section>`;
   }else{
@@ -392,14 +449,15 @@ function renderDiscovery(){
         <div><span>${esc(rerouteResult.label)}</span><span class="situation-chips">${esc(rerouteResult.purpose.terms.join(' · ')||catOf(programById(rerouting.fromId)).name)}</span></div>
         <button class="text-button" data-action="route" data-id="${esc(rerouting.fromId)}">이전 경로</button>
       </div>`:''}
-      ${journeySuggestion()}
+      ${scopeFilters()}
       <div class="list-toolbar">
-        <div class="results-heading" tabindex="-1"><div><strong>${limited&&items.length>visible.length?`추천 ${visible.length}개`:`${hasSearch()?'경로':'제도'} ${items.length}개`}</strong>${limited&&items.length>visible.length?`<span>전체 ${items.length}개 중</span>`:''}</div>${filterRow()}</div>
+        <div class="results-heading" tabindex="-1"><div><strong>${limited&&items.length>visible.length?`추천 ${visible.length}개`:`${hasSearch()?'제도별 경로':'제도'} ${items.length}개`}</strong>${limited&&items.length>visible.length?`<span>전체 ${items.length}개 중</span>`:''}</div>${filterRow()}</div>
       </div>
+      ${journeySuggestion(items)}
       <div class="program-grid" id="program-grid">${visible.length?visible.map(card).join(''):emptyResults}
         ${limited&&items.length>visible.length?`<div class="more-programs"><button class="button subtle" data-action="more-results">다른 후보 ${items.length-visible.length}개 더 보기</button></div>`:''}
       </div>
-      <details class="coverage-note"><summary>자료 범위${icon('down')}</summary><p>${esc(currentSchool().coverage||catalog.coverage)} 지원·선발 여부는 학교 공식 안내에서 확인해 주세요.</p></details>
+      <details class="coverage-note"><summary>자료 범위${icon('down')}</summary><p>${esc(currentSchool().coverage||catalog.coverage)} 지원 조건과 선발 결과는 담당 기관의 공식 안내에서 확인해 주세요.</p></details>
     </section>
   </div>`;
 }
@@ -407,7 +465,7 @@ function renderJourneys(){
   const all=savedHere().map(programById);
   const finished=all.filter(p=>nextStep(p,completedFor(p))<0);
   const active=all.filter(p=>(completedFor(p).length||startedFor(p))&&nextStep(p,completedFor(p))>=0);
-  const options=[['all','전체',all],['active','진행 중',active],['finished','확인 완료',finished]];
+  const options=[['all','저장한 경로',all],['active','진행 중',active],['finished','확인 완료',finished]];
   const items=options.find(([id])=>id===journeyFilter)[2];
   const emptyList=!all.length
     ?empty(journeysHere().length?'제도별로 저장한 경로가 없어요':'저장한 경로가 없어요','제도 목록에서 북마크를 누르면 여기에 모아 볼 수 있어요.','전체 제도 보기','browse')
@@ -424,7 +482,7 @@ function renderJourneys(){
         <div class="journey-list">${items.length?items.map(p=>{
           const steps=completedFor(p),plan=planFor(p),inProgress=active.includes(p),changed=recordFor(p).routeChanged;
           return `<article class="journey-card"><div class="card-top"><h2>${esc(p.title)}</h2>${bookmark(p)}</div>
-            <p>${plan.confirmed?'확인 완료':plan.gate?esc(plan.gateLabel):changed?'공식 안내 변경 · 경로 확인 필요':inProgress?`다음: ${esc(plan.current.title)}`:'시작 전'}</p>
+            <p>${plan.confirmed?'단계 확인 완료':plan.gate?esc(plan.gateLabel):changed?'공식 안내 변경 · 경로 확인 필요':inProgress?`진행 중 · 다음: ${esc(plan.current.title)}`:'저장됨 · 시작 전'}</p>
             <div class="journey-actions"><p class="route-progress-copy">${steps.length} / ${p.steps.length} 단계 확인</p><button class="button ${inProgress&&!plan.gate?'primary':'subtle'}" data-action="${inProgress?'resume-route':'route'}" data-id="${esc(p.id)}">${plan.confirmed?'완료 경로 보기':plan.gate?'경로 확인':changed?'변경된 경로 확인':inProgress?'안내 이어가기':'신청 방법 보기'}</button></div>
           </article>`;
         }).join(''):emptyList}</div>
@@ -451,11 +509,12 @@ function compositeCard(j){
     <div><strong id="composite-${esc(j.id)}">${icon('route')}${esc(journeyLabel(j))}${isActive?'<span class="badge active-badge">안내 중</span>':''}</strong>
     <span class="journey-chain">${stops.map(p=>esc(p.title)).join(' → ')}</span>
     <small>${esc(status)}${saved?` · 저장 ${esc(saved)}`:''} · 공식 신청·선발 결과는 각 제도에서 확인</small></div>
-    <div class="composite-actions">${isActive?'<button class="button primary" data-action="open-journey">복합 경로 보기</button>':`<button class="button subtle" data-action="activate-journey" data-id="${esc(j.id)}">이 경로로 안내</button>`}<button class="text-button" data-action="end-journey" data-id="${esc(j.id)}" aria-label="${esc(journeyLabel(j))} 복합 경로 기록 삭제">삭제</button></div>
+    <div class="composite-actions">${isActive?'<button class="button primary" data-action="open-journey">복합 경로 이어가기</button>':`<button class="button subtle" data-action="activate-journey" data-id="${esc(j.id)}">이 경로로 안내</button>`}<button class="text-button" data-action="end-journey" data-id="${esc(j.id)}" aria-label="${esc(journeyLabel(j))} 복합 경로 기록 삭제">삭제</button></div>
   </article>`;
 }
 function tripConditions(e){
-  return `<button class="trip-condition" data-action="route-info"><span>지원 조건·준비물</span><strong class="status-text ${e.status}">${esc(e.label)}</strong>${icon('chevron')}</button>`;
+  const [tone]=eligibilityDisplay[e.eligibility];
+  return `<button class="trip-condition" data-action="route-info"><span>지원 조건·준비물</span><strong class="status-text ${tone}">${eligibilityDetails[e.eligibility]}</strong>${icon('chevron')}</button>`;
 }
 
 function tripInfo(p,e){
@@ -471,7 +530,7 @@ function tripInfo(p,e){
     <div class="sheet-body">
       <section class="info-panel">
         <h2>지원 조건</h2>
-        <p class="eligibility-title status-text ${({eligible:'matched',unknown:'check',ineligible:'ineligible'})[e.eligibility]}">${esc(({eligible:'입력 조건과 맞아요',unknown:'추가 확인 필요',ineligible:'조건이 맞지 않아요'})[e.eligibility])}</p>
+        <p class="eligibility-title status-text ${({eligible:'matched',unknown:'check',ineligible:'ineligible'})[e.eligibility]}">${eligibilityDetails[e.eligibility]}</p>
         ${conditions.length?`<ul class="check-list">${conditions.join('')}</ul>`:`<p class="subtle-copy">${esc(p.eligibility)}</p>`}
         <button class="text-button" data-action="profile">내 상황 수정</button>
       </section>
@@ -487,7 +546,7 @@ function tripInfo(p,e){
         <summary>공식 자료·확인일·변경 이력</summary>
         <a class="source-link" href="${esc(policyLink(p))}" target="_blank" rel="noopener noreferrer">${esc(p.publisher)} 공식 안내 ${icon('external')}</a>
         <p class="source-excerpt">${esc(p.sourceSummary)}</p><p class="subtle-copy">자료 확인일 ${esc(p.checkedAt)}${sourceFreshness(p.checkedAt,new Date()).stale?` <span class="status-text check">· 확인 후 ${sourceFreshness(p.checkedAt,new Date()).days}일 경과</span>`:''}</p>
-        ${p.welfare?.references?.length?`<ul class="document-list">${p.welfare.references.map((href,index)=>`<li><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${p.policy?'관련 공식 공지':index===0?'학교 공지':'공식 재단 공지'} ${icon('external')}</a></li>`).join('')}</ul>`:''}
+        ${p.welfare?.references?.length?`<ul class="document-list">${p.welfare.references.map((href,index)=>`<li><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${referenceLabel(p,href,index)} ${icon('external')}</a></li>`).join('')}</ul>`:''}
         ${p.policy?`<p class="subtle-copy">${esc(POLICY_SCOPES[policyScope(p)]??'지원 범위 확인 필요')} · ${p.policy.documentType==='annual-guide'?'연간 계획':p.policy.documentType==='notice'?'회차별 공고':'공식 API'} · ${esc(p.policy.license)} <a href="${esc(p.policy.termsUrl)}" target="_blank" rel="noopener noreferrer">이용 조건</a></p>`:''}
         ${p.notice?`<p class="subtle-copy">${esc(p.notice)}</p>`:''}
         <h3 class="history-heading">변경 이력</h3>
@@ -525,7 +584,8 @@ function routePlan(p,plan){
   const hasApply=!p.welfare||p.welfare.fields.apply!=='Unknown';
   return `<div class="page-frame trip-plan">
     <div class="trip-overview">
-      <header class="route-header"><div><h1>${esc(p.title)}</h1><p>${esc(p.summary)}</p></div>${bookmark(p)}</header>
+      <header class="route-header"><div><h1>${esc(p.title)}</h1>${programSourceLine(p)}<p>${esc(p.summary)}</p></div>${bookmark(p)}</header>
+      ${applicationAvailability(p,plan.evaluation)}
       ${tripConditions(plan.evaluation)}
       ${blocked||changed?`<p class="subtle-copy route-gate" role="status">${esc(plan.gateLabel||'공식 안내가 변경됐어요. 새 경로의 다음 단계를 확인해 주세요.')}</p>`:''}
       ${staleNote(p)}
@@ -550,7 +610,7 @@ function guidanceView(p,plan){
       ${journeyStrip(p)}
       <article class="guide-panel" data-official-opened="${opened}" aria-labelledby="guide-title">
         <header class="guide-current" aria-live="polite" aria-atomic="true">
-          <div class="guide-progress-row"><p class="guide-progress">${next+1} / ${p.steps.length}단계 <span class="sr-only guide-remaining">${p.steps.length-done.length}단계 남음</span></p><div class="progress-track" aria-hidden="true">${p.steps.map((_,i)=>`<i class="${done.includes(i)?'done':i===next?'current':''}"></i>`).join('')}</div></div>
+          <div class="guide-progress-row"><p class="guide-progress">현재 ${next+1}단계 · ${done.length}/${p.steps.length} 확인 <span class="sr-only guide-remaining">${p.steps.length-done.length}단계 남음</span></p><div class="progress-track" aria-hidden="true">${p.steps.map((_,i)=>`<i class="${done.includes(i)?'done':i===next?'current':''}"></i>`).join('')}</div></div>
           <h1 id="guide-title" tabindex="-1">${esc(step.title)}</h1>
         </header>
         <p class="guide-description">${esc(step.description)}</p>
@@ -560,8 +620,8 @@ function guidanceView(p,plan){
           <p class="guide-domain">${esc(new URL(step.url).hostname)} · 새 탭</p>
           <p class="guide-action-label" role="status">${opened?'공식 페이지를 열었어요.':''}</p>
           <button class="button ${opened?'primary':'subtle'}" data-action="complete-step" data-step="${next}">${next===p.steps.length-1?'단계 확인 완료':'확인 후 다음 단계'}</button>
+          <p class="guide-record ${storageAvailable?'':'status-text check'}">${storageAvailable?'단계 확인은 이 브라우저에 기록돼요.':'현재 접속 중에만 기록이 유지돼요.'} 공식 접수와 결과는 신청처에서 확인하세요.</p>
         </div>
-        ${storageAvailable?'':`<p class="guide-record status-text check">현재 접속 중에만 기록이 유지돼요.</p>`}
       </article>
       <div class="guide-tools"><button class="text-button" data-action="map-overview" aria-pressed="${mapOverview}" aria-expanded="${mapOverview}" aria-controls="guide-itinerary">${mapOverview?'전체 단계 접기':'전체 단계 보기'}</button><button class="text-button" data-action="route-info">지원 조건·준비물</button></div>
       <section id="guide-itinerary" class="guide-itinerary" aria-labelledby="guide-itinerary-title" ${mapOverview?'':'hidden'}>
@@ -583,7 +643,7 @@ function arrivalView(p){
     <div class="completion-panel">
       <h1 tabindex="-1">단계 확인 완료</h1>
       <p class="arrival-program">${esc(p.title)}</p>
-      <p class="arrival-verification">${p.retired?'공식 안내가 종료됐어요.':changed?'공식 안내가 변경됐어요.':'실제 신청·예약 접수와 승인·선발 결과는 학교 공식 서비스에서 각각 확인할 수 있어요.'}</p>
+      <p class="arrival-verification">${p.retired?'공식 안내가 종료됐어요.':changed?'공식 안내가 변경됐어요.':'실제 신청·예약 접수와 승인·선발 결과는 담당 기관의 공식 서비스에서 각각 확인해 주세요.'}</p>
       ${context?`<p class="arrival-journey">${context.next?`복합 경로의 다음 제도는 ‘${esc(context.next.title)}’이에요.`:'복합 경로의 모든 제도에서 StepNav 단계 확인을 마쳤어요. 공식 결과는 각 제도에서 확인해 주세요.'}</p>`:''}
       <div class="arrival-actions">${changed?`<button class="button primary" data-action="reroute">대안 경로 찾기</button>`:`${context?.next?`<button class="button primary" data-action="journey-next" data-id="${esc(context.next.id)}">다음 제도로 이어가기</button>`:''}<a class="button ${context?.next?'link-button':'primary'}" href="${esc(p.apply)}" target="_blank" rel="noopener noreferrer">${p.welfare?.fields.apply==='Unknown'?'공식 안내 확인':'공식 결과 확인'} ${icon('external')}</a>`}<button class="text-button" data-view="journeys">나의 경로</button></div>
     </div>
@@ -593,10 +653,12 @@ function arrivalView(p){
 // ---------------------------------------------------------------- composite welfare routes (Phase 4)
 const stopStatus={route_completed:['경로 완료','matched'],conditional:['선행 절차 후 가능','check'],matched:['입력 조건과 맞아요','matched'],check:['추가 확인 필요','check']};
 const focusOptions=[['balanced','균형 추천'],['urgent','마감 우선'],['simple','간편 경로'],['certain','확실성 우선']];
+const focusDescription={balanced:'조건·기한·신청 절차를 함께 비교해요.',urgent:'접수 마감이 가까운 제도를 먼저 고려해요.',simple:'남은 신청 단계가 적은 경로를 먼저 고려해요.',certain:'공식 자료로 확인된 조건과 제도 관계에 무게를 둬요.'};
 const sameGoal=(a,b)=>JSON.stringify(a||{})===JSON.stringify(b||{});
-function discoveryGoal(){
-  if(destinationQuery)return {destination:destinationQuery,targets:[],category};
-  return {destination:'',targets:discoveryItems().slice(0,8).map(p=>p.id),category};
+function discoveryGoal(items){
+  if(destinationQuery&&scope==='all')return {destination:destinationQuery,targets:[],category};
+  const targets=(items??discoveryItems()).slice(0,destinationQuery?12:8).map(p=>p.id);
+  return {destination:destinationQuery,targets,category};
 }
 // Composite journeys belong to the school of their programs; only the current school's journeys are shown.
 function journeyHere(j){
@@ -641,9 +703,9 @@ function journeyStrip(p){
   if(!context)return '';
   return `<div class="journey-strip" role="note"><span class="journey-strip-count">복합 경로 ${context.index+1}/${context.total}</span><span class="journey-strip-goal">최종 목표 · ${esc(context.goal.title)}</span><button class="text-button" data-action="open-journey">전체 경로</button></div>`;
 }
-function journeySuggestion(){
-  if(rerouting||(!destinationQuery&&!query))return '';
-  const goal=discoveryGoal();
+function journeySuggestion(items){
+  if(rerouting||!hasSearch()||scope!=='all'&&!items.length)return '';
+  const goal=discoveryGoal(items);
   if(!goal.destination&&!goal.targets.length)return '';
   const route=planWelfareRoutes(catalog,{profile:effectiveProfile(),goal,progress:state.navigation,now:new Date()}).routes[0];
   if(!route||route.stops.length<2)return '';
@@ -668,7 +730,7 @@ function planStop(stop,route,last){
     <div class="plan-stop-body">
       <p class="plan-stop-role">${esc(role)}</p>
       <h3><button class="card-title" data-action="route" data-id="${esc(stop.programId)}">${esc(stop.title)}</button></h3>
-      <p class="plan-stop-meta"><span class="status-text ${tone}">${esc(label)}</span>${hasRegionalData()&&POLICY_SCOPES[policyScope(programById(stop.programId))]?`<span class="policy-scope">${POLICY_SCOPES[policyScope(programById(stop.programId))]}</span>`:''}<span>${esc(stop.deadline.days!==null?`마감 ${stop.deadline.label}`:stop.deadline.label)}</span><span>${stop.steps}단계</span>${stop.leadDays?`<span>최소 ${stop.leadDays}일 전 예약</span>`:''}</p>
+      <p class="plan-stop-meta"><span class="status-text ${tone}">${esc(label)}</span>${usesPolicyScopes()?`<span class="policy-scope">${esc(scopeLabel(programById(stop.programId)))}</span>`:''}<span>${esc(stop.deadline.days!==null?`마감 ${stop.deadline.label}`:stop.deadline.label)}</span><span>${stop.steps}단계</span>${stop.leadDays?`<span>최소 ${stop.leadDays}일 전 예약</span>`:''}</p>
       <p class="plan-stop-progress">StepNav 확인 ${stop.progress.confirmed}/${stop.progress.total}단계 · 공식 접수·결과 미확인</p>
       ${current&&stop.progress.nextStepTitle?`<p class="plan-next-action"><span>다음 행동</span> ${esc(stop.progress.nextStepTitle)}</p>`:''}
       <ul class="plan-reasons">${stop.reasons.slice(0,3).map(r=>`<li>${esc(r.label)}</li>`).join('')}</ul>
@@ -689,12 +751,13 @@ function replanBanner(plan){
   if(r?.catalogRefreshed)return `<p class="replan-note" role="status">${icon('info')}<span>공식 데이터가 갱신됐어요(${esc(r.catalogRefreshed.to)}). 남은 경로와 단계 기록은 그대로예요.</span></p>`;
   if(!r||!r.required)return '';
   const title=id=>programById(id)?.title||id;
+  const replacements=[...new Set(r.replacements.flatMap(entry=>entry.to))];
   return `<section class="replan-banner" role="status" aria-labelledby="replan-title">
     <h2 id="replan-title">${icon('route')}경로를 다시 찾았어요</h2>
     <ul class="replan-changes">${r.changes.map(c=>`<li><strong>${esc(c.programId?title(c.programId):'공식 데이터')}</strong> ${esc(c.label)}</li>`).join('')}</ul>
-    ${r.replacements.filter(x=>x.to.length).map(x=>`<p class="replan-replacement">대체 경로 · ${esc(title(x.from))} 대신 ${x.to.map(id=>esc(title(id))).join(', ')}</p>`).join('')}
-    ${r.preserved.length?`<p class="replan-preserved">진행 기록 유지 · ${r.preserved.map(x=>`${esc(x.title)} ${x.confirmed}/${x.total}단계`).join(' · ')}</p>`:''}
-    <button class="button primary" data-action="accept-replan">새 경로로 계속</button>
+    ${replacements.length?`<p class="replan-replacement"><strong>대체 제도</strong> ${replacements.map(id=>esc(title(id))).join(', ')}</p>`:''}
+    ${r.preserved.length?`<p class="replan-preserved"><strong>진행 기록 유지</strong> ${r.preserved.map(x=>`${esc(x.title)} ${x.confirmed}/${x.total}단계`).join(' · ')}</p>`:''}
+    ${plan.routes.length?'<button class="button primary" data-action="accept-replan">새 경로로 계속</button>':''}
   </section>`;
 }
 function renderPlan(){
@@ -718,7 +781,7 @@ function renderPlan(){
         <span class="journey-chain">${r.stops.map(s=>esc(s.title)).join(' → ')}</span>
         <span class="plan-route-metrics">제도 ${r.stops.length}개 · 남은 ${r.metrics.remainingSteps}단계${deadline?` · 마감 ${esc(deadline.label)}`:' · 상시·일정 확인'}${r.metrics.unknownConditions?` · 추가 확인 ${r.metrics.unknownConditions}`:''}</span>
       </button>
-      <details class="plan-tradeoffs" ${selected?'open':''}><summary>장점 ${r.pros.length} · 확인할 점 ${r.cons.length}${icon('down')}</summary>
+      <details class="plan-tradeoffs"><summary>장점 ${r.pros.length} · 확인할 점 ${r.cons.length}${icon('down')}</summary>
         <ul class="pros">${r.pros.map(t=>`<li>${icon('check')}<span>${esc(t)}</span></li>`).join('')}</ul>
         <ul class="cons">${r.cons.map(t=>`<li>${icon('info')}<span>${esc(t)}</span></li>`).join('')}</ul>
         ${routeGrounds(r)}
@@ -731,7 +794,9 @@ function renderPlan(){
     ${journeyMode?replanBanner(activePlan):''}
     ${planGoal&&journeyValid()?`<p class="plan-journey-note">진행 중인 복합 경로가 있어요. 새 경로로 안내를 시작하면 기존 단계 기록은 그대로 유지돼요. <button class="text-button" data-action="open-journey">진행 중인 경로</button></p>`:''}
     <div class="focus-tabs" role="group" aria-label="경로 우선순위">${focusOptions.map(([id,label])=>`<button data-action="plan-focus" data-focus="${id}" aria-pressed="${planFocus===id}">${label}</button>`).join('')}</div>
+    <p class="focus-description">${focusDescription[planFocus]}</p>
     ${route?`<ol class="plan-routes" aria-label="경로 후보 ${activePlan.routes.length}개">${routes}</ol>
+    <div class="plan-start"><button class="button primary" data-action="start-journey" ${route.position.current?'':'disabled'}>${continuing?'복합 경로 안내 이어가기':'이 경로로 안내 시작'}</button></div>
     <section class="plan-itinerary" aria-labelledby="plan-itinerary-title">
       <h2 id="plan-itinerary-title">${esc(route.label)} 경로 순서</h2>
       <dl class="plan-position">
@@ -741,8 +806,7 @@ function renderPlan(){
       </dl>
       <ol class="plan-stops">${route.stops.map((stop,i)=>planStop(stop,route,i===route.stops.length-1)).join('')}</ol>
       ${route.warnings.length?`<ul class="plan-warnings route-level">${route.warnings.map(w=>`<li class="${w.certainty}">${certaintyBadge(w.certainty)}<span>${esc(w.label)} ${w.source?`<a href="${esc(w.source)}" target="_blank" rel="noopener noreferrer">근거 ${icon('external')}</a>`:''}</span></li>`).join('')}</ul>`:''}
-    </section>
-    <div class="plan-start"><button class="button primary" data-action="start-journey" ${route.position.current?'':'disabled'}>${continuing?'복합 경로 안내 이어가기':'이 경로로 안내 시작'}</button></div>`
+    </section>`
     :empty('연결할 수 있는 경로가 없어요','아래 제외 사유를 확인하거나 다른 목적지를 검색해 주세요.','다시 검색하기','home')}
     ${excluded.length?`<details class="plan-excluded"><summary>경로에서 제외한 제도 ${excluded.length}개${icon('down')}</summary><ul>${excluded.map(e=>`<li><strong>${esc(title(e.programId))}</strong> ${esc(e.label)}</li>`).join('')}</ul></details>`:''}
     ${activePlan.infeasible.length?`<details class="plan-excluded"><summary>완료할 수 없는 조합 ${activePlan.infeasible.length}개${icon('down')}</summary><ul>${activePlan.infeasible.map(i=>`<li><strong>${i.programs.map(title).map(esc).join(' ↔ ')}</strong> ${esc(i.explanation)}</li>`).join('')}</ul></details>`:''}
@@ -1249,7 +1313,7 @@ function eraseRecords(){
   planRouteId=null;
   resetResultFilters();
   selectedId=view==='route'?routeId:null;
-  try{localStorage.removeItem(storageKey);storageAvailable=true;}
+  try{localStorage.removeItem(catalogStorageKey());storageAvailable=true;}
   catch{saveState();}
   closeSheet();
   storeEntry();
@@ -1446,6 +1510,16 @@ function handleAction(action,button,event){
       card?.querySelector('.candidate-index')?.focus({preventScroll:true});
       break;
     }
+    case 'policy-scope':
+    case 'all-scopes': {
+      scope=button.dataset.scope||'all';
+      selectedId=null;
+      showAllResults=false;
+      syncSearchState();
+      map.fit();
+      content.querySelector(`[data-scope="${scope}"]`)?.focus({preventScroll:true});
+      break;
+    }
     case 'map-cluster':
       if(!hasSearch()&&view!=='journeys')navigate('catalog',null,{browseCategory:button.dataset.category});
       map.focusCategory(button.dataset.category);
@@ -1621,11 +1695,11 @@ document.addEventListener('submit',event=>{
   }
   if(event.target.id==='search-form'){
     event.preventDefault();
-    runSearch(new FormData(event.target).get('query')||'');
+    if(catalog)runSearch(new FormData(event.target).get('query')||'');
   }
   if(event.target.id==='destination-form'){
     event.preventDefault();
-    searchDestination(new FormData(event.target).get('destination')||'');
+    if(catalog)searchDestination(new FormData(event.target).get('destination')||'');
   }
   if(event.target.id==='profile-form'){
     event.preventDefault();
@@ -1683,10 +1757,9 @@ document.addEventListener('change',event=>{
   const target=event.target;
   if(target.name==='schoolId')renderMajorOptions(target.value);
   if(target.matches('#profile-form select'))updateProfileRows();
-  if(['only-matched','include-closed','policy-scope'].includes(target.id)){
+  if(['only-matched','include-closed'].includes(target.id)){
     if(target.id==='only-matched')onlyMatched=target.checked;
-    else if(target.id==='include-closed')includeClosed=target.checked;
-    else scope=target.value;
+    else includeClosed=target.checked;
     filterExpanded=true;
     syncSearchState();
     $(target.id)?.focus({preventScroll:true});
@@ -1716,8 +1789,9 @@ function renderAbout(){
   $('about-content').innerHTML=`<section class="about-section">
       <h3>화면 모드</h3>
       <label class="theme-setting"><span>테마</span><select id="theme-setting"><option value="" ${!setting?'selected':''}>기기 설정 따르기</option><option value="light" ${setting==='light'?'selected':''}>라이트</option><option value="dark" ${setting==='dark'?'selected':''}>다크</option></select></label>
-    </section><section class="about-section"><h3>학교 제도와 신청</h3>
-      <p>${esc(currentSchool().name)} 주요 제도 ${currentPrograms().length}개를 안내해요. 입력한 상황을 공식 자료에 공개된 조건과 비교하고, 신청 가능 여부와 처리 결과는 학교 공식 서비스에서 확인할 수 있어요.</p>
+    </section><section class="about-section"><h3>정책 탐색과 신청</h3>
+      <p>StepNav는 학교·정부기관과 별도로 운영하는 독립 정책 안내 서비스예요.</p>
+      <p>교내·지역·전국 정책을 찾고 공개된 조건을 비교할 수 있어요. 신청, 접수 확인과 선발 결과 확인은 담당 기관의 공식 서비스에서 진행해 주세요.</p>
       <p>제도별 신청 정보에서 공식 자료와 확인일을 볼 수 있어요. 복지 지도는 신청 순서를 표현하는 가상 지도예요.</p>
     </section><section class="about-section"><h3>데이터 출처와 변경 이력</h3>
       <dl class="facts-list"><div><dt>데이터 버전</dt><dd>${esc(catalog.dataVersion)}</dd></div><div><dt>최종 갱신</dt><dd><span id="data-published">${esc(catalog.updatedAt)}</span>${sourceFreshness(catalog.updatedAt,new Date()).stale?` <span class="status-text check">· ${sourceFreshness(catalog.updatedAt,new Date()).days}일 경과</span>`:''}</dd></div><div><dt>수록 제도</dt><dd>${currentPrograms().length}개${retiredHere()?` · 공식 안내가 끝난 ${retiredHere()}개 제외`:''}</dd></div></dl>
@@ -1725,7 +1799,7 @@ function renderAbout(){
       <div id="data-history" class="data-history" aria-busy="true" aria-live="polite"><p class="subtle-copy">변경 이력 불러오는 중</p></div>
     </section><section class="about-section"><h3>개인정보와 이용 기록</h3>
       <p>내 상황, 저장한 경로, 진행 기록은 현재 브라우저에 보관돼요. 이름이나 학번을 입력할 필요는 없어요.</p>
-      <p>내 상황과 검색어는 서버로 보내지 않고 이 기기에서 조건을 비교해요. 공식 페이지를 열면 해당 기관의 사이트로 이동하며, 그곳에서는 그 기관의 개인정보 처리방침이 적용돼요.</p>
+      <p>내 상황과 검색어는 서버로 보내지 않고 이 기기에서 처리해요. 페이지 접속 시 호스팅 서버에 IP 주소와 요청 정보가 전달돼요. 공식 페이지로 이동하면 해당 기관의 개인정보 처리방침이 적용돼요.</p>
       <button class="button subtle danger-text" data-action="confirm-erase">내 기록 지우기</button>
       <div id="erase-confirm" class="erase-confirm" hidden><p>내 상황과 저장한 경로, 단계 확인 기록을 모두 지울까요?</p><div><button class="button subtle" data-action="cancel-erase">취소</button><button class="button danger" data-action="erase-data">기록 지우기</button></div></div>
     </section>`;
@@ -1746,7 +1820,8 @@ async function fetchCatalog(url){
   const response=await fetch(url,{signal:timeoutSignal(4000)});
   if(!response.ok)throw new Error('Catalog unavailable');
   const data=await response.json();
-  if(data?.dataset!=='operational')throw new Error('Only operational data can be shown');
+  const localReview=data?.dataset==='staging'&&location.hostname==='127.0.0.1'&&response.headers.get('X-StepNav-Review')==='1';
+  if(data?.dataset!=='operational'&&!localReview)throw new Error('Catalog is unavailable for this environment');
   return assertCatalog(data);
 }
 // Change history is loaded on demand (about and route information) and validated like the catalog.
@@ -1790,6 +1865,7 @@ async function fillProgramHistory(p){
   box.innerHTML=rows.length?`<ol class="history-list">${rows.map(r=>`<li><div><strong>${esc(r.date)}</strong><span class="history-version">${esc(r.dataVersion)}</span></div><p>${esc(r.label)}</p>${r.note?`<small>검토 메모 · ${esc(r.note)}</small>`:`<small>${esc(r.basis)}</small>`}</li>`).join('')}</ol>`:'<p class="subtle-copy">기록된 변경이 없어요.</p>';
 }
 async function refreshPublishedCatalog(){
+  if(catalog?.dataset==='staging')return;
   if(!catalog||activeSheet||Date.now()-lastCatalogCheck<30_000)return;
   lastCatalogCheck=Date.now();
   try{
@@ -1858,6 +1934,7 @@ async function loadService(){
       return;
     }
   }
+  if(catalog.dataset==='staging')state=readLocalState(catalogStorageKey());
   if(!catalog.schools.some(s=>s.id===state.profile.schoolId))state.profile.schoolId=catalog.schools[0].id;
   const needsMigration=state.recordVersion!==RECORD_VERSION;
   const journeyFields=restoreJourneys(catalog,state);
@@ -1874,8 +1951,15 @@ async function loadService(){
   if((needsMigration||Object.values(state.navigation).some(record=>record.routeChanged))&&Object.keys(state.navigation).length||legacyJourneyOnly)saveState();
   document.body.dataset.offline=String(!backend);
   $('data-mode').hidden=backend;
+  if(catalog.dataset==='staging'){
+    $('data-mode').textContent='출시 검토판 · 운영 발행 승인 대기';
+    $('data-mode').hidden=false;
+  }
   $('interest-options').innerHTML=catalog.categories.map(c=>`<label><input type="checkbox" name="interests" value="${esc(c.id)}"><span>${esc(c.name)}</span></label>`).join('');
   $('map-filters').innerHTML=filters();
+  for(const form of [$('destination-form'),$('search-form')]){
+    for(const control of form.elements)control.disabled=false;
+  }
   content.setAttribute('aria-busy','false');
   readHash();
   if(selectedProgram())map.fit();

@@ -2,9 +2,10 @@
 // collection type, interval, terms of use and collection status. Only a source whose status is `allowed` AND whose
 // origin carries a complete, reviewed permission record may be collected by the scheduler; everything else stays
 // registered but inactive. Nothing here sends a request.
-import {canonicalUrl} from './collector.mjs';
+import {canonicalUrl, policyCovers} from './collector.mjs';
 import {validSelect} from './portal.mjs';
 import {readJson, writeJson} from './state.mjs';
+import {BRIEFING_ADAPTER, BRIEFING_DETAIL, validBriefingSource} from './korea-briefing.mjs';
 
 export const REGISTRY_SCHEMA_VERSION = 2;
 export const registryPath = 'data/pipeline/sources.json';
@@ -15,7 +16,7 @@ export const STATUSES = Object.freeze({allowed:'수집 허용', 'needs-review':'
 // `site` (Phase 9): an official site found in the university's directory whose notice-board address has not been
 // confirmed. It is listed so the gap is visible; it has no parser and can never be marked as collectable.
 export const KINDS = Object.freeze(['detail', 'listing', 'portal', 'site', 'manual']);
-export const ENVIRONMENTS = Object.freeze(['operational', 'fixture']);
+export const ENVIRONMENTS = Object.freeze(['operational', 'fixture', 'staging']);
 // Phase 9: what a source is about and how it would be collected. Both are descriptions for the operator; neither
 // changes whether a source may be collected.
 export const TOPICS = Object.freeze({notice:'공지사항', scholarship:'장학금', counseling:'상담', career:'진로·취업', learning:'학습 지원', life:'생활·복지'});
@@ -61,12 +62,12 @@ const positive = (value, max) => Number.isFinite(value) && value > 0 && value <=
 
 /** True when a person has recorded, for this origin, a complete permission that covers the path. */
 export function permissionFor(policies, url) {
-  const {origin, pathname, hostname} = new URL(url);
+  const {origin, hostname} = new URL(url);
   const shared = /(^|\.)jbnu\.ac\.kr$/.test(hostname) ? policies?.[UNIVERSITY_WIDE] : null;
   const policy = policies?.[origin] ?? (shared ? {...shared, allowPublicCollection:false} : undefined);
   const complete = Boolean(policy?.allowPublicCollection === true && isText(policy.reviewedBy) && isText(policy.reviewedAt) &&
     isText(policy.policyUrl) && Array.isArray(policy.paths) && policy.paths.length);
-  const covered = complete && policy.paths.some(path => path === pathname || path.endsWith('/') && pathname.startsWith(path));
+  const covered = complete && policyCovers(policy, url);
   return {origin, policy:policy ?? null, complete, covered, confirmed:complete && covered,
     reason:!policy ? '이 출처의 이용 조건 검토 기록이 없습니다.' : !policy.allowPublicCollection ? (policy.reason || '수집 허용이 기록되지 않았습니다.')
       : !complete ? '수집 허용 기록이 불완전합니다(policyUrl·reviewedBy·reviewedAt·paths).' : !covered ? '허용된 경로 밖의 주소입니다.' : null};
@@ -126,6 +127,8 @@ export function loadRegistry(config, {environment = 'operational', urlScope = ca
     if (!Object.hasOwn(METHODS, source.method)) errors.push(`${id}.method`);
     if (!Array.isArray(source.topics) || source.topics.some(topic => !Object.hasOwn(TOPICS, topic))) errors.push(`${id}.topics`);
     if (raw.select !== undefined && (source.kind !== 'portal' || !validSelect(raw.select))) errors.push(`${id}.select`);
+    if (source.adapter === BRIEFING_DETAIL || source.adapter === BRIEFING_ADAPTER &&
+        (!['staging','fixture'].includes(declared) || !validBriefingSource(source))) errors.push(`${id}.board`);
     if (raw.dataset !== undefined && (source.kind !== 'portal' || !/^\d{5,10}$/.test(raw.dataset?.id ?? '') || !isText(raw.dataset.publisher) ||
       !url.endsWith(`/data/${raw.dataset.id}/fileData.do`))) errors.push(`${id}.dataset`);
     // The rule of this phase: an unconfirmed permission can never be marked as collectable.

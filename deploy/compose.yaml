@@ -13,7 +13,7 @@
 # 공모전 데모(https://step-nav.vercel.app)와는 코드 저장 위치·데이터·주소가 모두 다릅니다. 이 파일은 데모를 참조하지 않습니다.
 name: stepnav
 x-stepnav: &stepnav
-  image: stepnav:${STEPNAV_VERSION:-1.5.0-rc.1}
+  image: stepnav:${STEPNAV_VERSION:-1.6.0-rc.3}
   build: {context: .., dockerfile: deploy/Dockerfile}
   restart: unless-stopped
   init: true
@@ -47,6 +47,8 @@ services:
     environment:
       STEPNAV_ENV: ${STEPNAV_ENV:-production}
       STEPNAV_YOUTH_API_KEY: ${STEPNAV_YOUTH_API_KEY:-}
+      STEPNAV_YOUTH_COLLECTION: ${STEPNAV_YOUTH_COLLECTION:-disabled}
+      STEPNAV_AUTO_PUBLISH: "0"
       STEPNAV_OPS_ORIGIN: ${STEPNAV_OPS_ORIGIN:-}
       STEPNAV_TRUST_PROXY: ${STEPNAV_TRUST_PROXY:-0}
       STEPNAV_TICK_MINUTES: ${STEPNAV_TICK_MINUTES:-5}
@@ -65,7 +67,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
-    mem_limit: 384m
+    # Phase 14 로컬 재생에서 518MiB 관측. 운영 호스트의 사용량을 측정해 한도를 확정합니다.
+    mem_limit: 768m
 
   caddy:
     profiles: [tls]

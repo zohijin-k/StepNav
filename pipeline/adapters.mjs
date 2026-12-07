@@ -9,6 +9,7 @@ import {collectJeonju, parseJeonju, collectYouth, parseYouth, reviewedScholarshi
 import {UNKNOWN, compact} from './collector.mjs';
 import {normalizeHtml, segmentHtml} from './html.mjs';
 import {collectPortal, datasetOf, normalizeAbroad, normalizePortal} from './portal.mjs';
+import {BRIEFING_ADAPTER, BRIEFING_DETAIL, briefingListing, briefingDetail} from './korea-briefing.mjs';
 
 export const FIELD_NAMES = Object.freeze(['title','target','eligibility','period','benefit','documents','procedure','department','apply','opensAt','deadline']);
 const titleKey = value => compact(value).normalize('NFKC').toLowerCase().replace(/\s/g,'');
@@ -103,3 +104,5 @@ registerAdapter('reviewed-kosaf-notice', {
   },
   parse:parseScholarshipNotice
 });
+registerAdapter(BRIEFING_ADAPTER, briefingListing);
+registerAdapter(BRIEFING_DETAIL, briefingDetail);

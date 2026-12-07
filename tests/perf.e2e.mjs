@@ -221,7 +221,7 @@ try {
     for (let run = 0; run < runs; run++) for (const target of targets) samples[target.name].push(await loadOnce(browser, target.base, profile));
     for (const target of targets) {
       const load = {first:summary(samples[target.name].map(sample => sample.first)), repeat:summary(samples[target.name].map(sample => sample.repeat))};
-      const interactions = target.name === 'release' ? await measureInteractions(browser, target.base, profile) : undefined;
+      const interactions = await measureInteractions(browser, target.base, profile);
       report.browser[target.name][profile.id] = {label:profile.label, ...load, ...(interactions ? {interactions} : {})};
       console.log(`${target.name} · ${profile.label}\n  first load: ready ${load.first.ready}ms · FCP ${load.first.fcp}ms · ${round(load.first.transferred / 1024)}KB in ${load.first.requests} requests · long tasks ${load.first.longTasks}ms` +
         `\n  repeat visit: ready ${load.repeat.ready}ms · ${round(load.repeat.transferred / 1024)}KB · ${load.repeat.notModified} × 304` +

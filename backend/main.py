@@ -98,11 +98,20 @@ async def headers(request, call_next):
     if not PRODUCTION: response.headers['X-Robots-Tag']='noindex, nofollow'
     return response
 
+def published_changelog(data_version):
+    log = json.loads(CHANGELOG.read_text(encoding='utf-8'))
+    entries = log['entries']
+    # A publisher prepares the history before switching the catalog. Expose history through the served version.
+    for index in range(len(entries) - 1, -1, -1):
+        if entries[index]['dataVersion'] == data_version:
+            return {**log, 'entries': entries[:index + 1]}
+    return {**log, 'entries': []}
+
 @app.get('/api/health')
 def health():
     data=read_catalog()
     # Phase 8: when the published data last changed. Entries recorded before publication times existed give None.
-    try: published=json.loads(CHANGELOG.read_text(encoding='utf-8'))['entries'][-1].get('publishedAt')
+    try: published=published_changelog(data['dataVersion'])['entries'][-1].get('publishedAt')
     except (OSError, ValueError, LookupError): published=None
     return {'dataPublishedAt':published,'status':'ok','service':'stepnav','version':VERSION,'environment':ENVIRONMENT,'storage':'sqlite','programs':sum(not p.get('retired') for p in data['programs']),'schools':len(data['schools']),'profileStorage':'browser-only','generatedAI':False,'dataVersion':data['dataVersion'],'relations':len(data.get('relations',[])),'router':router.ROUTER_VERSION,'dataset':data.get('dataset'),'updatedAt':data['updatedAt']}
 
@@ -235,8 +244,7 @@ def evaluate_profile(body: EvaluationRequest):
 
 @app.get('/api/changelog')
 def changelog():
-    # Computed catalog change history (Phase 5). Public data only.
-    return json.loads(CHANGELOG.read_text(encoding='utf-8'))
+    return published_changelog(read_catalog()['dataVersion'])
 
 @app.get('/api/relations')
 def relations():

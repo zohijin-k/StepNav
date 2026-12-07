@@ -20,6 +20,7 @@ export function pipelineStatus({state, registry, root, now = new Date().toISOStr
   const catalog = existsSync(catalogPath) ? readJson(catalogPath) : null;
   const queue = publishQueue(state);
   const {due, waiting} = plan(registry, structuredClone(state), now);
+  const waitingById = new Map(waiting.map(entry => [entry.id, entry]));
   const lock = lockHolder(root);
   return {
     checkedAt:now,
@@ -40,18 +41,26 @@ export function pipelineStatus({state, registry, root, now = new Date().toISOStr
         status:lastRun.status ?? (lastRun.failures?.length ? (lastRun.parsed ? 'partial' : 'failed') : 'success'),
         sources:lastRun.sources?.length ?? lastRun.observations, parsed:lastRun.parsed, drafts:lastRun.drafts, failures:lastRun.failures?.length ?? 0},
       lastSuccessAt:lastSuccess?.finishedAt ?? null,
+      recent:runs.slice(-20).reverse().map(run => ({
+        startedAt:run.startedAt, finishedAt:run.finishedAt, trigger:run.trigger ?? 'manual',
+        status:run.status ?? (run.failures?.length ? (run.parsed ? 'partial' : 'failed') : 'success'),
+        durationMs:Date.parse(run.finishedAt) - Date.parse(run.startedAt), sources:run.sources?.length ?? run.observations,
+        candidates:run.drafts, unchanged:run.unchanged ?? 0, failures:run.failures?.length ?? 0
+      })),
       lastFailure:lastFailure && {at:lastFailure.finishedAt, failures:lastFailure.failures.map(({sourceUrl, stage, code, message}) => ({sourceUrl, stage, code, message}))}
     },
     sources:registry.sources.map(source => {
       const entry = schedule.sources?.[source.id] ?? {};
       const active = source.status === 'allowed' && source.permission.confirmed;
+      const wait = waitingById.get(source.id);
       return {
         id:source.id, name:source.name, unit:UNITS[source.unit], status:source.status, statusLabel:STATUSES[source.status],
         // Stated explicitly so a registered-but-unconfirmed source is never read as "collected".
         collection:active ? (entry.paused ? 'paused' : 'active') : 'not collected — permission unconfirmed or collection stopped',
+        waitingReason:wait?.reason ?? null,
         intervalMinutes:source.intervalMinutes, lastAttemptAt:entry.lastAttemptAt ?? null, lastSuccessAt:entry.lastSuccessAt ?? null,
         lastFailureAt:entry.lastFailureAt ?? null, lastError:entry.lastError ?? null, consecutiveFailures:entry.consecutiveFailures ?? 0,
-        nextAttemptAt:active ? entry.nextAttemptAt ?? 'next tick' : null, ...(entry.paused ? {paused:entry.paused} : {})
+        nextAttemptAt:active ? wait ? wait.nextAttemptAt ?? null : 'next tick' : null, ...(entry.paused ? {paused:entry.paused} : {})
       };
     }),
     review:{
