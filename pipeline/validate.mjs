@@ -21,11 +21,15 @@ export function validateCandidate({state, root, seed, proposal, registry = null,
   const fail = (code, message) => errors.push({code, message});
   const warn = (code, message) => warnings.push({code, message});
   const removed = proposal.status === 'removed';
+  const missing = proposal.status === 'missing';
+  const apiPolicy = proposal.details?.policy;
 
   // 1. Structure.
-  if (!['present', 'closed', 'removed'].includes(proposal.status) || !Array.isArray(proposal.kinds) || !proposal.kinds.length) fail('structure', '후보의 상태 또는 변경 종류가 올바르지 않습니다.');
+  if (!['present', 'closed', 'removed', 'missing'].includes(proposal.status) || !Array.isArray(proposal.kinds) || !proposal.kinds.length) fail('structure', '후보의 상태 또는 변경 종류가 올바르지 않습니다.');
   const fields = decision?.fields ?? proposal.fields;
-  if (!removed) {
+  if (missing) fail('missing-policy', '목록에서 반복 누락됐습니다. 공식 종료·삭제 근거를 확인할 때까지 게시 버전을 유지합니다.');
+  if (apiPolicy?.scope === UNKNOWN && !decision?.edit?.scope) fail('scope-unknown', '회차별 공식 안내에서 적용 범위를 확인한 뒤 입력해 주세요.');
+  if (!removed && !missing) {
     try { validateFields(fields); } catch (error) { fail('fields', error.message); }
   }
 
@@ -56,7 +60,7 @@ export function validateCandidate({state, root, seed, proposal, registry = null,
   const isNew = !seed.programs.some(program => program.id === proposal.programId) &&
     !state.proposals.some(item => item.programId === proposal.programId && item.decision?.status === 'approved' && item !== proposal);
   const category = decision?.edit?.category ?? (proposal.classification?.confidence === 'high' ? proposal.classification.category : null);
-  if (isNew && !removed) {
+  if (isNew && !removed && !missing) {
     if (proposal.classification && !proposal.classification.support && !decision?.edit?.category) fail('classification', '학생지원 공지로 분류되지 않았습니다.');
     if (category && !seed.categories.some(item => item.id === category)) fail('classification', '카탈로그에 없는 분야입니다: ' + category);
     if (!category) warn('category', '분야 분류의 확신이 낮습니다. 검토자가 분야를 지정해야 게시할 수 있습니다.');
@@ -86,6 +90,12 @@ export function validateCandidate({state, root, seed, proposal, registry = null,
   }
 
   const unknownFields = removed || !fields ? [] : FIELD_NAMES.filter(name => fields[name] === UNKNOWN);
-  if (!removed && fields && fields.deadline === UNKNOWN) warn('deadline-unknown', '모집 기간이 확인되지 않아 Unknown으로 유지됩니다.');
+  if (fields && fields.deadline === UNKNOWN && !['ongoing','closed'].includes(apiPolicy?.applicationStatus)) {
+    warn('deadline-unknown', '모집 기간이 확인되지 않아 Unknown으로 유지됩니다.');
+  }
+  if (apiPolicy?.documentType === 'api-record') {
+    warn('api-conditions', '소득·주거·중복 수혜와 추가 신청 조건은 담당 기관의 회차별 공고를 확인해 주세요.');
+    if (proposal.matches?.length) warn('possible-duplicate', '이름 또는 신청처가 겹치는 정책을 비교하고 모집 회차를 확인해 주세요.');
+  }
   return {ok:errors.length === 0, errors, warnings, unknownFields, at:now};
 }

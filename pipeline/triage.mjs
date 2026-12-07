@@ -14,10 +14,10 @@
 // shown with the candidate, but nothing is approved, rejected or published because of it.
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
-import {deadlineState} from '../lib/engine.js';
+import {applicationPeriod} from '../lib/engine.js';
 import {atomicWrite, readJson} from './state.mjs';
 
-export const LANES = Object.freeze({change:'게시 중 제도의 변경', open:'지금 신청 가능', period:'모집 기간 확인 필요', closed:'마감 이력'});
+export const LANES = Object.freeze({change:'기존 제도의 변경', open:'지금 신청 가능', upcoming:'접수 시작 전', period:'모집 기간 확인 필요', closed:'마감 이력'});
 export const LANE_ORDER = Object.freeze(Object.keys(LANES));
 export const PRECHECK_SCHEMA_VERSION = 1;
 export const OFFICIAL_STATUSES = Object.freeze({open:'공식 자료상 모집 중', closed:'공식 자료상 마감', unknown:'공식 자료로 모집 여부 확인 불가'});
@@ -33,17 +33,19 @@ export const koreaDate = (now = new Date().toISOString()) => new Date(Date.parse
 
 /** The lane of one undecided candidate. `precheck` is that candidate's pre-check record, when there is one. */
 export function laneOf(proposal, {now = new Date().toISOString(), precheck = null} = {}) {
-  const deadline = proposal.fields?.deadline;
-  // A deadline is a date (the whole Korean day counts) or an exact time; anything else — "Unknown", nothing — is not known.
-  const known = typeof deadline === 'string' && !Number.isNaN(Date.parse(deadline));
+  const date = name => {
+    const value = proposal.fields?.[name];
+    return typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : null;
+  };
   // A candidate with a `before` describes a program that is published: whatever it says, the live data is affected.
   if (proposal.before || proposal.kinds?.includes('deleted')) return 'change';
   if (precheck?.officialStatus === 'open') return 'open';
   // The same rule the student app uses to call a program closed.
-  const ended = proposal.status === 'closed' || proposal.kinds?.includes('closed') || known && deadlineState({deadline}, new Date(now)).closed;
-  if (ended || precheck?.officialStatus === 'closed') return 'closed';
-  if (!known || precheck?.officialStatus === 'unknown') return 'period';
-  return 'open';
+  const {state} = applicationPeriod({opensAt:date('opensAt'), deadline:date('deadline'), policy:proposal.details?.policy}, new Date(now));
+  if (state === 'closed' || proposal.status === 'closed' || proposal.kinds?.includes('closed') || precheck?.officialStatus === 'closed') return 'closed';
+  if (state === 'unverified' || precheck?.officialStatus === 'unknown' ||
+      (!date('deadline') && proposal.details?.policy?.applicationStatus !== 'ongoing')) return 'period';
+  return state;
 }
 
 export const precheckPath = root => join(root, 'precheck.json');

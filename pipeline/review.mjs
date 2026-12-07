@@ -7,7 +7,7 @@ import {compileCatalog, reviewedChanges} from './publish.mjs';
 import {readOriginal} from './state.mjs';
 import {validateCandidate} from './validate.mjs';
 
-export const EDITABLE = Object.freeze(['fields','category','kind','summary','sourceSummary','reviewNote','rules','steps','tags','notice','references']);
+export const EDITABLE = Object.freeze(['fields','category','kind','summary','sourceSummary','reviewNote','rules','steps','tags','notice','references','scope']);
 
 export function findProposal(state, id) {
   const proposal = state.proposals.find(item => item.id === id);
@@ -28,6 +28,7 @@ export function verifyOriginal(state, root, proposal) {
  * (Phase 8) and refused when validation fails. registry/policy/hosts are optional for archives without a registry.
  */
 export function resolveProposal({state, root, seed, id, command, by, note, edit = null, registry = null, policy = null, hosts = [], now = new Date().toISOString()}) {
+  if (!['approve','reject','hold'].includes(command)) throw Error('Unsupported review decision');
   const proposal = findProposal(state, id);
   // A revoked approval may be approved again; every earlier decision stays in decisionHistory.
   const reapproval = command === 'approve' && proposal.decision?.status === 'revoked';
@@ -36,6 +37,12 @@ export function resolveProposal({state, root, seed, id, command, by, note, edit 
   if (!by || !note) throw Error('Review requires --by and --note');
   if (edit && (command !== 'approve' || proposal.status === 'removed')) throw Error('This decision cannot include edits');
   verifyOriginal(state, root, proposal);
+  if (command === 'hold') {
+    const hold = {status:'held', by, note, at:now};
+    proposal.hold = hold;
+    (proposal.decisionHistory ||= []).push(hold);
+    return hold;
+  }
   const changes = edit ?? {};
   if (typeof changes !== 'object' || Array.isArray(changes) || Object.keys(changes).some(key => !EDITABLE.includes(key))) {
     throw Error('Invalid review edit');
@@ -44,6 +51,8 @@ export function resolveProposal({state, root, seed, id, command, by, note, edit 
       changes.references.some(url => typeof url !== 'string' || officialApply(url) === 'Unknown'))) {
     throw Error('Invalid review reference');
   }
+  if (changes.scope !== undefined && (proposal.details?.policy?.scope !== 'Unknown' ||
+      !['regional','national'].includes(changes.scope))) throw Error('Invalid reviewed scope');
   const {fields, ...metadata} = changes;
   if (fields && (!proposal.fields || Object.keys(fields).some(key => !Object.hasOwn(proposal.fields,key)))) {
     throw Error('Unknown normalized field in review edit');
@@ -64,6 +73,7 @@ export function resolveProposal({state, root, seed, id, command, by, note, edit 
     try { compileCatalog(seed, reviewedChanges(state)); }
     catch (error) { proposal.decision = previous; if (reapproval) proposal.decisionHistory.pop(); throw error; }
   }
+  delete proposal.hold;
   return decision;
 }
 

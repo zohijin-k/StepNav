@@ -27,7 +27,7 @@ function candidateRow(state, proposal, {now, precheck = null} = {}) {
   const observation = state.observations.find(item => item.id === proposal.observationId);
   return {
     id:proposal.id, programId:proposal.programId, title:titleOf(proposal), department:proposal.fields?.department ?? proposal.before?.department ?? null,
-    kinds:proposal.kinds, kindLabels:proposal.kinds.map(kind => KIND_LABELS[kind] ?? kind), status:proposal.status, createdAt:proposal.createdAt,
+    kinds:proposal.kinds, kindLabels:proposal.kinds.map(kind => KIND_LABELS[kind] ?? kind), status:proposal.status, createdAt:proposal.createdAt, hold:proposal.hold ?? null,
     sourceUrl:observation?.sourceUrl ?? null, collectedAt:observation?.collectedAt ?? null,
     changedFields:Object.keys(proposal.changes ?? {}), category:proposal.classification?.category ?? null, categoryConfidence:proposal.classification?.confidence ?? null,
     review:proposal.policy ? {route:proposal.policy.route, level:proposal.policy.level, rule:proposal.policy.rule, reason:proposal.policy.reason ?? null} : null,
@@ -106,7 +106,7 @@ export function candidateDetail(id, {root = archiveRoot(), now = new Date().toIS
   if (!proposal) throw Object.assign(Error('Unknown candidate'), {status:404});
   const observation = state.observations.find(item => item.id === proposal.observationId) ?? null;
   const precheck = readPrecheck(root).records[id] ?? null;
-  return {...candidateRow(state, proposal, {now, precheck}), precheckRecord:precheck, fields:proposal.fields ?? null, before:proposal.before ?? null, changes:proposal.changes ?? {}, details:proposal.details ?? null,
+  return {...candidateRow(state, proposal, {now, precheck}), precheckRecord:precheck, fields:proposal.fields ?? null, before:proposal.before ?? null, changes:proposal.changes ?? {}, details:proposal.details ?? null, beforeDetails:proposal.beforeDetails ?? null, matches:proposal.matches ?? [],
     classification:proposal.classification ?? null, decision:proposal.decision ?? null, decisionHistory:proposal.decisionHistory ?? [],
     observation:observation && {sourceUrl:observation.sourceUrl, collectedAt:observation.collectedAt, status:observation.status, rawHash:observation.rawHash ?? null,
       policyUrl:observation.policyUrl ?? null, rowCount:observation.rowCount ?? null}};
@@ -119,14 +119,15 @@ const text = (value, name, max = 500) => {
 };
 
 /** Approve or reject one candidate. The reviewer and the note are required, exactly as on the command line. */
-export async function decideCandidate({id, command, by, note, category = null}, {root = archiveRoot(), now, registryEnvironment = 'operational'} = {}) {
-  if (!['approve', 'reject'].includes(command)) throw refuse('Unknown decision');
+export async function decideCandidate({id, command, by, note, category = null, scope = null}, {root = archiveRoot(), now, registryEnvironment = 'operational'} = {}) {
+  if (!['approve', 'reject', 'hold'].includes(command)) throw refuse('Unknown decision');
   by = text(by, '검토자 이름', 80); note = text(note, '검토 메모');
   if (category !== null && !CATEGORY_IDS.includes(category)) throw refuse('분야를 확인해 주세요.');
+  const edit = command === 'approve' && (category || scope) ? {...(category ? {category} : {}), ...(scope ? {scope} : {})} : null;
   return withState(root, state => {
     const registry = readRegistry(undefined, {environment:registryEnvironment});
     try {
-      return resolveProposal({state, root, seed:manualCatalog(), id, command, by, note, edit:command === 'approve' && category ? {category} : null,
+      return resolveProposal({state, root, seed:manualCatalog(), id, command, by, note, edit,
         registry, policy:loadPolicy(), hosts:readHosts(), ...(now ? {now} : {})});
     } catch (error) { throw refuse(error.message, /Unknown proposal/.test(error.message) ? 404 : 409); }
   });

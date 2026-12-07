@@ -17,8 +17,8 @@ const version = serviceVersion();
 //   1.0.0-rc.1 → phase6, 1.0.0-rc.2 → phase7, 1.1.0-rc.1 (Continuous Data Pipeline) → phase8,
 //   1.2.0-rc.1 (Live Data Integration) → phase9, 1.3.0-rc.1 (Production Readiness) → phase10,
 //   1.4.0-rc.1 (Pilot Launch preparation) → phase11.
-const evidence = 'submission/evidence/phase12';
-const screenshots = 'submission/ux-review/phase12';
+const evidence = 'submission/evidence/phase13';
+const screenshots = 'submission/ux-review/phase13';
 mkdirSync(evidence, {recursive:true});
 const checks = [], log = [];
 const started = Date.now();

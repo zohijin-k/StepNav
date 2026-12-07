@@ -25,7 +25,7 @@ export const collectorFor = (registry, options = {}) => new Collector({policies:
 export function tickSummary(run) {
   return {
     status:run.status, trigger:run.trigger, startedAt:run.startedAt, finishedAt:run.finishedAt,
-    collected:run.sources.map(source => ({source:source.id ?? source.url, outcome:source.outcome, ...(source.code ? {code:source.code} : {}), ...(source.change ? {change:source.change} : {})})),
+    collected:run.sources.map(source => ({source:source.id ?? source.url, outcome:source.outcome, ...(source.code ? {code:source.code} : {}), ...(source.change ? {change:source.change} : {}), ...(source.coverage ? {coverage:source.coverage} : {})})),
     notCollected:{count:run.skippedSources.length, reason:'수집 권한 미확인 또는 수집 중단 상태 — 요청을 보내지 않음', sources:run.skippedSources.map(source => source.id)},
     waiting:run.waiting, newCandidates:run.drafts, unchanged:run.unchanged, excluded:run.excluded, reconfirmed:run.reconfirmed,
     autoApproved:run.autoApproved.length, reviewRequired:run.reviewRequired.length, invalid:run.invalid.length,

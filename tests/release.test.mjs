@@ -288,13 +288,13 @@ test('an earlier release candidate is compared with its recorded checksums and c
   assert(existsSync(join(root, dir, 'SHA256SUMS')), 'the earlier folder is still there');
 });
 
-test('this project records 1.0.0-rc.1 to 1.3.0-rc.1, builds a later version, and keeps the superseded packaging script as deprecated', () => {
+test('this project records previous release candidates, builds a later version and keeps the superseded packaging script as deprecated', () => {
   const recorded = json('scripts/release-history.json').releases;
   // Phase 9 (1.2.0-rc.1) recorded 1.1.0-rc.1 as an earlier candidate, Phase 10 (1.3.0-rc.1) recorded 1.2.0-rc.1 and
   // Phase 11 (1.4.0-rc.1) recorded 1.3.0-rc.1; the two contest candidates are unchanged.
-  assert.deepEqual(recorded.map(release => release.version), ['1.0.0-rc.1', '1.0.0-rc.2', '1.1.0-rc.1', '1.2.0-rc.1', '1.3.0-rc.1', '1.4.0-rc.1']);
+  assert.deepEqual(recorded.map(release => release.version), ['1.0.0-rc.1', '1.0.0-rc.2', '1.1.0-rc.1', '1.2.0-rc.1', '1.3.0-rc.1', '1.4.0-rc.1', '1.5.0-rc.1']);
   for (const earlier of recorded) {
-    assert.equal(earlier.artifacts.length, 5);
+    assert.equal(earlier.artifacts.length, earlier.version === '1.5.0-rc.1' ? 9 : 5);
     assert(earlier.artifacts.every(a => /^[0-9a-f]{64}$/.test(a.sha256)) && /^[0-9a-f]{64}$/.test(earlier.sha256sumsFile) && /^[0-9a-f]{64}$/.test(earlier.buildRecord));
     // Where the folder exists (the developer machine), it must be intact; elsewhere nothing is claimed.
     const status = checkEarlierReleases().find(r => r.version === earlier.version).status;

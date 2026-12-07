@@ -47,7 +47,7 @@ export function plan(registry, state, now, {force = false, intervalOverride = nu
     if (next && entry.lastAttemptAt && !entry.consecutiveFailures && !entry.accessDenials) {
       next = plus(entry.lastAttemptAt, minutes(intervalOverride ?? source.intervalMinutes));
     }
-    if (force || !next || Date.parse(next) <= Date.parse(now)) due.push(source);
+    if (force && !entry?.accessDenials || !next || Date.parse(next) <= Date.parse(now)) due.push(source);
     else waiting.push({id:source.id, reason:entry.accessDenials ? 'access-cooldown' : entry.consecutiveFailures ? 'retry-backoff' : 'interval', nextAttemptAt:next});
   }
   return {due, waiting, inactive};
@@ -154,7 +154,7 @@ export async function runTick({state, root, registry, seed, collector, policy, h
     proposal.validation = validateCandidate({state, root, seed, proposal, registry, hosts, now:now()});
     if (!proposal.validation.ok) { invalid.push(proposal.id); continue; }
     proposal.policy = decide(state, proposal, policy);
-    if (proposal.policy.route !== 'auto') { review.push(proposal.id); continue; }
+    if (proposal.hold || proposal.policy.route !== 'auto') { review.push(proposal.id); continue; }
     const decision = systemDecision(state, proposal, proposal.policy, now());
     // The system decision is validated like a person's: it must still compile into a valid catalog.
     const check = validateCandidate({state, root, seed, proposal, registry, hosts, decision, now:now()});

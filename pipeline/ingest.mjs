@@ -5,6 +5,7 @@ import {classify} from './classifier.mjs';
 import {clearMisses, diffFields, postIdOf, postKey, trackMiss, trackPost} from './detect.mjs';
 import {officialApply} from './html.mjs';
 import {archive} from './state.mjs';
+import {flagMissingYouth, youthMatches} from './youth-review.mjs';
 
 const fieldNames = FIELD_NAMES;
 // Deletion policy of the manual `collect` command before Phase 8; the source registry sets the values used in operation.
@@ -62,6 +63,7 @@ function propose(state, seed, record, observation, now) {
     'welfare-' + digest(policy?.sourceId ? record.identity : fields?.department !== UNKNOWN && fields ? [keyText(fields.department), keyText(fields.title), ...(scope ? [scope, record.details.policy.documentType] : [])] : record.identity).slice(0,16);
   const key = observation.sourceUrl + '\n' + programId;
   const prior = state.sources[key];
+  const previous = scope && state.proposals.findLast(item => item.key === key && item.fields);
   const approved = state.proposals.findLast(item => item.programId === programId && item.decision?.status === 'approved');
   // A notice that disappears before it was ever published needs no deletion review: its open candidates are closed.
   if (record.deleted && !original && !(approved && approved.status !== 'removed')) {
@@ -111,7 +113,8 @@ function propose(state, seed, record, observation, now) {
   if (status === 'removed') kinds.push('deleted');
   else {
     if (!before || prior?.status === 'removed' || approved?.status === 'removed') kinds.push('new');
-    if (Object.keys(changes).length && before) kinds.push('changed');
+    if (before && (Object.keys(changes).length ||
+        previous && JSON.stringify(previous.details) !== JSON.stringify(record.details))) kinds.push('changed');
     if (closed && prior?.status !== 'closed') kinds.push('closed');
     if (!kinds.length) kinds.push(prior?.status === 'closed' ? 'reopened' : 'source-reviewed');
   }
@@ -124,6 +127,8 @@ function propose(state, seed, record, observation, now) {
     observationId:observation.id, createdAt:now, ...(record.textHash ? {textHash:record.textHash} : {}),
     ...(postIdOf(observation.sourceUrl) ? {postId:postIdOf(observation.sourceUrl)} : {}),
     ...(record.segment ? {segment:true} : {}), ...(record.details ? {details:record.details} : {}),
+    ...(previous?.details ? {beforeDetails:previous.details} : {}),
+    ...(record.matches?.length ? {matches:record.matches} : {}),
     ...(classification ? {classification} : {})
   });
   return 'proposed';
@@ -182,6 +187,10 @@ export async function ingest({state, root, seed, config, collector, includeDisco
         return;
       }
       clearMisses(metadata);
+      if (response.coverage) {
+        observation.coverage = response.coverage;
+        observation.robotsStatus = response.robotsStatus ?? 200;
+      }
       stage = 'parsing';
       const resultData = adapter.parse(raw, source, {previous:metadata, type});
       const {records, rowCount, links = [], textHash, unmapped} = resultData;
@@ -196,12 +205,18 @@ export async function ingest({state, root, seed, config, collector, includeDisco
         }
         unique.set(identity, record);
       }
+      const matches = response.coverage ? youthMatches([...unique.values()],state,seed,baselineFields) : null;
       const outcomes = {proposed:0, unchanged:0, excluded:0};
       for (const record of unique.values()) {
-        const outcome = propose(state, seed, record, observation, now());
+        const outcome = propose(state, seed, matches ? {...record, matches:matches.get(record.identity)} : record, observation, now());
         if (outcome in outcomes) outcomes[outcome]++;
       }
       const observedIds = state.proposals.filter(item => item.observationId === observation.id).map(item => item.programId);
+      if (matches) {
+        const programIds = [...unique.keys()].map(identity => state.identities[identity]).filter(Boolean);
+        response.coverage.possibleDuplicates = [...matches.values()].filter(list => list.length).length;
+        response.coverage.missing = flagMissingYouth(state,metadata,observation,programIds,deletion,now(),randomUUID);
+      }
       metadata.managedIds = [...new Set([...metadata.managedIds, ...observedIds])];
       metadata.textHash = textHash;
       metadata.lastSuccessAt = now();
@@ -213,7 +228,8 @@ export async function ingest({state, root, seed, config, collector, includeDisco
       run.parsed++;
       run.unchanged += outcomes.unchanged;
       run.excluded += outcomes.excluded;
-      Object.assign(result, {outcome:unmapped ? 'needs-mapping' : 'ok', change:observation.change, records:unique.size, ...outcomes});
+      Object.assign(result, {outcome:unmapped ? 'needs-mapping' : 'ok', change:observation.change, records:unique.size, ...outcomes,
+        ...(response.coverage ? {coverage:response.coverage} : {})});
     } catch (error) {
       if (error instanceof CollectionError && error.code === 'parse') stage = 'parsing';
       const code = error.code || (stage === 'parsing' ? 'parse' : 'collection');

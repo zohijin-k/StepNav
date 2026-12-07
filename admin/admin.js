@@ -8,8 +8,8 @@ const FIELD_LABELS = {title:'제도명', target:'대상', eligibility:'자격', 
 const CATEGORY_LABELS = {aid:'장학·생활비', wellness:'마음·건강', learning:'학습·진로', activity:'활동·공모전', academic:'학사·학적', campus:'캠퍼스 생활'};
 const TRIGGER_LABELS = {schedule:'예약 수집', manual:'운영자', rollback:'되돌리기', startup:'시작 시 동기화', sync:'동기화', publish:'발행', baseline:'기준 데이터'};
 const LEVEL_LABELS = {critical:'중요 변경', standard:'일반 변경', none:'재확인'};
-const DECISION_LABELS = {approved:'승인', rejected:'반려', superseded:'대체됨', revoked:'승인 취소', restored:'승인 복원'};
-const LANE_TONES = {change:'warn', open:'ok', period:'info', closed:''};
+const DECISION_LABELS = {approved:'승인', rejected:'반려', superseded:'대체됨', revoked:'승인 취소', restored:'승인 복원', held:'보류'};
+const LANE_TONES = {change:'warn', open:'ok', upcoming:'info', period:'info', closed:''};
 const view = {data:null, session:{mode:'token', operator:null}, tab:'sources', filter:{status:'', unit:'', priority:'', text:''}, lane:'active',
   selected:new Set(), busy:false, timer:null, returnKey:null};
 const $ = id => document.getElementById(id);
@@ -214,7 +214,7 @@ function renderReview(data) {
   for (const item of pending) { const count = (seen.get(item.title) ?? 0) + 1; seen.set(item.title, count); names.set(item.id, count > 1 ? `${item.title} (${count})` : item.title); }
   const rejectButton = h('button', {type:'button', class:'danger', id:'reject-selected', disabled:!view.selected.size, on:{click:rejectSelected}}, `선택한 후보 반려 (${view.selected.size})`);
   const toggle = (id, checked) => { checked ? view.selected.add(id) : view.selected.delete(id); rejectButton.disabled = !view.selected.size; rejectButton.textContent = `선택한 후보 반려 (${view.selected.size})`; };
-  const active = counts.change + counts.open + counts.period;
+  const active = pending.filter(item => item.lane !== 'closed').length;
   const choices = [['active', `먼저 볼 후보 ${active}`], ...Object.keys(labels).map(lane => [lane, `${labels[lane]} ${counts[lane]}`]), ['all', `전체 ${pending.length}`]];
   const body = h('div');
   const buttons = choices.map(([lane, text]) => h('button', {type:'button', 'data-key':'lane:' + lane, 'aria-pressed':String(view.lane === lane), on:{click:() => { view.lane = lane; renderRows(); }}}, text));
@@ -227,7 +227,7 @@ function renderReview(data) {
       rows.length ? table('검토 목록', ['선택', '후보', '분류 · 변경', '마감', '공식 자료 사전 대조', '검증 · 검토 사유', '검토'], rows.map(item => [
         readOnly() ? '' : h('label', {class:'check'}, h('input', {type:'checkbox', checked:view.selected.has(item.id), 'data-key':'select:' + item.id, 'aria-label':`${names.get(item.id)} 선택`, on:{change:event => toggle(item.id, event.target.checked)}})),
         [h('strong', {}, item.title), small(item.department ?? ''), small(link(item.sourceUrl))],
-        [badge(labels[item.lane] ?? item.lane, LANE_TONES[item.lane]), ' ', item.kindLabels.map(label => badge(label, label === '신규' ? 'info' : label === '마감' || label === '삭제 후보' ? 'warn' : '')),
+        [item.hold && badge('보류','warn'), badge(labels[item.lane] ?? item.lane, LANE_TONES[item.lane]), ' ', item.kindLabels.map(label => badge(label, label === '신규' ? 'info' : label === '마감' || label === '삭제 후보' ? 'warn' : '')),
           item.changedFields.length ? small('바뀐 항목: ' + item.changedFields.map(field => FIELD_LABELS[field] ?? field).join(', ')) : null],
         h('td', {class:'num'}, item.deadline && item.deadline !== 'Unknown' ? item.deadline : '확인되지 않음', small('수집 ' + when(item.collectedAt))),
         item.precheck ? [badge(item.precheck.officialStatusLabel, item.precheck.officialStatus === 'open' ? 'ok' : item.precheck.officialStatus === 'closed' ? '' : 'warn'), ' ',
@@ -295,14 +295,24 @@ async function openCandidate(id) {
   const keys = [...new Set([...Object.keys(FIELD_LABELS), ...Object.keys(item.fields ?? {}), ...Object.keys(item.before ?? {})])].filter(key => item.fields?.[key] !== undefined || item.before?.[key] !== undefined);
   const value = (text, side) => h('span', {}, h('span', {class:'side'}, side + ' '), text === undefined || text === null ? h('span', {class:'unknown'}, '—')
     : h('span', {class:text === 'Unknown' ? 'unknown' : ''}, text === 'Unknown' ? '확인되지 않음 (Unknown)' : String(text)));
+  const policy = item.details?.policy;
+  const oldPolicy = item.beforeDetails?.policy;
+  const policyFields = {sourceId:'정책 ID', version:'자료 버전', scope:'정책 범위', serviceArea:'지역 코드', residence:'거주 조건',
+    age:'연령', enrollment:'학적', employment:'취업 상태', income:'소득', housing:'주거', overlap:'중복 수혜', operator:'운영기관'};
+  const displayPolicy = data => data?.min !== undefined ? `${data.min}~${data.max}세` : Array.isArray(data) ? data.join(', ') : data;
   const category = h('select', {id:'dialog-category'}, h('option', {value:''}, item.category ? `분류 결과 유지 — ${CATEGORY_LABELS[item.category] ?? item.category}` : '분야 선택'),
     view.data.categories.map(key => h('option', {value:key}, CATEGORY_LABELS[key] ?? key)));
+  const scope = h('select', {id:'dialog-scope'}, h('option', {value:''}, '적용 범위 선택'),
+    h('option', {value:'regional'}, '전북 청년에게 적용되는 지역 정책'), h('option', {value:'national'}, '전국 정책'));
   const decide = command => note => {
     const by = reviewer();
     if (!by) return;
-    act(command === 'approve' ? '승인' : '반려', async () => {
-      await api(`/api/candidates/${id}/decision`, {command, by, note, ...(command === 'approve' && category.value ? {category:category.value} : {})});
-      return command === 'approve' ? `“${item.title}” 승인 — 발행 전까지는 서비스에 반영되지 않습니다.` : `“${item.title}” 반려 — 게시 데이터는 그대로입니다.`;
+    const [verb, message] = {approve:['승인','승인본 발행 대기'], reject:['반려','검토를 종료했습니다.'],
+      hold:['보류','검토 메모를 기록했습니다.']}[command];
+    act(verb, async () => {
+      await api(`/api/candidates/${id}/decision`, {command, by, note, ...(command === 'approve' && category.value ? {category:category.value} : {}),
+        ...(command === 'approve' && scope.value ? {scope:scope.value} : {})});
+      return `“${item.title}” ${verb} · ${message}`;
     });
   };
   const lane = view.data.review.lanes.labels[item.lane];
@@ -311,15 +321,24 @@ async function openCandidate(id) {
     item.lane === 'closed' ? h('p', {class:'problems warn'}, '모집이 끝난 제도입니다. 승인하면 마감 상태로 게시되어 기록으로 남고, 기본 추천과 검색에는 나오지 않습니다.') : null,
     item.errors.length ? h('div', {class:'problems'}, '검증에서 보완이 필요한 항목', h('ul', {}, item.errors.map(error => h('li', {}, typeof error === 'string' ? error : error.message ?? JSON.stringify(error))))) : null,
     item.warnings.length ? h('div', {class:'problems warn'}, '주의', h('ul', {}, item.warnings.map(warning => h('li', {}, typeof warning === 'string' ? warning : warning.message ?? JSON.stringify(warning))))) : null,
+    item.hold ? h('p', {class:'problems warn'}, '보류 · ', item.hold.note) : null,
+    policy?.documentType === 'api-record' ? h('p', {class:'meta'}, link(policy.officialUrl === 'Unknown' ? null : policy.officialUrl, '온통청년 정책 상세'), ' · ', link(policy.termsUrl, '이용 조건')) : null,
     precheckSection(item.precheckRecord, item.precheck),
+    item.matches?.length ? h('div', {class:'problems warn'}, '중복·회차 비교 대상', h('ul', {}, item.matches.map(match =>
+      h('li', {}, match.title, ' · ', {'possible-round':'모집 회차 확인','same-title':'정책명 일치','shared-link':'신청 링크 일치'}[match.signal])))) : null,
     h('div', {class:'diff', role:'table', 'aria-label':'현재 게시 내용과 수집된 내용 비교'},
       h('div', {class:'head', role:'row'}, h('span', {role:'columnheader'}, '항목'), h('span', {role:'columnheader'}, '현재 게시 내용'), h('span', {role:'columnheader'}, '수집된 내용')),
       keys.map(key => h('div', {class:item.before && key in (item.changes ?? {}) ? 'changed' : '', role:'row'}, h('span', {class:'name', role:'rowheader'}, FIELD_LABELS[key] ?? key, item.before && key in (item.changes ?? {}) ? ' (변경)' : ''),
         h('span', {role:'cell'}, value(item.before?.[key], '게시:')), h('span', {role:'cell'}, value(item.fields?.[key], '수집:'))))),
+    policy?.documentType === 'api-record' ? h('div', {class:'diff', role:'table', 'aria-label':'이전 수집과 이번 수집의 정책 조건 비교'},
+      Object.entries(policyFields).map(([key,label]) => h('div', {class:oldPolicy && JSON.stringify(oldPolicy[key]) !== JSON.stringify(policy[key]) ? 'changed' : '', role:'row'},
+        h('span', {class:'name', role:'rowheader'}, label), h('span', {role:'cell'}, value(displayPolicy(oldPolicy?.[key]), '이전:')),
+        h('span', {role:'cell'}, value(displayPolicy(policy[key]), '수집:'))))) : null,
     item.review ? h('p', {class:'meta'}, `사람 검토가 필요한 이유: ${item.review.reason ?? item.review.rule ?? item.review.route}`) : null,
     readOnly() ? null : h('label', {class:'field'}, h('span', {}, '분야 (승인할 때만 적용)'), category),
+    !readOnly() && item.fields && policy?.scope === 'Unknown' ? h('label', {class:'field'}, h('span', {}, '공식 안내에서 확인한 적용 범위'), scope) : null,
     readOnly() ? null : noteField('검토 메모 — 원문에서 무엇을 확인했는지')
-  ], readOnly() ? [] : [['반려', 'danger', decide('reject')], ['승인', 'primary', decide('approve')]]);
+  ], readOnly() ? [] : [['보류', 'quiet', decide('hold')], ['반려', 'danger', decide('reject')], ['승인', 'primary', decide('approve')]]);
 }
 function rejectSelected() {
   const by = reviewer(), ids = [...view.selected];

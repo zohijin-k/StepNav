@@ -27,7 +27,7 @@ import {manualCatalog, reviewedPath, catalogPath} from '../scripts/prepare-data.
 
 const commands = [
   'collect [--source ID|KIND]', 'stage-kosaf-round', 'list [--all]', 'show ID', 'approve ID --by NAME --note TEXT [--edit FILE]', 'reject ID --by NAME --note TEXT',
-  'revoke ID --by NAME --note TEXT', 'publish', 'verify',
+  'hold ID --by NAME --note TEXT', 'revoke ID --by NAME --note TEXT', 'publish', 'verify',
   // Phase 8 — continuous pipeline
   'registry [list|show ID|add|status ID STATUS|interval ID MINUTES]', 'tick [--force] [--interval MINUTES] [--no-publish]',
   'schedule [--every MINUTES] [--interval MINUTES]', 'status [--json]', 'validate [ID]', 'versions', 'rollback --to VERSION --by NAME --note TEXT',
@@ -167,6 +167,7 @@ async function run(state) {
       break;
     }
     case 'approve':
+    case 'hold':
     case 'reject': {
       const registry = registryOrNull();
       print(resolveProposal({state, root, seed:manualCatalog(), id, command, by:options.by, note:options.note,
@@ -331,6 +332,7 @@ try {
       onResult:result => console.log(JSON.stringify({at:new Date().toISOString(), status:result.status, collected:result.collected?.length ?? 0,
         newCandidates:result.newCandidates ?? 0, reviewRequired:result.reviewRequired ?? 0, publication:result.publication?.status ?? null,
         ...(result.reason ? {reason:result.reason} : {}), ...(result.error ? {error:result.error} : {})}))});
-  } else await withState(root,run);
+  } else if (command === 'verify') await run(readState(root));
+  else await withState(root,run);
 }
 catch (error) { console.error(error.message); process.exitCode = 1; }

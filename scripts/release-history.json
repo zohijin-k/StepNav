@@ -204,6 +204,50 @@
           "bytes": 176070294
         }
       ]
+    },
+    {
+      "version": "1.5.0-rc.1",
+      "directory": "release/stepnav-1.5.0-rc.1",
+      "artifacts": [
+        {
+          "file": "public/stepnav-1.5.0-rc.1-public-api.tar.gz",
+          "sha256": "1d5631873a6ce303363341ca2f5d2338dba95e41d5b4648320986e1705485047"
+        },
+        {
+          "file": "public/stepnav-1.5.0-rc.1-public-web.tar.gz",
+          "sha256": "96fe22890a28b750c6c4cb2768ec2852d14df7a38a809dd060a4705285708ab0"
+        },
+        {
+          "file": "public/stepnav-1.5.0-rc.1-public-worker.tar.gz",
+          "sha256": "d2726f3a9b867309c3606bf5b14c31cb7a29eedc872f8bed388a8085b90ecad1"
+        },
+        {
+          "file": "stepnav-1.5.0-rc.1-api.tar.gz",
+          "sha256": "ff0353bcb050acd1e3e1de6c3515361349fa7d8fb7776e12392727d44d9da5b7"
+        },
+        {
+          "file": "stepnav-1.5.0-rc.1-evidence.tar.gz",
+          "sha256": "f57e637c7bbdf07ea33de6d314c74bf5dbb5fc16400b0cf10ff2706c1e4f731d"
+        },
+        {
+          "file": "stepnav-1.5.0-rc.1-source.tar.gz",
+          "sha256": "d105691d6dc03ef3d52c5c8c25e273684d1fca4fb239ebcd2b521329ce898cec"
+        },
+        {
+          "file": "stepnav-1.5.0-rc.1-web.tar.gz",
+          "sha256": "8cfecb9f092108475ba6063b18fcdc2d4a141189ac0bb47a5c9b67232ca367d9"
+        },
+        {
+          "file": "stepnav-1.5.0-rc.1-worker.tar.gz",
+          "sha256": "b9f2d38f045b1d2aaf68dcbf5a18b1eb2a34fcf56804d56d2255ba25b0f6d10c"
+        },
+        {
+          "file": "public/SHA256SUMS",
+          "sha256": "4ec57c9f499d1d516f515b0ed71c362d4d1eaf578cccde9e701877517248a190"
+        }
+      ],
+      "sha256sumsFile": "a998166bdf19c8f245ba0394050d7f949f3a40c0884fe711221233359627a5af",
+      "buildRecord": "a5b8a326caa74a4deb5981e2a4044526836932efe85cf4e6930776712ea69c9e"
     }
   ]
 }

@@ -11,6 +11,7 @@
 import {assertCatalog} from '../lib/catalog.js';
 import {CHANGELOG_SCHEMA_VERSION, assertChangelog, diffCatalogs, isEmptyDiff} from '../lib/changelog.js';
 import {catalogVersion} from '../scripts/catalog-version.mjs';
+import {YOUTH_API} from './collector.mjs';
 
 export const EDITIONS = Object.freeze(['internal', 'public']);
 const UNIVERSITY_WIDE = 'https://*.jbnu.ac.kr';
@@ -29,9 +30,11 @@ export function externalUseFor(policies, url) {
   const policy = exact ?? shared ?? null;
   const record = exact?.externalUse;
   const complete = Boolean(record?.status === 'confirmed' && isText(record.basis) && isText(record.reviewedBy) && isText(record.reviewedAt));
-  const confirmed = complete && (!record.paths || record.paths.includes(new URL(url).pathname));
+  const releasePending = origin + new URL(url).pathname === YOUTH_API && record?.releaseApproved !== true;
+  const confirmed = complete && !releasePending && (!record.paths || record.paths.includes(new URL(url).pathname));
   const reason = confirmed ? null
     : !policy ? '이 출처의 이용 조건 검토 기록이 없습니다.'
+    : releasePending ? '온통청년 데이터의 공개 발행 승인 대기 중입니다.'
     : complete ? '이 자료에 적용되는 외부 제공 권한 경로가 없습니다.'
     : record?.status === 'confirmed' ? '외부 제공 확인 기록이 불완전합니다(basis·reviewedBy·reviewedAt).'
     : (exact?.externalUse?.basis || policy.externalUse?.basis || policy.reason || '외부 제공 권한이 확인되지 않았습니다.');

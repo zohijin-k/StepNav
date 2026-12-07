@@ -71,6 +71,7 @@ export const lastApproved = (state, programId, before) => {
 export function decide(state, proposal, policy) {
   const verdict = (route, level, rule, reason, fields = []) => ({route, level, rule, reason, fields, policyVersion:POLICY_VERSION});
   if (proposal.status === 'removed' || proposal.kinds.includes('deleted')) return verdict('review', 'critical', 'deletion', '공식 안내가 사라진 제도는 사람이 확인한 뒤에만 탐색에서 제외합니다.');
+  if (proposal.details?.policy?.documentType === 'api-record') return verdict('review', 'critical', 'api-review', '온통청년 자료는 정책별 적용 범위와 회차를 사람이 확인합니다.');
   const approved = lastApproved(state, proposal.programId, proposal);
   if (!approved || approved.status === 'removed') return verdict('review', 'critical', 'new-program', '새 제도는 대상·기간·절차 전체를 검토한 뒤에만 게시합니다.');
   const base = reviewedBase(state, proposal);

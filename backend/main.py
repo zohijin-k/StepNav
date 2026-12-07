@@ -204,7 +204,8 @@ def evaluate(item, profile, now=None):
     days = (cutoff.astimezone(KST).date() - now.date()).days if cutoff and not item.get('retired') and not announced_closed else None
     closed = bool(item.get('retired') or announced_closed or cutoff and now > cutoff)
     upcoming = bool(not closed and opening and now < opening)
-    availability = 'closed' if closed else 'upcoming' if upcoming else 'open' if opening or cutoff else 'unverified'
+    ongoing = item.get('policy', {}).get('applicationStatus') == 'ongoing'
+    availability = 'closed' if closed else 'upcoming' if upcoming else 'open' if opening or cutoff or ongoing else 'unverified'
     status = availability if closed or upcoming else {'eligible':'matched','unknown':'check','ineligible':'ineligible'}[eligibility]
     labels = {'closed':'접수 마감','upcoming':'접수 시작 전','ineligible':'조건이 맞지 않아요','check':'추가 확인 필요','matched':'입력 조건과 맞아요'}
     deadline_label = '공식 안내 종료' if item.get('retired') else labels['closed'] if closed else '오늘 마감' if days == 0 else f'D-{days}' if days is not None else item.get('schedule') or '상시 안내'

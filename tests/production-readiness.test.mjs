@@ -433,7 +433,7 @@ test('7 triage: every undecided candidate has one lane; a lane is a view and dec
   assert(pending.length >= 3);
   const lanes = () => Object.fromEntries(project.pending().map(item => [item.fields?.title ?? item.before?.title, laneOf(item, {now:project.now()})]));
   assert(Object.values(lanes()).every(lane => Object.hasOwn(LANES, lane)));
-  assert.equal(lanes()[SCHOLARSHIP], 'open');
+  assert.equal(lanes()[SCHOLARSHIP], 'upcoming');
   const scholarship = project.proposalFor(SCHOLARSHIP);
   assert.equal(koreaDate('2026-12-05T15:00:00.000Z'), '2026-12-06', 'a deadline is compared with the date in Korea');
 

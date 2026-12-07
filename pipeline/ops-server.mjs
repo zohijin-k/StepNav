@@ -115,7 +115,7 @@ export function adminHandler({token = null, port, actions, ops = () => null, fil
       let result;
       if (route === 'GET /api/overview') result = actions.overview({ops:ops()});
       else if (candidate && !candidate[2] && req.method === 'GET') result = actions.candidateDetail(candidate[1]);
-      else if (candidate?.[2] && req.method === 'POST') result = await actions.decideCandidate({id:candidate[1], command:body.command, by:body.by, note:body.note, category:body.category ?? null});
+      else if (candidate?.[2] && req.method === 'POST') result = await actions.decideCandidate({id:candidate[1], command:body.command, by:body.by, note:body.note, category:body.category ?? null, scope:body.scope ?? null});
       else if (route === 'POST /api/candidates/reject') result = await actions.decideMany({ids:body.ids, command:'reject', by:body.by, note:body.note});
       else if (route === 'POST /api/revalidate') result = await actions.revalidate();
       else if (route === 'POST /api/collect') result = await actions.collectNow();

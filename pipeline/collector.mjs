@@ -6,6 +6,7 @@ export const UNKNOWN = 'Unknown';
 export const sha = value => createHash('sha256').update(value).digest('hex');
 export const compact = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 export const DATA_PORTAL = 'https://www.data.go.kr';
+export const YOUTH_API = 'https://www.youthcenter.go.kr/go/ythip/getPlcy';
 export const ACCESS_RESTRICTED = Object.freeze([401, 403, 429, 503]);
 
 export function canonicalUrl(value) {
@@ -150,15 +151,15 @@ export class Collector {
       throw new CollectionError('policy', policy?.reason || 'Collection permission has not been confirmed for this URL');
     }
     if (this.suspended.has(origin)) throw new CollectionError('access', 'Host stopped for this run after access restriction');
-    if (!this.robots.has(origin)) {
-      this.robots.set(origin, this.request(origin + '/robots.txt').then(response => {
-        if (response.status !== 200 || !/^text\/plain\b/i.test(response.type)) {
-          throw new CollectionError('robots', 'robots.txt unavailable or not plain text: ' + response.status);
-        }
-        return {body:new TextDecoder('utf-8', {fatal:true}).decode(response.raw), hash:sha(response.raw)};
-      }));
+    if (!this.robots.has(origin)) this.robots.set(origin, this.request(origin + '/robots.txt'));
+    const directives = await this.robots.get(origin);
+    // The licensed, authenticated API still carries its own path permission. RFC 9309 §2.3.1.3 covers a missing robots file.
+    const missingForOfficialApi = origin + pathname === YOUTH_API && directives.status === 404;
+    if (!missingForOfficialApi && (directives.status !== 200 || !/^text\/plain\b/i.test(directives.type))) {
+      throw new CollectionError('robots', 'robots.txt unavailable or not plain text: ' + directives.status);
     }
-    const robots = await this.robots.get(origin);
+    const robots = missingForOfficialApi ? {body:'', hash:null} :
+      {body:new TextDecoder('utf-8', {fatal:true}).decode(directives.raw), hash:sha(directives.raw)};
     const rule = robotsAllowed(robots.body, url);
     if (!rule.allowed || rule.delay > 60) throw new CollectionError('robots', 'robots.txt restriction');
     const response = await this.request(url, {seconds:rule.delay, form, headers});
@@ -170,6 +171,7 @@ export class Collector {
     if (response.status === 200 && !types.test(response.type)) {
       throw new CollectionError('content-type', 'Unexpected resource type: ' + response.type);
     }
-    return {...response, url, collectedAt:this.now().toISOString(), robotsHash:robots.hash, policyUrl:policy.policyUrl};
+    return {...response, url, collectedAt:this.now().toISOString(), robotsHash:robots.hash, policyUrl:policy.policyUrl,
+      ...(missingForOfficialApi ? {robotsStatus:404} : {})};
   }
 }

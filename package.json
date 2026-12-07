@@ -1,7 +1,7 @@
 {
   "name": "stepnav",
   "private": true,
-  "version": "1.5.0-rc.1",
+  "version": "1.6.0-rc.1",
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
@@ -10,8 +10,8 @@
     "test": "npm run build:fixture && node --test tests/public-fixture.mjs tests/public-build.mjs tests/regional-policy.test.mjs",
     "test:backend": ".venv/bin/python -m unittest discover -s tests -p public_api.py",
     "test:e2e": "node tests/browser.e2e.mjs",
-    "welfare": "node pipeline/cli.mjs",
-    "ops": "node scripts/ops.mjs",
+    "welfare": "node --env-file-if-exists=.env pipeline/cli.mjs",
+    "ops": "node --env-file-if-exists=.env scripts/ops.mjs",
     "test:audit": "node tests/ui-audit.e2e.mjs",
     "preview": "node scripts/preview.mjs",
     "data:audit": "node scripts/data-audit.mjs",

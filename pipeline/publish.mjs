@@ -56,7 +56,8 @@ function compileProgram(current, entry) {
   if (edit.steps?.some(step => step.url !== source && officialApply(step.url) === UNKNOWN)) {
     throw Error('A reviewed step must point to an official URL');
   }
-  const policy = entry.details?.policy;
+  const extractedPolicy = entry.details?.policy;
+  const policy = edit.scope && extractedPolicy?.scope === UNKNOWN ? {...extractedPolicy, scope:edit.scope} : extractedPolicy;
   const routeChanged = !current || policy?.officialUrl !== current.policy?.officialUrl || fields.procedure !== baseline.procedure || fields.apply !== baseline.apply;
   // Phase 8: steps the official notice itself lists in order, and a prerequisite it states, become route steps.
   // They are used only where a reviewer wrote no steps; text is the notice's own, nothing is added to it.
