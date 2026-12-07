@@ -162,6 +162,17 @@ npm run preview:fixture
 
 합성 미리보기는 환경 파일과 API 키 없이 실행됩니다. 포트가 사용 중이면 `STEPNAV_WEB_PORT=8088 npm run preview:fixture`를 사용합니다. 로컬 환경 변수는 [설정 예시](.env.example)에 정리되어 있습니다. 운영 계정과 수집 키는 별도 운영 환경에서 관리합니다.
 
+### 공개 브라우저 검증
+
+Chromium을 한 번 설치한 뒤 `npm run test:e2e`로 데스크톱과 모바일 뷰포트에서 정책 검색, 복합 경로 비교, 안내 단계 저장을 검증합니다. 테스트는 합성 Worker를 루프백에서 실행하고 외부 요청을 차단합니다.
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+`npm test`는 합성 Worker의 파일 목록과 해시, API 응답, 운영 빌드와 합성 데이터의 분리, 출처별 공개 승인 조건도 검증합니다. [번들 검증 코드](tests/public-build.mjs)
+
 ### 운영자 콘솔 재현
 
 가상 공지와 별도 조회 계정으로 기존 콘솔을 루프백에서 실행합니다. 수집 이력과 정규화 후보를 열 수 있으며 발행과 롤백은 위의 합성 캡처로 확인할 수 있습니다. 데모를 종료하면 임시 계정과 자료가 정리됩니다. [가상 콘솔 실행 명령](docs/ARCHITECTURE.md#가상-데이터로-운영자-콘솔-실행) · [권한 검증](tests/production-readiness.test.mjs)
@@ -187,6 +198,18 @@ docker run --rm --network none \
 ```
 
 [운영용 Compose 구성](deploy/compose.yaml) · [격리 스케줄러 교체 검증](scripts/verify-scheduler-container.mjs)
+
+### 권한 있는 운영 작업본의 명령
+
+아래 명령은 운영 카탈로그, 출처별 승인 기록 또는 별도 검증 스크립트가 있는 운영 작업본에서 사용합니다. 공개 작업본에서는 위의 합성 검증 명령을 사용합니다.
+
+| 명령 | 필요한 범위 |
+| --- | --- |
+| `npm run build:public`, `npm run release` | 외부 제공이 승인된 정책과 출처 정책을 사용한 서비스 빌드 및 릴리스 패키징 |
+| `npm run release:verify` | 운영 회귀, 데이터 감사 및 버전별 릴리스 산출물 검증 |
+| `npm run test:release`, `npm run test:demo` | 운영 빌드와 운영 카탈로그를 사용하는 릴리스 및 시연 여정 검증 |
+| `npm run package:local` | 운영 파일이 포함될 수 있는 구형 내부 패키징. 호환 목적으로만 보존 |
+| `npm run test:operational`, `npm run test:backend:operational`, `npm run test:audit`, `npm run test:perf` | 운영 데이터와 별도 테스트 입력으로 수행하는 회귀, 접근성 및 성능 검증 |
 
 ## 검증 범위와 한계
 

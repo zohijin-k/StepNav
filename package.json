@@ -9,25 +9,21 @@
     "build:public": "STEPNAV_BUILD_EDITION=public node scripts/build.mjs",
     "test": "npm run build:fixture && node --test tests/public-fixture.mjs tests/public-build.mjs tests/regional-policy.test.mjs",
     "test:backend": ".venv/bin/python -m unittest discover -s tests -p public_api.py",
-    "test:e2e": "node tests/browser.e2e.mjs",
+    "test:e2e": "npm run build:fixture && node --test tests/public-browser.e2e.mjs",
     "welfare": "node --env-file-if-exists=.env pipeline/cli.mjs",
     "ops": "node --env-file-if-exists=.env scripts/ops.mjs",
     "test:audit": "node tests/ui-audit.e2e.mjs",
     "preview": "node scripts/preview.mjs",
     "data:audit": "node scripts/data-audit.mjs",
-    "release": "npm run build:public && node scripts/release.mjs",
-    "release:verify": "node scripts/verify-release.mjs",
-    "test:release": "node tests/release.e2e.mjs",
     "test:perf": "node tests/perf.e2e.mjs",
-    "test:demo": "node tests/demo.e2e.mjs",
     "test:operational": "node --test tests/*.test.mjs",
     "test:backend:operational": ".venv/bin/python -m unittest discover -s tests -p 'test_*.py'",
     "build:fixture": "node scripts/build.mjs --fixture",
-    "preview:fixture": "STEPNAV_ENV=development STEPNAV_WORKER=dist-fixture/server/index.js node scripts/preview.mjs",
-    "package:local": "node scripts/package-local.mjs"
+    "preview:fixture": "STEPNAV_ENV=development STEPNAV_WORKER=dist-fixture/server/index.js node scripts/preview.mjs"
   },
   "devDependencies": {
-    "jsdom": "^31.0.1"
+    "jsdom": "^31.0.1",
+    "playwright": "1.62.1"
   },
   "engines": {
     "node": ">=22"
