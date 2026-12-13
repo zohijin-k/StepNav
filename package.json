@@ -16,6 +16,7 @@
     "preview": "node scripts/preview.mjs",
     "data:audit": "node scripts/data-audit.mjs",
     "test:perf": "node tests/perf.e2e.mjs",
+    "test:perf:fixture": "npm run build:fixture && node tests/perf-fixture.mjs",
     "test:operational": "node --test tests/*.test.mjs",
     "test:backend:operational": ".venv/bin/python -m unittest discover -s tests -p 'test_*.py'",
     "build:fixture": "node scripts/build.mjs --fixture",
