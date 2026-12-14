@@ -233,6 +233,18 @@ JS
 
 **4. 백업·복구와 롤백** — 2단계 명령에 포함된 `tests/public-operations.mjs:37`(백업 → 손상 → 변조 백업 거부 → 복구 후 바이트 일치 → 수집·발행·롤백 재개)과 `tests/public-pipeline.mjs:612`(v2 → v1 → v0 → v2 롤백)입니다. 결과는 [포트폴리오 문서](STEPNav_PORTFOLIO.md#8-백업롤백-검증)에 있습니다.
 
+## 병합 전 재확인 (2026-12-15) [실측, 합성]
+
+실제 기관 사이트에는 요청하지 않았고 위 1절의 운영 기록은 다시 집계하지 않았습니다. 공개 저장소의 테스트만 다시 실행했습니다.
+
+| 영역 | 테스트 | 결과 |
+| --- | --- | --- |
+| 크롤링(HTML 파싱·호스트 간격·출처 주기·스케줄러) | `tests/public-crawler.mjs` | 통과 |
+| 정규화·수집 이력·사람 검토·발행·롤백 | `tests/public-pipeline.mjs`, `tests/public-operations.mjs` | 통과 |
+| 공개 데모 빌드(운영 파일 미끼, 결함 주입 6가지) | `tests/public-vercel-demo.mjs`, `tests/public-vercel-demo.e2e.mjs` | 통과 |
+| 전체 | `npm test` 71개(재실행 후 전부 통과), `npm run test:e2e` 9개, `npm run test:backend` 3개 | 통과 |
+| 운영 작업본 전용 | `npm run test:operational` 21개 | 9 통과 / 12 실패. 실패 이름이 4단계와 같고, 원인은 공개 저장소에 없는 운영 파일(`data/pipeline/reviewed.json`, `sources.json`, `deploy/systemd/*`)입니다 |
+
 ## 5. 한계와 이번에 찾은 점
 
 - **실제 HTML 수집 규모가 작습니다.** 권리 기록이 있는 실제 HTML 수집은 정책브리핑 게시물 1건뿐입니다(스테이징, 요청 8회). 대학 공지 HTML은 권한 확인 전이라 실제로 수집하지 않았고, 대학 게시판 구조에 대한 파서의 정확도는 가상 공지로만 확인했습니다. 실제 게시판의 다양한 마크업에서 얼마나 맞게 읽는지는 [미검증]입니다.

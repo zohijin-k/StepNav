@@ -23,6 +23,21 @@
 | `.run/ops/admin-token`, `status.json`, `ops.log` | 시작 토큰, 프로세스 상태, 운영 로그 | 제외 |
 | `.run/backups/` | 예약 백업 파일 | 해당 없음 |
 
+## 공개 가상 데모 (Vercel)
+
+공개 주소(`step-nav.vercel.app`)에는 운영 서비스가 아니라 정적 가상 데모만 올립니다. 운영 Worker·콘솔·수집기와 코드 경로가 따로입니다.
+
+| 항목 | 값 |
+| --- | --- |
+| Vercel 설정 | `vercel.json`: 빌드 `npm run build:vercel`, 출력 `dist/vercel`, 설치 `npm ci --ignore-scripts`, `/api/*` 읽기 전용 정적 JSON rewrite, 보안 헤더(페이지 CSP와 같아야 빌드 통과), `develop` 브랜치 배포 끔 |
+| 데이터 | `demo/catalog.mjs`의 자체 작성 가상 제도 12건만. `data/` 운영 파일은 읽지 않음 |
+| 빌드가 멈추는 경우 | 카탈로그가 `synthetic`·`demo`가 아니거나 ID가 `synthetic-demo-`가 아님, 링크 호스트가 `stepnav-demo.invalid`가 아님, 산출물 파일 목록이 정해진 28개와 다름, JSON에 운영 데이터셋 표시나 실제 학교명, 코드에 허용 목록 밖 외부 호스트, 엔진·CSS 바이트 변경, `vercel.json` 헤더·빌드 설정 불일치 |
+| 학생 화면 차이 | 상단 "StepNav 공개 시연용 가상 데이터 · 실제 신청 불가" 띠, 학교명 "가상대학 · 시연", `noindex`, 모든 링크 → `/demo-info.html`, 브라우저 저장 키 `stepnav-demo-v1` |
+| 로컬 확인 | `npm run build:vercel && npm run preview:vercel` (Vercel rewrite·헤더를 흉내 내는 로컬 서버) |
+| 자동 확인 | `npm test`의 `tests/public-vercel-demo.mjs`(운영 파일 미끼를 둔 사본에서 빌드, 결함 주입 6가지, 미리보기 응답·헤더), `npm run test:e2e`의 `tests/public-vercel-demo.e2e.mjs`(Chromium 데스크톱·모바일 여정, 외부 요청 0) |
+
+이력: 공모전 제출판(`main`, `b3d1a47`)에 있던 빌드를 `develop`(`84fc622`)이 지웠고, 2026-12-15 `portfolio/hardening`에서 현재 화면 코드에 맞춰 되살렸습니다. 카탈로그 설명 문구에서 대회명을 뺐기 때문에 `dataVersion`이 지금 공개 데모와 다릅니다(`2026-12-04.6d54514e6dff` → `2026-12-04.b93875f38b73`). Vercel 대시보드의 Ignored Build Step이 운영(`main`)만 빌드하므로 이 브랜치를 push해도 Preview는 만들어지지 않고, `main`에 병합해야 공개 데모가 새로 빌드됩니다(2026-12-14 설정 조회 기준).
+
 ## 운영 작업본에만 두는 파일: 수동 조사 제도
 
 `scripts/prepare-data.mjs`의 운영 카탈로그 생성(`manualCatalog()`)은 조사 원본 `data/research-evidence.json`과 함께 **`data/manual-programs.json`**을 읽습니다. 카탈로그 형태로 직접 작성한 제도를 담는 파일입니다. 이용·재게시 권한이 확인되지 않은 대학 제도 2건이 예전에는 이 스크립트 안에 직접 적혀 있었는데, 공개 소스에서 분리하면서 이 파일로 옮겼습니다.

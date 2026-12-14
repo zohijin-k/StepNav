@@ -279,13 +279,13 @@ StepNav에 적용하면 다음과 같습니다.
 | 확인 근거 | 빌드가 `synthetic:true`, `synthetic-` ID, `synthetic.invalid` 호스트를 검사(`scripts/fixture-assets.mjs:16-24`). 9건 모두 충족 [실측] | 모든 페이지 제목에 `[fixture]`. 제도명은 지어낸 이름. 레지스트리 메모에 "실제 기관의 수집 허락을 나타내지 않습니다" |
 | 최종 판단·미확인 | 공개 가능 | 공개 가능. 실제 대학 도메인을 쓰는 이유와 요청이 나가지 않는 근거는 README에 밝힘 |
 
-그 밖에 `data/categories.json`(자체 분류명·검색어. 검색어 `j-point`는 운영 제도 이름을 동의어로 쓴 것), `data/pipeline/link-hosts.json`(공식 기관 호스트명 목록, 사실 정보), `docs/screenshots/`(가상 데이터 화면 캡처)가 공개 저장소에 있습니다.
+그 밖에 `data/categories.json`(자체 분류명·검색어. 검색어 `j-point`는 운영 제도 이름을 동의어로 쓴 것), `data/pipeline/link-hosts.json`(공식 기관 호스트명 목록, 사실 정보), `docs/screenshots/`(가상 데이터 화면 캡처), `demo/catalog.mjs`(공모전 제출판의 공개 데모용 가상 제도 12건, 링크는 모두 `https://stepnav-demo.invalid/`, 빌드가 검사)가 공개 저장소에 있습니다.
 
 ## 4. 공개 데이터와 운영 데이터의 분리
 
 | 구분 | 내용 | 위치 | 공개 |
 | --- | --- | --- | --- |
-| **A. 공개 데모 데이터** | 가상 대학(`synthetic-univ`)과 가상 제도 9건, 운영 파일 형식 예시의 가상 제도 2건 | `tests/fixtures/synthetic-catalog.json`, `data/manual-programs.example.json`, `data/categories.json` | 공개. `npm run build:fixture`·`preview:fixture`가 이것만 씀 |
+| **A. 공개 데모 데이터** | 공개 데모의 가상 대학(`synthetic-demo-univ`)과 가상 제도 12건. 엔진 검증용 가상 대학(`synthetic-univ`)과 가상 제도 9건, 운영 파일 형식 예시의 가상 제도 2건 | `demo/catalog.mjs`, `demo/demo-info.html`, `tests/fixtures/synthetic-catalog.json`, `data/manual-programs.example.json`, `data/categories.json` | 공개. Vercel 공개 데모(`npm run build:vercel`)는 `demo/`만, `build:fixture`·`preview:fixture`는 합성 카탈로그만 씀 |
 | **B. 검증용 데이터** | `[fixture]` 가상 공지 HTML 10개, 가상 출처 레지스트리, 테스트 하니스 | `tests/fixtures/pipeline/` | 공개. 크롤러·파이프라인 테스트가 씀 |
 | **C. 운영 데이터** | 운영 카탈로그·변경 이력, 조사 원본, 수동 조사 제도, 관계·학교 자료, 출처 레지스트리(운영·스테이징), 출처 조사 결과, 발행 정책, 검토 기록, 전주 PDF 판독본, 재단 공지 대조본, 수집 원문·실행 상태·로그, 운영자 계정, 환경 파일(인증키) | 운영 작업본(비공개, git 저장소 아님)의 `data/`, `data/pipeline/`, `.run/`, `deploy/stepnav.env`, `.env` | **비공개.** 권리 미확정 자료는 공개와 배포를 보류 |
 

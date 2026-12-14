@@ -63,7 +63,17 @@ flowchart LR
 | --- | --- |
 | ![데스크톱 검색](screenshots/desktop-search.webp) | ![데스크톱 복합 경로](screenshots/composite-comparison.webp) |
 
+공개 데모(`npm run build:vercel`, 자체 작성 가상 제도 12건, "공개 시연용 가상 데이터 · 실제 신청 불가" 띠)의 같은 여정입니다. 2026-12-15 로컬 미리보기에서 Chromium으로 캡처했고 외부 요청은 0건이었습니다.
+
+| 공개 데모 모바일 검색 | 공개 데모 모바일 경로 비교 | 공개 데모 모바일 단계 안내 |
+| --- | --- | --- |
+| ![공개 데모 모바일 검색](screenshots/demo-mobile-search.webp) | ![공개 데모 모바일 경로 비교](screenshots/demo-mobile-comparison.webp) | ![공개 데모 모바일 단계 안내](screenshots/demo-mobile-guidance.webp) |
+
+[공개 데모 데스크톱 경로 비교](screenshots/demo-desktop-comparison.webp)
+
 운영자 콘솔(가상 수집·발행 자료): [출처 관리](screenshots/console-sources.webp) · [수집 이력](screenshots/console-collection.webp) · [정규화·검토](screenshots/console-normalization.webp) · [발행·롤백](screenshots/console-releases.webp)
+
+콘솔 캡처 4장은 2026-12-07에 가상 출처 레지스트리(`tests/fixtures/pipeline/registry.json`)로 찍은 것입니다. 화면의 출처 6개는 모두 `[fixture]`이고, 정책 검토 후보 2건("겨울학기 코딩 튜터링", "학생 건강검진 지원")은 `tests/fixtures/pipeline/pages/`의 가상 공지에서 나온 값임을 2026-12-15에 대조했습니다 [실측]. 다시 찍는 스크립트(`tests/admin-audit.e2e.mjs`)는 운영 작업본의 발행 검토 파일(`data/pipeline/reviewed.json`)을 시작 상태로 읽기 때문에 공개 저장소만으로는 실행되지 않습니다(ENOENT). 운영 작업본에서 실행하지 않았습니다.
 
 화면 구성은 이번 정리에서 바꾸지 않았습니다. 데스크톱(Chromium)과 모바일 뷰포트의 학생 여정은 `npm run test:e2e`가 매번 확인합니다 [실측]. 실제 휴대전화·Safari·스크린리더에서는 확인하지 않았습니다 [미검증].
 
