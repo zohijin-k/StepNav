@@ -1,6 +1,6 @@
 # 배포·백업·복구 절차
 
-[deploy/compose.yaml](../deploy/compose.yaml)이 가리키는 운영 절차 문서입니다. 아래 순서는 코드([scripts/ops.mjs](../scripts/ops.mjs), [scripts/workspace.mjs](../scripts/workspace.mjs), [pipeline/backup.mjs](../pipeline/backup.mjs), [pipeline/cli.mjs](../pipeline/cli.mjs))에서 확인한 동작을 기준으로 정리했습니다. 이 공개 저장소에는 운영 카탈로그와 출처 레지스트리가 없으므로 운영 이미지는 이 저장소만으로 빌드되지 않습니다(`deploy/Dockerfile`의 `node scripts/build.mjs`가 `data/catalog.json`을 요구합니다). 실제 배포는 대학·기관 자료의 이용과 재게시 권한을 확인한 뒤 별도 승인을 받아 진행합니다.
+[deploy/compose.yaml](../deploy/compose.yaml)이 가리키는 운영 절차 문서입니다. 아래 순서는 코드([scripts/ops.mjs](../scripts/ops.mjs), [scripts/workspace.mjs](../scripts/workspace.mjs), [pipeline/backup.mjs](../pipeline/backup.mjs), [pipeline/cli.mjs](../pipeline/cli.mjs))에서 확인한 동작을 기준으로 정리했습니다. 이 공개 저장소에는 운영 카탈로그와 출처 레지스트리가 없으므로 운영 이미지는 이 저장소만으로 빌드되지 않습니다(`deploy/Dockerfile`의 `node scripts/build.mjs`가 `data/catalog.json`을 요구합니다). 실제 배포는 대학·기관 자료의 이용과 재게시 권한을 확인한 뒤 별도 승인을 받아 진행합니다(출처별 상태는 [데이터 권리](DATA_RIGHTS.md)).
 
 ## 구성
 

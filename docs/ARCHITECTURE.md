@@ -243,6 +243,8 @@ flowchart LR
 
 ## Welfare Data Pipeline과 변경 이력 (Phase 3·5)
 
+수집기의 역량별 코드 위치·공개 테스트·실제 실행 기록과 처리 시퀀스는 [크롤링 근거](CRAWLING_EVIDENCE.md), 출처별 이용 조건과 공개 범위는 [데이터 권리](DATA_RIGHTS.md)에 있습니다.
+
 ```mermaid
 flowchart LR
   S[공식 공지·공개 CSV] -->|collect: robots·이용정책 확인, SHA-256 보관| P[(.run/welfare)]

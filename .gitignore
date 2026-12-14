@@ -54,6 +54,7 @@ release/
 /data/schools.json
 /data/pipeline/reviewed.json
 /data/pipeline/sources.json
+/data/pipeline/staging-web-sources.json
 /data/pipeline/source-survey.json
 /data/pipeline/publish-policy.json
 /data/pipeline/jeonju-guide.json
