@@ -1,0 +1,64 @@
+{
+  "dataset": "example",
+  "note": "형식 예시입니다. 아래 두 제도는 직접 지어낸 가상 제도이며 실제 기관·공지와 관계가 없습니다. 운영 작업본은 이 형식으로 data/manual-programs.json(.gitignore 대상)을 만들고 dataset을 \"operational\"로 둡니다. prepend는 조사 원본(data/research-evidence.json)의 제도 앞에, append는 뒤에 붙습니다. 각 항목은 lib/catalog.js의 제도 계약을 그대로 따릅니다. 이 예시 파일은 dataset이 \"example\"이라 운영 빌드가 읽지 않습니다.",
+  "prepend": [
+    {
+      "id": "example-study-points",
+      "schoolId": "jbnu",
+      "category": "aid",
+      "title": "[예시] 가상 학습 포인트 장학금",
+      "publisher": "가상 예시사업단",
+      "summary": "가상 학습 활동을 포인트로 모아 장학생 선발에 지원하는 예시 제도예요.",
+      "eligibility": "가상 예시 대상: 2학년 이상 재학생.",
+      "benefit": "가상 예시 장학금",
+      "kind": "application",
+      "schedule": "가상 일정 · 예시",
+      "deadline": "2026-12-20",
+      "source": "https://synthetic.invalid/example/study-points",
+      "apply": "https://synthetic.invalid/example/study-points/apply",
+      "tags": ["장학", "예시"],
+      "rules": [
+        {"field": "enrollment", "allowed": ["enrolled"], "excluded": ["leave", "graduate"], "question": "재학 중인지 확인해 주세요.", "pass": "예시 제도의 대상 학적이에요.", "fail": "예시 제도는 재학생 대상이에요."},
+        {"field": "year", "allowed": ["2", "3", "4", "5"], "excluded": [], "uncertain": ["1"], "question": "학년 조건을 확인해 주세요.", "pass": "예시 학년 조건에 맞아요.", "fail": "예시 학년 조건을 확인해 주세요."}
+      ],
+      "sourceSummary": "예시 형식 설명용 가상 요약이에요.",
+      "checkedAt": "2026-11-20",
+      "documents": ["가상 활동 증빙"],
+      "notice": "예시 제도이므로 실제로 신청할 수 없어요.",
+      "steps": [
+        {"id": "example-study-points-0", "title": "예시 조건 확인", "description": "가상 안내에서 대상과 기간을 확인하는 예시 단계예요.", "url": "https://synthetic.invalid/example/study-points", "linkLabel": "예시 안내", "checklist": ["예시 조건 확인"]},
+        {"id": "example-study-points-1", "title": "예시 신청", "description": "가상 신청처에서 신청하는 예시 단계예요.", "url": "https://synthetic.invalid/example/study-points/apply", "linkLabel": "예시 신청처", "checklist": ["예시 신청 내역 확인"]}
+      ]
+    }
+  ],
+  "append": [
+    {
+      "id": "example-idea-contest",
+      "schoolId": "jbnu",
+      "category": "activity",
+      "title": "[예시] 가상 아이디어 공모전",
+      "publisher": "가상 예시센터",
+      "summary": "가상 공모전에 아이디어를 내는 예시 제도예요.",
+      "eligibility": "가상 예시 대상: 학부 재학생.",
+      "benefit": "가상 예시 시상",
+      "kind": "application",
+      "schedule": "가상 일정 · 예시",
+      "deadline": "2026-12-20",
+      "source": "https://synthetic.invalid/example/idea-contest",
+      "apply": "https://synthetic.invalid/example/idea-contest/apply",
+      "tags": ["공모전", "예시"],
+      "rules": [
+        {"field": "enrollment", "allowed": ["enrolled"], "excluded": ["leave", "graduate"], "question": "학부 재학생인지 확인해 주세요.", "pass": "예시 공모전의 대상 학적이에요.", "fail": "예시 공모전은 재학생 대상이에요."}
+      ],
+      "reviewNote": "예시 공모전의 세부 조건은 가상 안내에서 확인해요.",
+      "sourceSummary": "예시 형식 설명용 가상 요약이에요.",
+      "checkedAt": "2026-11-20",
+      "documents": ["가상 지원서"],
+      "notice": "예시 제도이므로 실제로 신청할 수 없어요.",
+      "steps": [
+        {"id": "example-idea-contest-0", "title": "예시 조건 확인", "description": "가상 안내에서 참가 조건을 확인하는 예시 단계예요.", "url": "https://synthetic.invalid/example/idea-contest", "linkLabel": "예시 안내", "checklist": ["예시 조건 확인"]},
+        {"id": "example-idea-contest-1", "title": "예시 제출", "description": "가상 접수처에 제출하는 예시 단계예요.", "url": "https://synthetic.invalid/example/idea-contest/apply", "linkLabel": "예시 접수처", "checklist": ["예시 제출 내역 확인"]}
+      ]
+    }
+  ]
+}

@@ -12,7 +12,7 @@
 
 학생 화면은 2026년 12월 7일 KST를 기준으로 실행한 가상 정책 데모입니다. 화면의 지도는 정책과 신청 단계의 관계를 보여줍니다.
 
-> **이 저장소에 있는 것과 없는 것.** 이 저장소는 학생 화면·경로 엔진·데이터 파이프라인의 코드와, 그것을 확인하는 가상 데이터(합성 카탈로그 9건, `[fixture]` 가상 공지)로만 이루어져 있습니다. README의 화면과 이 저장소에서 실행되는 모든 테스트는 가상 데이터를 씁니다. 실제 기관 자료를 수집·검토한 운영 데이터(카탈로그, 출처 레지스트리, 검토 기록, 수집 원문)는 대학·기관 자료의 이용 및 재게시 권한이 확인되지 않아 공개하지 않으며, 이 저장소만으로는 실데이터 서비스를 빌드하거나 실행할 수 없습니다. 공개 주소로 운영 중인 서비스도 없습니다.
+> **이 저장소에 있는 것과 없는 것.** 이 저장소는 학생 화면·경로 엔진·데이터 파이프라인의 코드와, 그것을 확인하는 가상 데이터(합성 카탈로그 9건, `[fixture]` 가상 공지, 운영 파일 형식 예시의 가상 제도 2건)로만 이루어져 있습니다. `[fixture]` 공지의 주소는 실제 대학 도메인에 존재하지 않는 `/fixture/` 경로를 붙인 가짜 주소이고, 테스트는 이 주소로 네트워크 요청을 보내지 않습니다. README의 화면과 이 저장소에서 실행되는 모든 테스트는 가상 데이터를 씁니다. 실제 기관 자료를 수집·검토한 운영 데이터(카탈로그, 조사 원본과 수동 조사 제도, 출처 레지스트리, 검토 기록, 수집 원문)는 대학·기관 자료의 이용 및 재게시 권한이 확인되지 않아 공개하지 않으며, 이 저장소만으로는 실데이터 서비스를 빌드하거나 실행할 수 없습니다. 공개 주소로 운영 중인 서비스도 없습니다.
 
 ## 핵심 기능
 
@@ -138,7 +138,7 @@ flowchart TD
 
 | 명령 | 내용 | 결과 |
 | --- | --- | --- |
-| `npm test` | 합성 Worker 번들·API, 경로 엔진 경계 사례, 온통청년 어댑터에 더해 데이터 파이프라인의 실패 경로([public-pipeline](tests/public-pipeline.mjs)): 출처·원문 해시·버전, 수집 실패와 재시도 간격, 접근 제한, 중복 수집, 변경·삭제 감지, 승인·반려·보류·수정·철회, 발행 장애와 롤백. 복구 연습·저장소 전환·운영 로그([public-operations](tests/public-operations.mjs)), 손으로 계산한 검색 점수·경로 점수·마감 경계·순환 감지([public-algorithms](tests/public-algorithms.mjs)), 진행 기록 저장·손상·버전 이전·가져오기([public-progress](tests/public-progress.mjs)), 검토자·발행자 이름이 브라우저로 가는 파일에 들어가지 않는지 | 52개 통과 |
+| `npm test` | 합성 Worker 번들·API, 경로 엔진 경계 사례, 온통청년 어댑터에 더해 데이터 파이프라인의 실패 경로([public-pipeline](tests/public-pipeline.mjs)): 출처·원문 해시·버전, 수집 실패와 재시도 간격, 접근 제한, 중복 수집, 변경·삭제 감지, 승인·반려·보류·수정·철회, 발행 장애와 롤백. 복구 연습·저장소 전환·운영 로그([public-operations](tests/public-operations.mjs)), 손으로 계산한 검색 점수·경로 점수·마감 경계·순환 감지([public-algorithms](tests/public-algorithms.mjs)), 진행 기록 저장·손상·버전 이전·가져오기([public-progress](tests/public-progress.mjs)), 검토자·발행자 이름이 브라우저로 가는 파일에 들어가지 않는지, 운영 전용 수동 조사 제도 파일의 분리([public-manual-programs](tests/public-manual-programs.mjs)) | 58개 통과 |
 | `npm run test:backend` | FastAPI 합성 카탈로그 응답·판정·입력 검증 | 3개 통과 |
 | `npm run test:e2e` | Chromium 학생 여정(데스크톱·모바일), 손상된 저장값과 저장 공간 부족([public-storage](tests/public-storage.e2e.mjs)) | 6개 통과 |
 | `npm run test:perf:fixture` | 합성 데이터 9건의 엔진·API 응답 시간([perf-fixture](tests/perf-fixture.mjs)) | 아래 표 |

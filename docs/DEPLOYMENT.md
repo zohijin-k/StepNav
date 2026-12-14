@@ -23,6 +23,40 @@
 | `.run/ops/admin-token`, `status.json`, `ops.log` | 시작 토큰, 프로세스 상태, 운영 로그 | 제외 |
 | `.run/backups/` | 예약 백업 파일 | 해당 없음 |
 
+## 운영 작업본에만 두는 파일: 수동 조사 제도
+
+`scripts/prepare-data.mjs`의 운영 카탈로그 생성(`manualCatalog()`)은 조사 원본 `data/research-evidence.json`과 함께 **`data/manual-programs.json`**을 읽습니다. 카탈로그 형태로 직접 작성한 제도를 담는 파일입니다. 이용·재게시 권한이 확인되지 않은 대학 제도 2건이 예전에는 이 스크립트 안에 직접 적혀 있었는데, 공개 소스에서 분리하면서 이 파일로 옮겼습니다.
+
+| 항목 | 내용 |
+| --- | --- |
+| 위치 | 운영 작업본의 `data/manual-programs.json`. 다른 운영 데이터처럼 `.gitignore` 대상이라 커밋되지 않습니다(`git check-ignore -v data/manual-programs.json`로 확인). |
+| 형식 | [`data/manual-programs.example.json`](../data/manual-programs.example.json) — 가상 제도 2건으로 채운 예시입니다. `{"dataset":"operational","prepend":[제도…],"append":[제도…]}`. `prepend`는 조사 원본의 제도 앞에, `append`는 뒤에 붙습니다. 각 제도는 [카탈로그 계약](../lib/catalog.js)을 따르고, 파일에 적힌 그대로 카탈로그에 들어갑니다. |
+| 예시를 그대로 복사하면 | 예시의 `dataset`이 `"example"`이라 생성이 거부됩니다. 가상 제도가 운영 카탈로그에 섞이지 않게 하려는 장치입니다. |
+| 파일이 없으면 | `node scripts/prepare-data.mjs`와 운영 카탈로그를 쓰는 `pipeline/cli.mjs` 명령이 "`data/manual-programs.json is missing`" 메시지와 함께 종료 코드 1로 멈추고 아무 파일도 쓰지 않습니다. `npm run data:audit`는 같은 메시지를 담은 `reproducible` 오류로 실패합니다. 운영 `ops`의 예약 수집은 실행마다 `status: "error"`와 이 메시지를 `ops.log`에 남기고, 학생 서비스는 마지막 발행본을 그대로 제공합니다. 조사 원본(`data/research-evidence.json`)이 없을 때와 같은 방식입니다. 파일이 없다고 해서 두 제도를 조용히 뺀 카탈로그를 발행하지는 않습니다. |
+| 두 제도 없이 발행하려면 | `{"dataset":"operational","prepend":[],"append":[]}`로 파일을 만듭니다. 카탈로그 내용이 바뀌므로 데이터 버전이 바뀌고, `prepare-data.mjs`를 실행하면 변경 이력에 두 제도의 삭제가 기록됩니다. |
+| 영향 없는 경로 | `npm run build:fixture`, `npm test`, `npm run test:e2e`, 스테이징 하니스는 이 파일을 읽지 않습니다(`tests/public-manual-programs.mjs`). |
+| 이미지·호스트 | `deploy/Dockerfile`은 `data/`를 통째로 복사하고, `workspace.mjs`는 시작할 때마다 이 파일을 다른 기준 자료와 함께 데이터 디렉터리에 복사합니다. 따로 할 일은 없습니다. git에 없는 파일이므로 운영 작업본에서 조사 원본과 함께 따로 보관합니다. |
+
+**운영 작업본으로 옮기는 순서** (한 번만 하면 됩니다)
+
+1. 이 변경을 받기 **전에** 운영 작업본 루트에서, 지금 코드에 적혀 있는 두 제도를 그대로 파일로 옮깁니다. 이 변경이 들어오기 전 커밋이면 `HEAD` 대신 어느 커밋이든 됩니다(예: `4ae7326`).
+
+   ```sh
+   git show HEAD:scripts/prepare-data.mjs | node --input-type=module -e '
+   import {readFileSync, writeFileSync} from "node:fs";
+   const lines = readFileSync(0, "utf8").split("\n").filter(line => /^programs\.(unshift|push)\(\{/.test(line));
+   if (lines.length !== 2) throw Error("expected two program lines, found " + lines.length);
+   const prepend = [], append = [];
+   new Function("programs", lines.join("\n"))({unshift: p => prepend.push(p), push: p => append.push(p)});
+   writeFileSync("data/manual-programs.json", JSON.stringify({dataset: "operational", prepend, append}, null, 2) + "\n");
+   console.log("prepend", prepend.map(p => p.id), "append", append.map(p => p.id));'
+   ```
+
+2. 변경을 받은 뒤 `node scripts/prepare-data.mjs`가 `Catalog … unchanged.`를 출력하는지 확인합니다. 옮긴 내용이 같으면 카탈로그가 바이트 단위로 같고 데이터 버전도 바뀌지 않습니다. 이어서 `npm run data:audit`를 실행합니다.
+3. `git status`에 `data/manual-programs.json`이 나오지 않는지 확인합니다.
+
+두 제도의 접수 마감일은 이미 지났습니다. 다음 회차를 싣거나 두 제도를 뺄지는 해당 부서의 재게시 승낙 여부와 함께 운영자가 정합니다.
+
 ## 첫 배포
 
 1. 운영 작업본에서 `npm ci`, `npm run test:operational`, `npm run test:backend:operational`, `npm run data:audit`를 통과시킵니다.
