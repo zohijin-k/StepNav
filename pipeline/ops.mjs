@@ -33,12 +33,31 @@ export function tickSummary(run) {
   };
 }
 
+/**
+ * Which sources did not come back "ok" in a tick: registry id (a detail page is named by the source that listed it),
+ * failure category and HTTP status. Nothing else — no message text, no request address, no response body — so the
+ * log line can name the source to look at without carrying a credential or anything a page said.
+ */
+export function failedSources(summary) {
+  const named = [], details = new Map();
+  for (const item of summary.collected ?? []) {
+    if (!item.outcome || item.outcome === 'ok') continue;
+    const code = item.code ?? item.outcome, status = Number.isInteger(item.status) ? {status:item.status} : {};
+    const source = item.parentSourceId ?? item.source;
+    // A detail page found on a listing has an address, not a registry id: such failures are counted, not listed.
+    if (/^https?:/i.test(String(source))) { const key = code + ':' + (item.status ?? ''); details.set(key, {source:'discovered-details', code, ...status, count:(details.get(key)?.count ?? 0) + 1}); }
+    else named.push({source, code, ...status});
+  }
+  return [...named, ...details.values()];
+}
+
 // One line per tick, including skipped ones, so the scheduler's history can be read without opening the state file.
 export function logTick(root, summary, now = new Date().toISOString()) {
+  const failed = failedSources(summary);
   // Phase 10: the log starts a new file past 5 MB (three older files are kept), so it cannot fill the disk of a host that stays on.
   appendLog(join(root, 'scheduler.log'), JSON.stringify({at:now, trigger:summary.trigger, startedAt:summary.startedAt, finishedAt:summary.finishedAt,
     status:summary.status, ...(summary.reason ? {reason:summary.reason} : {}),
-    collected:summary.collected?.length ?? 0, failures:summary.failures?.length ?? 0, newCandidates:summary.newCandidates ?? 0,
+    collected:summary.collected?.length ?? 0, failures:summary.failures?.length ?? 0, ...(failed.length ? {failedSources:failed} : {}), newCandidates:summary.newCandidates ?? 0,
     autoApproved:summary.autoApproved ?? 0, reviewRequired:summary.reviewRequired ?? 0, publication:summary.publication?.status ?? null,
     dataVersion:summary.publication?.dataVersion ?? null, ...(summary.store ? {store:summary.store.status, liveVersion:summary.store.dataVersion ?? summary.store.keptVersion ?? null} : {}),
     ...(summary.compacted?.runs ? {compactedRuns:summary.compacted.runs, compactedObservations:summary.compacted.observations} : {})}));

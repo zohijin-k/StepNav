@@ -57,7 +57,7 @@ erDiagram
 | 제도 간 관계 | `data/relations.json`에서 생성합니다. `type`, `certainty`(`confirmed`·`unknown`), 공식 `source`, `evidence`, `checkedAt`을 반드시 가집니다. 자세한 의미는 아래 [복합 복지 경로 엔진](#복합-복지-경로-엔진-phase-4)을 참고하세요. |
 | 로컬 진행 | 버전 3 기록에 제도별 `phase`, 확인한 단계 ID, 열어 본 공식 단계 ID, 카탈로그 검색어로 정규화한 목적을 저장합니다. 북마크와 최근 안내 ID를 별도로 관리합니다. |
 
-[생성 스크립트](../scripts/prepare-data.mjs)가 기본 조사 원본 및 개별 확인 기록을 공개 카탈로그로 묶습니다. [카탈로그 계약](../lib/catalog.js)이 학교·분야 참조, 조건 값, 출처 URL, 확인일, 날짜와 단계 ID를 검사합니다. 빌드에서 데이터 버전을 다시 계산해 생성본과 비교합니다. SQLite는 제도와 메타데이터를 한 트랜잭션으로 갱신합니다. 공식 출처의 확인 날짜는 원본 증거에 따라 유지합니다.
+[생성 스크립트](../scripts/prepare-data.mjs)가 기본 조사 원본(`data/research-evidence.json`) 및 개별 확인 기록(`data/manual-programs.json`)을 공개 카탈로그로 묶습니다. 두 파일 모두 운영 작업본에만 있는 `.gitignore` 대상이고, 개별 확인 기록의 형식은 [가상 예시](../data/manual-programs.example.json)와 [배포 문서](DEPLOYMENT.md#운영-작업본에만-두는-파일-수동-조사-제도)에 있습니다. [카탈로그 계약](../lib/catalog.js)이 학교·분야 참조, 조건 값, 출처 URL, 확인일, 날짜와 단계 ID를 검사합니다. 빌드에서 데이터 버전을 다시 계산해 생성본과 비교합니다. SQLite는 제도와 메타데이터를 한 트랜잭션으로 갱신합니다. 공식 출처의 확인 날짜는 원본 증거에 따라 유지합니다.
 
 ### 학교와 제도 추가
 
@@ -242,6 +242,8 @@ flowchart LR
 - **관계 데이터**: 7건뿐이며 수동으로 관리합니다. 학교 내부 장학금 사이의 중복 수혜 규칙은 공식 자료에서 확인하지 못해 등록하지 않았습니다.
 
 ## Welfare Data Pipeline과 변경 이력 (Phase 3·5)
+
+수집기의 역량별 코드 위치·공개 테스트·실제 실행 기록과 처리 시퀀스는 [크롤링 근거](CRAWLING_EVIDENCE.md), 출처별 이용 조건과 공개 범위는 [데이터 권리](DATA_RIGHTS.md)에 있습니다.
 
 ```mermaid
 flowchart LR

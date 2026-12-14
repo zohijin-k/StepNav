@@ -48,10 +48,13 @@ release/
 /data/catalog.json
 /data/catalog-changelog.json
 /data/research-evidence.json
+# Hand-researched programs in catalog form; format: data/manual-programs.example.json (fictional).
+/data/manual-programs.json
 /data/relations.json
 /data/schools.json
 /data/pipeline/reviewed.json
 /data/pipeline/sources.json
+/data/pipeline/staging-web-sources.json
 /data/pipeline/source-survey.json
 /data/pipeline/publish-policy.json
 /data/pipeline/jeonju-guide.json
