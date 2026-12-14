@@ -122,6 +122,34 @@ test('1 versions: the data version is the date plus a hash of the content, and t
   assert.deepEqual([entry.previousVersion, entry.dataVersion, entry.changes.added.map(item => item.title), entry.publishedAt], [v0, catalog.dataVersion, [titles.scholarship], project.now()]);
 });
 
+test('1 provenance: the operator files keep source, collection time, original hash, reviewer and approval time; what a browser receives names no person', async t => {
+  const project = syntheticProject(t);
+  await project.tick();
+  const candidate = project.proposalFor(titles.scholarship);
+  project.advance(3);
+  const approvedAt = project.now();
+  await project.review(candidate.id, 'approve', {by:'김검토', note:'공지 원문과 대조'});
+  project.advance(5);
+  const result = await project.publish();
+  assert.equal(result.status, 'published');
+  // Operator side (data/pipeline/reviewed.json and the archive): who approved what, when, from which bytes.
+  const change = project.file('data/pipeline/reviewed.json').changes.find(item => item.id === candidate.id);
+  assert.deepEqual([change.source.sourceUrl, change.source.collectedAt, change.source.policyUrl], [SCHOLARSHIP, '2026-12-04T00:00:00.000Z', HOST + '/web/fixture/policy.do']);
+  assert.match(change.source.rawHash, /^[a-f0-9]{64}$/);
+  assert.match(change.source.robotsHash, /^[a-f0-9]{64}$/);
+  assert.equal(sha(readOriginal(project.root, change.source.rawHash)), change.source.rawHash, 'the hash names an archived original');
+  assert.deepEqual(change.review, {status:'approved', by:'김검토', note:'공지 원문과 대조', at:approvedAt});
+  const publication = project.state().publications.at(-1);
+  assert.deepEqual([publication.by, publication.at, publication.dataVersion, publication.reviewedIds], ['테스트 발행자', project.now(), project.published().dataVersion, [candidate.id]]);
+  // Browser side (the two files every build serves): the source and the review time, never the names of the people.
+  const catalogText = JSON.stringify(project.published()), changelog = project.file('data/catalog-changelog.json');
+  const evidence = changelog.entries.at(-1).evidence.find(item => item.releaseId === candidate.id);
+  assert.deepEqual([evidence.source, evidence.reviewedAt], [SCHOLARSHIP, approvedAt]);
+  for (const text of [catalogText, JSON.stringify(changelog)]) {
+    for (const name of ['김검토', '테스트 발행자']) assert.equal(text.includes(name), false, name + ' does not reach the browser');
+  }
+});
+
 test('1 registry: a source becomes collectable only with a recorded permission, and every change needs a name and a note', t => {
   const project = syntheticProject(t);
   const registry = 'data/pipeline/sources.json', options = {environment:'staging'};
