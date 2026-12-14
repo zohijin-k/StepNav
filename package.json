@@ -7,7 +7,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
     "build:public": "STEPNAV_BUILD_EDITION=public node scripts/build.mjs",
-    "test": "npm run build:fixture && node --test tests/public-fixture.mjs tests/public-build.mjs tests/regional-policy.test.mjs tests/public-pipeline.mjs tests/public-operations.mjs tests/public-algorithms.mjs tests/public-progress.mjs tests/public-manual-programs.mjs",
+    "test": "npm run build:fixture && node --test tests/public-fixture.mjs tests/public-build.mjs tests/regional-policy.test.mjs tests/public-pipeline.mjs tests/public-crawler.mjs tests/public-operations.mjs tests/public-algorithms.mjs tests/public-progress.mjs tests/public-manual-programs.mjs",
     "test:backend": ".venv/bin/python -m unittest discover -s tests -p public_api.py",
     "test:e2e": "npm run build:fixture && node --test tests/public-browser.e2e.mjs tests/public-storage.e2e.mjs",
     "welfare": "node --env-file-if-exists=.env pipeline/cli.mjs",
