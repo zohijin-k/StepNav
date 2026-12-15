@@ -155,6 +155,10 @@ async function checkOverview(page,width){
     assert.ok(overflow<=1,selector+' overflowed by '+overflow+'px');
   };
   await page.locator('.welcome-screen').waitFor();
+  assert.doesNotMatch(await page.locator('body').innerText(),/전국 대학생/);
+  const centers=await page.locator('.brand > span, .panel-header button:visible svg').evaluateAll(nodes=>
+    nodes.map(node=>{const box=node.getBoundingClientRect();return box.top+box.height/2;}));
+  assert.ok(centers.length>=3 && Math.max(...centers)-Math.min(...centers)<=1);
   assert.equal(await page.locator('#map-background .district').count(),6);
   assert.deepEqual(await page.locator('.district-label .map-label.is-placed').allTextContents(),['장학·학자금','마음·건강','진로·일경험','활동·공모전','학사·학적','캠퍼스 생활']);
   const counts=page.locator('.map-cluster .map-number:visible');

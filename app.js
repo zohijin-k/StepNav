@@ -212,7 +212,7 @@ function updateShell(){
     ageNote.hidden=!showAge;
   }
   $('saved-count').textContent=savedHere().length;
-  $('school-name').textContent=currentSchool().name;
+  if(!studentDemo)$('school-name').textContent=currentSchool().name;
   const situation=hasProfile()?profileSummary(state.profile):'내 상황 설정';
   $('profile-summary').textContent=situation;
   $('departure-button').setAttribute('aria-label',`내 상황 · ${situation}`);

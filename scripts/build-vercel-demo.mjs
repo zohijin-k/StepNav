@@ -54,8 +54,8 @@ const banner=authored?'StepNav 공개 시연용 가상 데이터 · 실제 신�
 const school=catalog.schools[0];
 let html=read('index.html');
 html=replace(html,'<meta name="description" content="교내·전북·전국 지원제도 검색과 단계별 신청 내비게이션">','<meta name="description" content="'+banner+'">');
-html=replace(html,'<title>StepNav · 전북대학교 제도 안내</title>',authored?'<title>StepNav · 가상 정책 데모</title>':'<title>StepNav · 전국 대학생 지원제도</title>');
-html=replace(html,'<strong class="school-name" id="school-name">전북대학교</strong>','<strong class="school-name" id="school-name">' + school.name + '</strong>');
+html=replace(html,'<title>StepNav · 전북대학교 제도 안내</title>',authored?'<title>StepNav · 가상 정책 데모</title>':'<title>StepNav · 지원제도</title>');
+html=replace(html,'<strong class="school-name" id="school-name">전북대학교</strong>',authored?'<strong class="school-name" id="school-name">' + school.name + '</strong>':'');
 html=replace(html,'value="jbnu">전북대학교</option>','value="'+school.id+'">'+school.name+'</option>');
 html=replace(html,'<meta name="theme-color"','<meta name="robots" content="noindex,nofollow">\n  <meta name="theme-color"');
 if(authored){
@@ -114,7 +114,7 @@ if(authored){
  app=replace(app,"open:'접수 가능'","open:'자료상 모집 기간'");
  app=replace(app,"'jbnu'","'national-students'");
  app=replace(app,'const checked=assertCatalog(data);','const checked=assertCatalog(data,{publicDemo:true});');
- app=app.replaceAll('학교 제도','지원제도').replaceAll('교내·전북·전국','전국 대학생');
+ app=app.replaceAll('학교 제도','지원제도').replaceAll('교내·전북·전국 지원제도','필요한 지원제도');
 }
 put('app.js',app);
 

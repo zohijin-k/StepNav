@@ -410,17 +410,17 @@ button.map-marker { pointer-events: auto; }
   place-items: center;
   width: 40px;
   height: 40px;
-  border: 2px solid #fff;
+  border: 2px solid light-dark(#f9fbff, #9aafc3);
   border-radius: 50%;
-  color: #fff;
-  background: linear-gradient(#417afa, #2058d7);
-  box-shadow: 0 0 0 1px #17439d33, 0 2px 5px #10337740;
+  color: light-dark(#516d8d, #d5e6f7);
+  background: light-dark(#d4e4f4, #3c5269);
+  box-shadow: 0 0 0 1px #516d8d38, 0 2px 4px #24394e24;
 }
 .origin-dot svg { width: 28px; height: 28px; }
 @media (hover: hover) {
-  button.map-origin:hover .origin-dot { background: #1d51c5; }
+  button.map-origin:hover .origin-dot { background: light-dark(#c7dbef, #455e76); }
 }
-button.map-origin:active .origin-dot { background: #17439d; }
+button.map-origin:active .origin-dot { background: light-dark(#bcd2e8, #4c6680); }
 .chosen-destination .destination-dot {
   width: 32px;
   height: 32px;
@@ -520,6 +520,8 @@ button.map-origin:active .origin-dot { background: #17439d; }
 .brand { display: inline-flex; flex: none; align-items: center; gap: 9px; color: var(--ink); font-size: 1.375rem; font-weight: 850; letter-spacing: -.065em; line-height: 1; }
 .brand-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--navigation-blue); color: #fff; }
 .brand-icon svg { width: 21px; height: 21px; stroke-width: 1.85; }
+.brand > span:last-child { text-box: trim-both cap alphabetic; }
+[data-student-demo] .brand { margin-inline-end: auto; }
 .school-name { color: var(--muted); margin-left: auto; font-size: .75rem; font-weight: 650; }
 .panel-header .icon-button { width: 36px; flex-basis: 36px; margin-inline: -4px; }
 .panel-header .icon-button svg { width: 18px; height: 18px; }
