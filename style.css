@@ -475,7 +475,7 @@ button.map-marker { pointer-events: auto; }
   line-height: 1.35;
   pointer-events: none;
 }
-.map-route-key { display: flex; gap: 14px; margin-top: 5px; }
+.map-route-key { display: flex; gap: 14px; }
 .map-route-key span { display: flex; align-items: center; gap: 5px; }
 .map-route-key i { width: 14px; border-top: 3px solid var(--navigation-blue); }
 .map-route-key span + span i { border-top: 2px dotted var(--muted); }
@@ -577,7 +577,7 @@ school-name, .panel-nav button, .category-tab, .button, .text-button { font-weig
 .field-chevron svg { width: 15px; height: 15px; }
 .departure-field + .route-field { border-top: 1px solid var(--line); }
 .route-field input { flex: 1; padding-block: 6px; }
-.find-button { flex: none; min-height: 33px; padding: 0 11px; border-radius: 7px; background: var(--action); color: var(--on-action); font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.find-button { position: relative; flex: none; min-height: 32px; padding: 0 11px; border-radius: 7px; background: var(--action); color: var(--on-action); font-size: .75rem; font-weight: 700; white-space: nowrap; }
 .find-button:hover { background: var(--action-hover); }
 .destination-suggestions { position: absolute; z-index: 12; inset: calc(100% + 5px) 0 auto; padding: 4px 7px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); box-shadow: var(--chrome-shadow); }
 .destination-suggestions button { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 9px; padding: 4px 8px; text-align: start; color: var(--text); font-size: .875rem; }
@@ -668,7 +668,6 @@ school-name, .panel-nav button, .category-tab, .button, .text-button { font-weig
 .map-controls > button, .zoom-controls, .panel-expand { border: 0; border-radius: 12px; }
 .zoom-controls button + button { border-radius: 0 0 12px 12px; }
 .map-key { padding: 0; border: 0; background: transparent; box-shadow: none; font-size: .6875rem; font-weight: 560; text-shadow: 0 0 3px var(--map-road); }
-.map-route-key { margin-top: 3px; }
 .category-tab { border: 0; padding-inline: 9px; }
 .category-tab.active { box-shadow: 0 0 0 1px var(--action), 0 2px 5px #21373712; }
 .category-tabs { padding-inline: 2px; }
@@ -941,12 +940,13 @@ button.map-marker.district-label { width: 94px; height: 44px; }
 .map-controls .icon-button, .panel-header .icon-button, .route-mode-bar > .icon-button { width: 44px; flex-basis: 44px; min-height: 44px; }
 .brand { min-height: 44px; }
 .text-button, .query-examples button { min-width: 44px; }
-.query-examples button, .category-tab, .find-button, .panel-footer button, .panel-nav button, .write-situation, .section-heading .text-button,
+.query-examples button, .category-tab, .panel-footer button, .panel-nav button, .write-situation, .section-heading .text-button,
 .journey-suggestion .button, .replan-banner .button, .journey-strip .text-button, .plan-stop h3 .card-title,
 .plan-tradeoffs summary, .records-panel summary, .advanced-filters summary { min-height: 44px; }
 .route-field { min-height: 44px; }
 .route-field input { min-height: 44px; }
-.find-button { border-radius: 9px; }
+/* Keep the whole 44px row tappable over the compact search button. */
+.find-button::after { content: ''; position: absolute; inset: -6px 0; }
 .candidate-index { flex-basis: 44px; min-height: 44px; margin-inline-start: -7px; }
 @media (max-width: 899px) {
   /* The sheet leaves room for the 44px map controls (two zoom buttons, recenter, gaps and margin). */

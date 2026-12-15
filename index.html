@@ -90,7 +90,7 @@
       <button data-view="journeys"><span data-icon="bookmark"></span>나의 경로</button>
       <button data-action="profile"><span data-icon="user"></span>내 상황</button>
     </nav>
-    <section class="map-view" aria-label="StepNav 가상 복지 지도">
+    <section class="map-view" aria-label="지원제도 경로 지도">
       <div class="map-surface" id="map-surface">
         <svg class="map-art" id="map-art" aria-hidden="true">
           <g class="nav-camera"><g id="map-background"></g><g id="map-routes"></g></g>
@@ -108,10 +108,7 @@
         <button class="icon-button" data-action="fit-map" aria-label="복지 지도 전체 보기" data-icon="layers"></button>
         <button class="icon-button map-recenter" data-action="recenter" aria-label="현재 신청 단계로 돌아가기" data-icon="locate"></button>
       </div>
-      <div class="map-key">
-        <p>가상 복지 지도</p>
-        <p class="map-route-key" id="map-route-key" hidden><span><i></i>선택 경로</span><span><i></i>비교 경로</span></p>
-      </div>
+      <p class="map-key map-route-key" id="map-route-key" hidden><span><i></i>선택 경로</span><span><i></i>비교 경로</span></p>
     </section>
   </div>
   <dialog id="profile-dialog" class="sheet profile-dialog" aria-labelledby="profile-title">
