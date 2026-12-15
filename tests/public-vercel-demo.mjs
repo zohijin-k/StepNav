@@ -125,3 +125,38 @@ test('the local Vercel preview answers the static API with the demo data and the
   assert.equal((await get('/data/manual-programs.json')).status, 404);
   assert.equal((await get('/.env')).status, 404);
 });
+
+import {testRelease} from './demo-release-fixture.mjs';
+
+test('a reviewed edition requires both scoped rights and separate approval for every revision', async t=>{
+  for(const [name,change,error] of [
+    ['one record has no rights',r=>delete r[1].rights,/source rights/],
+    ['missing license basis',r=>delete r[1].rights.terms,/source rights/],
+    ['similar but unreviewed URL',r=>r[1].rights.url+='1',/source rights/],
+    ['different license',r=>r[0].rights.license='Unknown',/source rights/],
+    ['unapproved institution in text',r=>r[1].fields.target='www.jbnu.ac.kr',/Unapproved public facts/],
+    ['no source hash',r=>delete r[1].sourceHash,/source evidence/],
+    ['no publication approval',(r,a)=>delete a[r[1].id],/publication approval/],
+    ['stale approval',r=>r[0].fields.title+=' 수정',/publication approval/],
+    ['raw CSV in record',r=>r[0].raw='NO',/source evidence/],
+    ['no approved records',r=>r.splice(0),/No public release/]
+  ]) await t.test(name,t=>{
+    const dir=copy();
+    t.after(()=>rmSync(dir,{recursive:true,force:true}));
+    testRelease(dir,change);
+    const result=build(dir);
+    assert.notEqual(result.status,0);
+    assert.match(result.stderr,error);
+  });
+  const dir=copy();
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  testRelease(dir);
+  const result=build(dir);
+  assert.equal(result.status,0,result.stderr);
+  const read=f=>readFileSync(join(dir,'dist/vercel',f),'utf8');
+  const catalog=JSON.parse(read('data/catalog.json'));
+  assert.deepEqual(catalog.programs.map(p=>p.rights.license),['이용허락범위 제한 없음','공공누리 제1유형 · 텍스트 본문만']);
+  assert.equal(catalog.dataset,'public-demo');
+  assert.match(read('index.html'),/공개 출처 자료 · 확인일 기준 · 신청은 공식 기관에서/);
+  for(const path of outputFiles(dir))assert.doesNotMatch(read(path),/DECOY-OPERATING|stepnav-demo\.invalid|reviewedBy|sourceHash/);
+});

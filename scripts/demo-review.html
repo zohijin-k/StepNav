@@ -1,0 +1,68 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>StepNav · 전국 대학생 지원제도 검토</title>
+<style>
+body{margin:auto;padding:24px;max-width:1080px;color:#152f37;background:#f4f8f8;font:16px/1.6 system-ui;overflow-wrap:anywhere}h1{font-size:1.6rem}
+b,summary{color:#00675e}section,details{padding:16px;background:white;border:1px solid #d3e4e3;border-radius:12px;margin:10px 0}
+input,select,button{padding:10px;max-width:100%;font:inherit;border-radius:8px;border:1px solid #709595;background:white;margin:3px}
+button,summary{cursor:pointer;font-weight:bold}table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:7px;border-bottom:1px solid #d3e4e3;white-space:pre-wrap}th{width:26%}p{margin:6px 0}small{color:#506668}
+@media(min-width:900px){.compare{display:grid;grid-template-columns:1fr 1fr;gap:20px}.compare>div{min-width:0}}
+</style>
+<b>StepNav　/　발행 전 검토 · 읽기 전용</b>
+<h1>전국 대학생 지원제도</h1>
+<p id="stats"></p>
+<p>모집 상태는 수집일의 한국 날짜와 CSV 기간을 비교한 결과입니다. 현재 접수 여부, 거주 조건과 자격은 기관에서 추가 확인해야 합니다. 홈페이지 주소를 신청 링크로 간주하지 않습니다.</p>
+<details><summary>원본 정보 및 분류별 집계</summary><div id="groups"></div></details>
+<section>
+<label>보기 <select id="filter"><option>예시 5건과 S04</option><option>전체</option><option>모집 중</option><option>예정</option><option>마감</option><option>미확인</option><option>지역연고</option><option>S04</option><option>공개 필드 검사 보류</option></select></label>
+<input type="search" id="q" aria-label="후보 검색" placeholder="행 번호, 장학금, 기관 검색">
+<p><button id="prev">이전</button> <span id="count"></span> <button id="next">다음</button></p>
+</section>
+<main></main>
+<script type="application/json" id="data"><!--DATA--></script>
+<script>
+const {summary:s,candidates,header,rows}=JSON.parse(document.getElementById('data').textContent);
+const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
+const $=id=>document.getElementById(id);
+function table(data){
+ const t=el('table','');
+ for(const [key,v] of Object.entries(data)){
+   const tr=t.insertRow();tr.append(el('th',key),el('td',v));
+ }
+ return t;
+}
+$('stats').textContent=s.day+' 기준 · 총 '+s.total+'건　S01 '+s.S01.candidates+'건　S04 '+s.S04.candidates+'건　발행 0건';
+$('groups').append(table({'S01 수정일':s.S01.modified,'SHA-256':s.S01.hash,'원본 행':s.S01.rowCount,'파싱 실패':s.S01.failures.length,...s.status}));
+for(const k of ['대학구분','학년구분']){
+ const d=el('details','');d.append(el('summary',k+' 원문 조합 전체'),table(s[k].combinations));
+ $('groups').append(el('h3',k+' · 복수 표기 포함'),table(s[k].labels),d);
+}
+const names={title:'제도명',target:'지원 대상',eligibility:'자격 조건',period:'모집 기간',benefit:'지원 내용',documents:'준비 서류',procedure:'신청 절차',department:'담당 기관',apply:'신청 링크',opensAt:'시작일',deadline:'종료일'};
+let page=0;
+function render(){
+ const f=$('filter').value,q=$('q').value.trim().toLowerCase();
+ const list=candidates.filter(p=>(f==='전체'||(f==='공개 필드 검사 보류'&&p.needsRedaction)||f===p.status||f===p.code||f===p.details.csv?.type||
+   ($('filter').selectedIndex===0&&(p.code==='S04'||[1,315,1109,1187,1436].includes(p.number))))&&
+   (!q||String(p.number)===q||Object.values(p.fields).join(' ').toLowerCase().includes(q)));
+ $('prev').disabled=!page;$('next').disabled=(page+1)*25>=list.length;
+ $('count').textContent=list.length+'건 · '+(page+1)+' / '+Math.max(1,Math.ceil(list.length/25));
+ const main=document.querySelector('main');main.replaceChildren();
+ for(const p of list.slice(25*page,25*page+25)){
+   const d=el('details',''), c=p.details.csv;
+   d.append(el('summary',p.code+' #'+p.number+'　'+p.status+'　'+p.fields.title+' · '+p.fields.department),
+     el('small',p.source+' · '+p.collectedAt+' · 검토 ID '+p.id),el('p',p.rights.name+' · '+p.rights.license+' · '+p.rights.terms));
+   const pair=el('div',''),facts=el('div',''),original=el('div','');
+   pair.className='compare';pair.append(facts,original);d.append(pair);
+   facts.append(el('h3',p.needsRedaction?'공개 필드 검사 보류 · 원본 대조 필요':'정규화 후보 · 자격 추가 확인'),
+     table(Object.fromEntries(Object.entries(p.fields).map(([k,v])=>[names[k],v]))));
+   if(c){
+     facts.append(table({'지역거주여부':c.region,'대학구분':c.university,'학년구분':c.year,'학자금유형':c.type}));
+     for(const n of c.numbers)original.append(el('h3','CSV 원본 행 '+n+' · 헤더 제외'),table(Object.fromEntries(header.map((k,i)=>[k,rows[n-1][i]]))));
+   }else original.append(el('p','본문에서 확인한 사실만 보관했습니다. 직접 신청 주소와 모집 기간은 미확인입니다.'));
+   main.append(d);
+ }
+}
+for(const id of ['filter','q'])$(id).oninput=()=>{page=0;render()};
+$('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()};render();
+</script></html>

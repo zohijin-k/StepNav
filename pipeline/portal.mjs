@@ -54,7 +54,7 @@ export async function collectPortal(collector, dataset = DEFAULT_DATASET) {
   const csv = requireSuccess(await collector.collect(DATA_PORTAL + '/cmm/cmm/fileDownload.do?' + search, {
     types:/^(text\/(csv|plain)|application\/(octet-stream|vnd\.ms-excel|force-download))\b/i
   }), 'CSV download');
-  return {...csv, datasetUrl};
+  return {...csv, datasetUrl, modified:download.modified};
 }
 
 function portalMetadata(document, {id, publisher}) {
@@ -69,7 +69,7 @@ function portalMetadata(document, {id, publisher}) {
   const pattern = new RegExp(`^fileDetailObj\\.fn_fileDataDown\\('${id}',\\s*'(uddi:[a-f0-9-]+)',\\s*'',\\s*'(\\d+)',\\s*'1'\\)$`);
   const match = buttons.map(node => node.getAttribute('onclick').match(pattern)).find(Boolean);
   if (!match) throw new CollectionError('parse', 'Current public CSV download is unavailable');
-  return {detailKey:match[1], detailNo:match[2]};
+  return {detailKey:match[1], detailNo:match[2], modified:csvDate(dataset.dateModified)};
 }
 
 export function csvRows(text) {
@@ -107,7 +107,7 @@ function csvDate(value) {
   return Number.isFinite(time) && new Date(time).toISOString().startsWith(day) ? day : UNKNOWN;
 }
 
-function decodeCsv(raw) {
+export function decodeCsv(raw) {
   try { return new TextDecoder('utf-8', {fatal:true}).decode(raw); }
   catch {
     // The portal serves some CSV releases as Windows-949 even when HTTP declares UTF-8. The runtime's own "euc-kr"
@@ -149,6 +149,46 @@ const selected = (select, {department, university, regional}) => select.some(rul
   (rule.universityIncludes === undefined || university.includes(rule.universityIncludes)) &&
   (rule.regional === undefined || rule.regional === regional));
 
+function studentFields(row) {
+  const target = ['대학구분', '학년구분', '학과구분'].filter(key => row[key] !== UNKNOWN)
+    .map(key => row[key]).join(' · ');
+  const eligibility = ['성적기준 상세내용', '소득기준 상세내용', '특정자격 상세내용', '지역거주여부 상세내용', '자격제한 상세내용']
+    .filter(key => row[key] !== UNKNOWN).map(key => key.replace(' 상세내용', '') + ' ' + row[key]).join(' · ');
+  const {fields} = normalizeFields([
+    ['제도명', row['상품명']], ['지원대상', target], ['지원자격', eligibility],
+    ['지원내용', row['지원내역 상세내용']], ['제출서류', row['제출서류 상세내용']], ['담당기관', row['운영기관명']]
+  ]);
+  const opensAt = csvDate(row['모집시작일']), deadline = csvDate(row['모집종료일']);
+  if (opensAt !== UNKNOWN && deadline !== UNKNOWN && opensAt > deadline) throw Error('Official CSV period is reversed');
+  Object.assign(fields, {
+    opensAt, deadline, apply:UNKNOWN,
+    period:[opensAt, deadline].some(date => date !== UNKNOWN) ? [opensAt, deadline].join(' ~ ') : UNKNOWN
+  });
+  return fields;
+}
+
+// The review run keeps source row numbers and all columns for conservative deduplication.
+// It never changes the operating registry's named rows or selection rules.
+export function nationwideRows(raw) {
+  const [headers, ...rows] = csvRows(decodeCsv(raw));
+  if (!headers || new Set(headers).size !== headers.length || !fieldNames.every(k => headers.includes(k)) || !rows.length)
+    throw Error('Official CSV columns or rows are missing or ambiguous');
+  return {headers, rows:rows.map((values, index) => {
+    const number = index + 1; // data records, excluding the header
+    if (values.length !== headers.length) return {number, error:'열 수 불일치'};
+    const row = Object.fromEntries(headers.map((key, i) => [key, known(values[i])]));
+    if (row['상품명'] === UNKNOWN) return {number, error:'상품명 누락'};
+    try {
+      const fields = studentFields(row);
+      const issues = ['모집시작일','모집종료일'].filter(key => row[key] !== UNKNOWN && csvDate(row[key]) === UNKNOWN);
+      return {number, row, fields, issues};
+    } catch (error) {
+      if (error.message === 'Official CSV period is reversed') return {number, error:'모집 기간 역전'};
+      throw error;
+    }
+  })};
+}
+
 export function normalizePortal(raw, allowedRows, {select = []} = {}) {
   const {rows} = table(raw, fieldNames);
   const records = [];
@@ -156,20 +196,7 @@ export function normalizePortal(raw, allowedRows, {select = []} = {}) {
     const match = allowedRows.find(entry => entry.department === row['운영기관명'] && entry.title === row['상품명']);
     if (!match && row['운영기관명'] !== '전북대학교' && !selected(select, {department:row['운영기관명'],
       university:row['대학구분'] === UNKNOWN ? '' : row['대학구분'], regional:/지역연고/.test(row['학자금유형구분'] ?? '')})) continue;
-    const target = ['대학구분', '학년구분', '학과구분'].filter(key => row[key] !== UNKNOWN)
-      .map(key => row[key]).join(' · ');
-    const eligibility = ['성적기준 상세내용', '소득기준 상세내용', '특정자격 상세내용', '지역거주여부 상세내용', '자격제한 상세내용']
-      .filter(key => row[key] !== UNKNOWN).map(key => key.replace(' 상세내용', '') + ' ' + row[key]).join(' · ');
-    const {fields} = normalizeFields([
-      ['제도명', row['상품명']], ['지원대상', target], ['지원자격', eligibility],
-      ['지원내용', row['지원내역 상세내용']], ['제출서류', row['제출서류 상세내용']], ['담당기관', row['운영기관명']]
-    ]);
-    const opensAt = csvDate(row['모집시작일']), deadline = csvDate(row['모집종료일']);
-    if (opensAt !== UNKNOWN && deadline !== UNKNOWN && opensAt > deadline) throw Error('Official CSV period is reversed');
-    Object.assign(fields, {
-      opensAt, deadline, apply:UNKNOWN,
-      period:[opensAt, deadline].some(date => date !== UNKNOWN) ? [opensAt, deadline].join(' ~ ') : UNKNOWN
-    });
+    const fields = studentFields(row);
     // curated: a row an operator listed by name in the registry is kept whatever the classifier says about its wording.
     records.push({fields, programId:match?.programId, identity:row['운영기관명'] + '/' + row['상품명'], curated:Boolean(match)});
   }

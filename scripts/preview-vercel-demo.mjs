@@ -19,7 +19,7 @@ const port=Number(process.env.STEPNAV_WEB_PORT??18700);
 const server=createServer((req,res)=>{
  const pathname=new URL(req.url,'http://127.0.0.1').pathname;
  let path=pathname==='/'?'/index.html':exact.get(pathname)||pathname;
- const detail=pathname.match(/^\/api\/programs\/(synthetic-demo-[a-z0-9-]+)$/);
+ const detail=pathname.match(/^\/api\/programs\/(synthetic-demo-[a-z0-9-]+|welfare-[a-f0-9]{16})$/);
  if(detail)path='/api-data/programs/'+detail[1]+'.json';
  const body=files.get(path);
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{...headers,Allow:'GET, HEAD'});return res.end();}

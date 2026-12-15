@@ -70,3 +70,54 @@ test('the public Vercel demo supports the student journey on fictional data only
     });
   }
 });
+
+import {execFileSync} from 'node:child_process';
+import {cpSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {testRelease} from './demo-release-fixture.mjs';
+
+test('source disclosures on a disposable release fixture, without external navigation', {timeout:60000},async t=>{
+  const cwd=mkdtempSync(join(tmpdir(),'stepnav-disclosures-'));
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+  for(const path of ['demo','scripts','lib','package.json','vercel.json','index.html','style.css','app.js','favicon.svg'])
+    cpSync(path,join(cwd,path),{recursive:true});
+  const records=testRelease(cwd);
+  execFileSync(process.execPath,['scripts/build-vercel-demo.mjs'],{cwd});
+  const preview=spawn(process.execPath,['scripts/preview-vercel-demo.mjs'],{cwd,env:{STEPNAV_WEB_PORT:'0'},stdio:['ignore','pipe','inherit']});
+  const stopped=once(preview,'close');
+  t.after(async()=>{preview.kill('SIGTERM');await stopped});
+  const lines=createInterface({input:preview.stdout});
+  const [ready]=await once(lines,'line',{signal:AbortSignal.timeout(10000)});
+  lines.close();
+  const origin=ready.match(/http:\/\/127\.0\.0\.1:\d+/)[0];
+  const browser=await chromium.launch({args:['--disable-background-networking']});
+  t.after(()=>browser.close());
+  for(const width of [1440,390])await t.test(String(width),async t=>{
+    const page=await browser.newPage({viewport:{width,height:850},isMobile:width===390,timezoneId:'Asia/Seoul'});
+    t.after(()=>page.close());
+    page.setDefaultTimeout(5500);
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',route=>{
+      if(new URL(route.request().url()).origin===origin)return route.continue();
+      errors.push('external request');return route.abort();
+    });
+    await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+09:00'));
+    for(const row of records){
+      await page.goto(origin+'/#/route/'+row.id);
+      await page.locator('[data-action="route-info"]:visible').first().click();
+      const panel=page.locator('#route-info-dialog details').filter({hasText:'공식 자료·확인일'});
+      await panel.locator('summary').click();
+      const text=await panel.innerText();
+      for(const fact of [row.rights.name,row.rights.license,'수집일 2026-12-14','자료 확인일 2026-12-15'])
+        assert.ok(text.includes(fact),text);
+      assert.deepEqual(await panel.locator('a').evaluateAll(as=>as.map(a=>a.href)),[row.rights.terms,row.rights.url]);
+      const body=await page.locator('body').innerText();
+      assert.match(body,/추가 확인/);
+      if(row.sourceId==='S01')assert.match(body,/마감/);
+      await page.goto('about:blank');
+    }
+    assert.deepEqual(errors,[]);
+  });
+});
