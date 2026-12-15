@@ -234,8 +234,9 @@ const map=createWelfareMap({
     const toolbar=document.querySelector('.map-toolbar');
     const filtersBottom=toolbar.hidden?0:toolbar.getBoundingClientRect().bottom;
     const left=mobile?6:panel.hidden?56:panel.getBoundingClientRect().right-box.left+20;
-    const top=mobile?Math.max(topPanel.bottom,filtersBottom)-box.top+7:Math.max(26,filtersBottom-box.top+12);
-    const bottom=mobile?sheet.getBoundingClientRect().top-box.top-18:box.height-32;
+    const overview=mobile&&studentDemo&&$('map-markers').querySelector('.map-cluster');
+    const top=mobile?Math.max(topPanel.bottom,filtersBottom)-box.top+(overview?2:7):Math.max(26,filtersBottom-box.top+12);
+    const bottom=mobile?sheet.getBoundingClientRect().top-box.top-(overview?6:18):box.height-32;
     const obstacles=['.map-key','.map-controls'].map(selector=>document.querySelector(selector).getBoundingClientRect())
       .filter(rect=>rect.width&&rect.height)
       .map(rect=>({left:rect.left-box.left,right:rect.right-box.left,top:rect.top-box.top,bottom:rect.bottom-box.top}));

@@ -400,8 +400,8 @@ button.map-marker { pointer-events: auto; }
   font-family: Arial, sans-serif; font-weight: 700; line-height: 1; letter-spacing: 0;
   text-align: center; text-box: trim-both cap alphabetic;
 }
-.map-cluster span { width: 26px; height: 26px; background: var(--district-bg); font-size: .8125rem; }
-.map-cluster.is-empty span { background: var(--surface); color: var(--muted); border-color: var(--control-line); }
+.map-cluster span { width: 26px; height: 26px; color-scheme: light; background: #fff; font-size: .8125rem; }
+.map-cluster.is-empty span { color: var(--muted); border-color: var(--control-line); }
 .map-destination { z-index: 2; }
 .destination-dot svg { width: 13px; height: 13px; }
 .map-origin { z-index: 4; }
@@ -411,7 +411,9 @@ button.map-marker { pointer-events: auto; }
   border: 2px solid var(--surface);
   box-shadow: 0 0 0 1px var(--control-line);
 }
-.map-origin svg, .chosen-destination svg { width: 16px; height: 16px; }
+.map-origin .origin-dot { width: 40px; height: 40px; }
+.map-origin svg { width: 28px; height: 28px; }
+.chosen-destination svg { width: 16px; height: 16px; }
 .chosen-destination { z-index: 5; }
 .chosen-destination .destination-dot, .nav-waypoint.target .waypoint-pin {
   background: var(--navigation-blue);

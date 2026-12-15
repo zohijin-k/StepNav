@@ -172,12 +172,18 @@ async function checkOverview(page,width){
     const n=node.getBoundingClientRect(), circle=node.parentElement.getBoundingClientRect();
     return Math.abs(n.left+n.right-circle.left-circle.right)<1&&Math.abs(n.top+n.bottom-circle.top-circle.bottom)<1;
   })));
+  const origin=page.locator('button.map-origin');
+  assert.equal(await origin.innerText(),'');
+  assert.ok(await origin.locator('svg').evaluate(el=>el.getBoundingClientRect().width>=28));
+  const checkCountBackground=async()=>assert.ok(await counts.evaluateAll(nodes=>
+    nodes.every(n=>getComputedStyle(n.parentElement).backgroundColor==='rgb(255, 255, 255)')));
   const steps=page.locator('.first-steps');
   assert.equal(await steps.locator('li').count(),3);
   assert.ok(await steps.evaluate(el=>el.scrollWidth<=el.clientWidth&&parseFloat(getComputedStyle(el).letterSpacing)>0));
   const lights=page.locator('.building-lights');
   await page.emulateMedia({colorScheme:'dark'});
   await lights.waitFor();
+  await checkCountBackground();
   assert.ok(await lights.locator('path').count()>0);
   if(width>=900){
     await page.locator('.theme-button').click();
@@ -185,6 +191,7 @@ async function checkOverview(page,width){
   }
   await page.emulateMedia({colorScheme:'light'});
   await lights.waitFor({state:'hidden'});
+  await checkCountBackground();
   await fits();
   await page.locator('#departure-button').click();
   await fits('#profile-dialog .sheet-body');
