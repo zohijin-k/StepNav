@@ -184,7 +184,7 @@ def policy_conditions(policy, profile):
                   '거주 시·군을 확인해 주세요.', '공식 거주지 조건과 맞아요.', '공식 거주지 조건과 달라요.')
     ages, age = policy.get('age'), facts.get('age')
     if isinstance(ages, dict):
-        condition('age', None if age is None else ages['min'] <= age <= ages['max'], '만 나이를 입력해 주세요.',
+        condition('age', None if age is None else ages['min'] <= age <= ages['max'], '생년월일을 입력해 주세요.',
                   '공식 연령 범위에 해당해요.', f"공식 연령 범위는 만 {ages['min']}~{ages['max']}세예요.")
     employment = facts.get('employment')
     if policy.get('employment') in router.EMPLOYMENT_CODES:

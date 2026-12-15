@@ -3,10 +3,21 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {collectYouth, parseYouth, YOUTH_API} from '../pipeline/youth.mjs';
 import {externalUseFor, publicEdition} from '../pipeline/editions.mjs';
-import {evaluate} from '../lib/engine.js';
+import {ageFromBirthDate, evaluate} from '../lib/engine.js';
 import {Collector} from '../pipeline/collector.mjs';
 import {resume, settle} from '../pipeline/scheduler.mjs';
 import {DEFAULTS} from '../pipeline/registry.mjs';
+
+test('birth dates use calendar birthdays at Korean midnight and the existing age range', () => {
+  const now = new Date('2026-12-15T15:00:00Z');
+  assert.equal(ageFromBirthDate('2002-12-16', new Date(+now - 1)), 23);
+  assert.equal(ageFromBirthDate('2002-12-16', now), 24);
+  assert.equal(ageFromBirthDate('2026-12-16', now), 0);
+  assert.equal(ageFromBirthDate('1905-12-17', now), 120);
+  assert.equal(ageFromBirthDate('2004-02-29', new Date('2026-03-01')), 22);
+  for(const invalid of [null,'','bad','2003-02-29','2026-12-17','1905-12-16','2002-13-01'])
+    assert.equal(ageFromBirthDate(invalid, now), undefined);
+});
 
 test('the youth API requires a key, paginates through all records and strips the key and contact fields', async () => {
   const prior = process.env.STEPNAV_YOUTH_API_KEY;

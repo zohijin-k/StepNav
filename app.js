@@ -1,4 +1,4 @@
-import {STUDENT_FIELDS, studentFacts, REGION_OPTIONS, EMPLOYMENT_OPTIONS, POLICY_SCOPES, policyScope, programInSchool, regionalProfile, analyzeSituation, applicationPeriod, buildRoute, capturePurpose, evaluate, findDestination, nextStep, recommend, reroute, restorePurpose, searchKey, searchProfile, sourceFreshness, STALE_AFTER_DAYS, todayKST} from './lib/engine.js';
+import {STUDENT_FIELDS, studentFacts, REGION_OPTIONS, EMPLOYMENT_OPTIONS, POLICY_SCOPES, policyScope, programInSchool, regionalProfile, analyzeSituation, applicationPeriod, buildRoute, capturePurpose, evaluate, findDestination, nextStep, recommend, reroute, restorePurpose, searchKey, searchProfile, sourceFreshness, STALE_AFTER_DAYS, todayKST, ageFromBirthDate} from './lib/engine.js';
 import {assertCatalog} from './lib/catalog.js';
 import {RECORD_VERSION, activateJourney, activeJourneyOf, completedIndexes, localJourneyFields, localNavigationFields, mergeJourneys, mergeNavigation, navigationRecord, portableJourneys, portableNavigation, removeJourney, restoreJourneys, restoreNavigation, saveJourney, transitionNavigation} from './lib/navigation.js';
 import {createWelfareMap} from './lib/welfare-map.js';
@@ -21,7 +21,7 @@ const studentDemo=document.body.hasAttribute('data-student-demo');
 const provinces=['서울특별시','부산광역시','대구광역시','인천광역시','광주광역시','대전광역시','울산광역시','세종특별자치시',
   '경기도','강원특별자치도','충청북도','충청남도','전북특별자치도','전라남도','경상북도','경상남도','제주특별자치도'];
 const studentKeys=STUDENT_FIELDS.map(({field})=>field);
-const studentInputs=['schoolId','enrollment',...studentKeys,'province','district','age','employment'];
+const studentInputs=['schoolId','enrollment',...studentKeys,'province','district','employment'];
 let preservedProfile={}, unreadableRecord;
 
 function studentProfile(raw){
@@ -77,6 +77,12 @@ function readLocalState(key){
     const text=localStorage.getItem(key);
     if(studentDemo)unreadableRecord=text;
     const raw=JSON.parse(text);
+    // Keep the full date outside the profile used by search and journey snapshots.
+    if(raw?.birthDate){
+      const age=ageFromBirthDate(raw.birthDate);
+      if(age==null)delete raw.birthDate;
+      raw.profile={...raw.profile,age};
+    }
     if(studentDemo && raw && typeof raw==='object' && !Array.isArray(raw)){
       unreadableRecord=raw.unreadableRecord;
       const original=raw.profile??{};
@@ -182,6 +188,7 @@ function saveState(){
       record.profile=storedStudentProfile(state.profile);
       record.unreadableRecord=unreadableRecord;
     }
+    if(record.birthDate)record.profile={...record.profile,age:undefined};
     localStorage.setItem(catalogStorageKey(),JSON.stringify(record));
     storageAvailable=true;
   }
@@ -992,6 +999,7 @@ function renderMode(program,mode){
 
 function render({focus=false}={}){
   if(!catalog)return;
+  if(state.birthDate)state.profile.age=ageFromBirthDate(state.birthDate);
   const program=view==='route'?programById(routeId):null;
   const plan=program?planFor(program):null;
   const guiding=guidingRoute(program);
@@ -1031,6 +1039,10 @@ function scheduleAvailabilityCheck(){
   const now=new Date();
   availabilityChangeAt=Math.min(...currentPrograms()
     .map(p=>applicationPeriod(p,now).nextChangeAt??Infinity));
+  if(state.birthDate){
+    const midnight=Date.parse(todayKST(now)+'T00:00:00+09:00')+86_400_000;
+    availabilityChangeAt=Math.min(availabilityChangeAt,midnight);
+  }
   if(Number.isFinite(availabilityChangeAt)){
     availabilityTimer=setTimeout(refreshAvailability,Math.min(availabilityChangeAt-Date.now()+1,2_147_483_647));
   }
@@ -1194,10 +1206,19 @@ function updateProfileRows(){
     row.querySelector('.profile-field-value').textContent=select.selectedOptions[0]?.textContent||'선택 안 함';
   });
 }
+function formatBirthday(value){
+  return value.trim().replace(/^(\d{4})[.\/-]?(\d{2})[.\/-]?(\d{2})$/, '$1.$2.$3');
+}
 function populateProfile(){
   const form=$('profile-form');
   if(!studentDemo)renderMajorOptions(state.profile.schoolId,state.profile.major);
-  for(const key of studentDemo?studentInputs:['schoolId','enrollment','year','major','residence','age','employment'])form.elements.namedItem(key).value=state.profile[key]??'';
+  for(const key of studentDemo?studentInputs:['schoolId','enrollment','year','major','residence','employment'])form.elements.namedItem(key).value=state.profile[key]??'';
+  const birth=form.elements.namedItem('birthDate');
+  birth.value=state.birthDate?.replaceAll('-','.')??'';
+  birth.setCustomValidity('');
+  // A previously saved age has no exact birthday. Keep it until replaced or reset.
+  if(!state.birthDate&&state.profile.age!=null)form.dataset.legacyAge=state.profile.age;
+  else delete form.dataset.legacyAge;
   if(studentDemo)updateDistrict(form);
   form.querySelectorAll('[name="interests"]').forEach(i=>i.checked=state.profile.interests.includes(i.value));
   updateProfileRows();
@@ -1631,6 +1652,8 @@ function handleAction(action,button,event){
     case 'reset-profile': {
       const form=$('profile-form');
       form.reset();
+      delete form.dataset.legacyAge;
+      form.elements.namedItem('birthDate').setCustomValidity('');
       if(studentDemo)updateDistrict(form);
       else renderMajorOptions(form.elements.namedItem('schoolId').value);
       updateProfileRows();
@@ -1861,12 +1884,22 @@ document.addEventListener('submit',event=>{
       return;
     }
     const changedSchool=schoolId!==state.profile.schoolId;
+    const birth=event.target.elements.namedItem('birthDate');
+    const birthDate=formatBirthday(birth.value).replaceAll('.','-')||undefined;
+    const age=birthDate?ageFromBirthDate(birthDate):Number(event.target.dataset.legacyAge);
+    if(birthDate&&age==null){
+      birth.setCustomValidity('생년월일을 확인해 주세요. 예) 2003.03.01');
+      birth.reportValidity();
+      return;
+    }
+    state.birthDate=birthDate;
+    if(birthDate)delete preservedProfile.age;
     if(studentDemo){
       const input=Object.fromEntries(data);
-      state.profile=studentProfile({...input,interests:data.getAll('interests'),age:input.age===''?undefined:Number(input.age)});
+      state.profile=studentProfile({...input,interests:data.getAll('interests'),age});
       for(const key of studentInputs)if(state.profile[key]!==''&&state.profile[key]!=null)delete preservedProfile[key];
     }else state.profile={schoolId,enrollment:String(data.get('enrollment')),year:String(data.get('year')),major:String(data.get('major')),interests:data.getAll('interests'),...regionalProfile({residence:data.get('residence'),
-      age:data.get('age')===''?undefined:Number(data.get('age')),employment:data.get('employment')})};
+      age,employment:data.get('employment')})};
     saveState();
     closeSheet();
     if(changedSchool){
@@ -1885,6 +1918,11 @@ document.addEventListener('submit',event=>{
   }
 });
 document.addEventListener('input',event=>{
+  if(event.target.name==='birthDate'){
+    const birth=event.target;
+    birth.setCustomValidity('');
+    if(!event.isComposing&&birth.selectionStart===birth.value.length)birth.value=formatBirthday(birth.value);
+  }
   if(event.target.id==='destination-query')showDestinationSuggestions();
   if(event.target.id==='situation-query'&&event.target.hasAttribute('aria-invalid')){
     event.target.removeAttribute('aria-invalid');
@@ -2102,7 +2140,7 @@ async function loadService(){
   const needsMigration=state.recordVersion!==RECORD_VERSION;
   const journeyFields=restoreJourneys(catalog,state);
   const legacyJourneyOnly=Boolean(state.journey)&&!Array.isArray(state.journeys);
-  state={recordVersion:RECORD_VERSION,profile:state.profile,...restoreNavigation(catalog,state),...journeyFields};
+  state={recordVersion:RECORD_VERSION,birthDate:state.birthDate,profile:state.profile,...restoreNavigation(catalog,state),...journeyFields};
   if(studentDemo)setupStudentForm($('profile-form'));
   else {
     $('profile-form').elements.namedItem('schoolId').innerHTML=catalog.schools.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');

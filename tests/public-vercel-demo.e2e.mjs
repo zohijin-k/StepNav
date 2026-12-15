@@ -193,7 +193,8 @@ async function checkOverview(page,width){
   await lights.waitFor({state:'hidden'});
   await checkCountBackground();
   await fits();
-  await page.locator('#departure-button').click();
+  await origin.click();
+  await page.locator('#profile-dialog').waitFor();
   await fits('#profile-dialog .sheet-body');
   await page.locator('[data-action=close-profile]').click();
   await page.locator('[data-view=catalog]:visible').click();
@@ -255,13 +256,37 @@ async function checkStudentForm(page,origin,records,width){
   assert.equal(await form.locator('[name=district]').inputValue(),'전주시');
   assert.equal(await value('enrollment'),'휴학 중');
   assert.equal(await value('employment'),'취업·근로 중');
-  assert.equal(await form.locator('[name=age]').inputValue(),'24');
+  const birth=form.getByLabel('생년월일');
+  assert.equal(await birth.inputValue(),'');
+  assert.equal(await form.locator('[name=age]').count(),0);
   assert.equal(await value('semester'),'미선택');
   assert.equal(await value('discipline'),'미선택');
   assert.ok(await form.locator('[value=aid]').isChecked());
   await save();
   const old=await stored();
   assert.deepEqual([old.year,old.major,old.semester,old.discipline],['3','cs','lost','무효']);
+  assert.equal(old.age,24);
+  await open();
+  for(const invalid of ['20010229','20261216','200201']){
+    await birth.fill(invalid);
+    await form.locator('[type=submit]').click();
+    assert.ok(await birth.evaluate(input=>input.validity.customError));
+  }
+  await birth.fill('20021216');
+  assert.equal(await birth.inputValue(),'2002.12.16');
+  await save();
+  assert.equal((await stored()).age,undefined);
+  assert.match(await page.locator('#profile-summary').textContent(),/만 23세/);
+  assert.ok(!page.url().includes('2002'));
+  await open();
+  assert.equal(await birth.inputValue(),'2002.12.16');
+  await birth.fill('2002-12-15');
+  await save();
+  assert.match(await page.locator('#profile-summary').textContent(),/만 24세/);
+  await open();
+  await birth.fill('');
+  await save();
+  assert.doesNotMatch(await page.locator('#profile-summary').textContent(),/세/);
   await seed({residence:'outside',year:'2',age:999,employment:'other'});
   assert.equal(await value('province'),'미선택');
   assert.equal(await value('employment'),'미선택');
