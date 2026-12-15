@@ -1,4 +1,4 @@
-import {REGION_OPTIONS, EMPLOYMENT_OPTIONS, POLICY_SCOPES, policyScope, programInSchool, regionalProfile, analyzeSituation, applicationPeriod, buildRoute, capturePurpose, evaluate, findDestination, nextStep, recommend, reroute, restorePurpose, searchKey, searchProfile, sourceFreshness, STALE_AFTER_DAYS, todayKST} from './lib/engine.js';
+import {STUDENT_FIELDS, studentFacts, REGION_OPTIONS, EMPLOYMENT_OPTIONS, POLICY_SCOPES, policyScope, programInSchool, regionalProfile, analyzeSituation, applicationPeriod, buildRoute, capturePurpose, evaluate, findDestination, nextStep, recommend, reroute, restorePurpose, searchKey, searchProfile, sourceFreshness, STALE_AFTER_DAYS, todayKST} from './lib/engine.js';
 import {assertCatalog} from './lib/catalog.js';
 import {RECORD_VERSION, activateJourney, activeJourneyOf, completedIndexes, localJourneyFields, localNavigationFields, mergeJourneys, mergeNavigation, navigationRecord, portableJourneys, portableNavigation, removeJourney, restoreJourneys, restoreNavigation, saveJourney, transitionNavigation} from './lib/navigation.js';
 import {createWelfareMap} from './lib/welfare-map.js';
@@ -17,6 +17,56 @@ function referenceLabel(program, href, index){
   return program.policy?'관련 공식 공지':index===0?'학교 공지':'공식 재단 공지';
 }
 let catalog, storageAvailable=true, toastTimer;
+const studentDemo=document.body.hasAttribute('data-student-demo');
+const provinces=['서울특별시','부산광역시','대구광역시','인천광역시','광주광역시','대전광역시','울산광역시','세종특별자치시',
+  '경기도','강원특별자치도','충청북도','충청남도','전북특별자치도','전라남도','경상북도','경상남도','제주특별자치도'];
+const studentKeys=STUDENT_FIELDS.map(({field})=>field);
+const studentInputs=['schoolId','enrollment',...studentKeys,'province','district','age','employment'];
+let preservedProfile={}, unreadableRecord;
+
+function studentProfile(raw){
+  // Only legacy Jeonbuk codes identify a province. "outside" cannot identify one.
+  const oldRegion=REGION_OPTIONS.find(([code])=>code===raw.residence && code!=='outside');
+  const province=Object.hasOwn(raw,'province')?raw.province:oldRegion?'전북특별자치도':'';
+  const district=Object.hasOwn(raw,'province')?raw.district:oldRegion&&raw.residence!=='52000'?oldRegion[1]:'';
+  const {age,employment}=regionalProfile(raw);
+  const profile={schoolId:'national-students',...studentFacts(raw),
+    enrollment:['enrolled','leave','graduate'].includes(raw.enrollment)?raw.enrollment:'',
+    province:provinces.includes(province)?province:'',
+    age,employment,interests:Array.isArray(raw.interests)?raw.interests:[]};
+  profile.district=profile.province && typeof district==='string' && /^[가-힣 ]{1,24}$/.test(district)?district.trim():'';
+  return profile;
+}
+
+// Keep unmappable values out of the active profile but preserve them on unrelated saves.
+function storedStudentProfile(profile){
+  const stored={...profile};
+  for(const key of Object.keys(preservedProfile)){
+    if(!Object.hasOwn(profile,key)||profile[key]===''||profile[key]==null)stored[key]=preservedProfile[key];
+  }
+  return stored;
+}
+
+function setupStudentForm(form){
+  const options=values=>[['','미선택'],...values].map(([value,label])=>
+    `<option value="${esc(value)}">${esc(label)}</option>`).join('');
+  const fields=[
+    ['enrollment','학적',[['enrolled','재학 중'],['leave','휴학 중'],['graduate','졸업생']]],
+    ...STUDENT_FIELDS.map(({field,label,options:values})=>[field,label,values.map(([v])=>[v,v])]),
+    ['province','거주 시·도',provinces.map(v=>[v,v])],['employment','취업 상태',EMPLOYMENT_OPTIONS]];
+  for(const [field,label,values] of fields){
+    const select=form.elements.namedItem(field);
+    select.innerHTML=options(values);
+    form.querySelector(`[data-field="${field}"] .profile-field-label`).textContent=label;
+  }
+}
+
+function updateDistrict(form){
+  const district=form.elements.namedItem('district');
+  district.disabled=!form.elements.namedItem('province').value;
+  if(district.disabled)district.value='';
+}
+
 let state=readLocalState(storageKey);
 let view='home', routeId=null, query='', category='all', scope='all', includeClosed=false, onlyMatched=false, journeyFilter='all', expandedStep=null, returnView='catalog', destinationQuery='', selectedId=null, mapOverview=false, showAllResults=false, filterExpanded=false;
 let routeMode='detail', rerouting=false;
@@ -24,7 +74,17 @@ let planGoal=null, planRouteId=null, planFocus='balanced', activePlan=null;
 function readLocalState(key){
   const initial={profile:{schoolId:'jbnu',interests:[]},saved:[],navigation:{},lastRoute:null};
   try{
-    const raw=JSON.parse(localStorage.getItem(key));
+    const text=localStorage.getItem(key);
+    if(studentDemo)unreadableRecord=text;
+    const raw=JSON.parse(text);
+    if(studentDemo && raw && typeof raw==='object' && !Array.isArray(raw)){
+      unreadableRecord=raw.unreadableRecord;
+      const original=raw.profile??{};
+      const profile=studentProfile(original);
+      preservedProfile=Object.fromEntries(Object.entries(original).filter(([k,v])=>!Object.hasOwn(profile,k)||
+        (v!=='' && v!=null && (profile[k]===''||profile[k]==null))));
+      return {...initial,...raw,profile};
+    }
     if(!raw||typeof raw!=='object')return initial;
     const profile=raw.profile||{};
     return {...initial,...raw,profile:{schoolId:typeof profile.schoolId==='string'?profile.schoolId.slice(0,50):'jbnu',
@@ -34,7 +94,7 @@ function readLocalState(key){
       interests:Array.isArray(profile.interests)?profile.interests:[],...regionalProfile(profile)}};
   }catch{storageAvailable=false;return initial;}
 }
-const hasProfile=()=>Boolean(state.profile.enrollment||state.profile.year||state.profile.major||Object.keys(regionalProfile(state.profile)).length||state.profile.interests.length);
+const hasProfile=()=>Boolean((studentDemo&&(state.profile.province||studentKeys.some(k=>state.profile[k])))||state.profile.enrollment||state.profile.year||state.profile.major||Object.keys(regionalProfile(state.profile)).length||state.profile.interests.length);
 const effectiveProfile=()=>searchProfile(catalog,state.profile,query);
 const welfareText=value=>value==='Unknown'?'공식 안내에서 확인해 주세요.':value;
 const catOf=p=>catalog.categories.find(c=>c.id===p.category);
@@ -47,7 +107,7 @@ const usesPolicyScopes=()=>catalog.programs.some(p=>!p.retired&&['regional','nat
 const scopeNames={...POLICY_SCOPES,regional:'전북 지역',national:'전국'};
 const scopeLabel=p=>scopeNames[policyScope(p)]??'지원 범위 확인 필요';
 const eligibilityDisplay={
-  eligible:['matched','조건 일치'], unknown:['check','조건 확인 필요'], ineligible:['ineligible','조건 불일치']
+  eligible:['matched','조건 일치'], unknown:['check',studentDemo?'추가 확인 필요':'조건 확인 필요'], ineligible:['ineligible','조건 불일치']
 };
 const eligibilityDetails={eligible:'입력 조건과 맞아요',unknown:'추가 확인 필요',ineligible:'조건이 맞지 않아요'};
 const availabilityLabels={open:'접수 가능',upcoming:'접수 예정',closed:'접수 마감',unverified:'일정 확인'};
@@ -104,14 +164,27 @@ function setTheme(theme){
 }
 
 function fillIcons(parent=document){parent.querySelectorAll('[data-icon]').forEach(n=>n.innerHTML=icon(n.dataset.icon));}
-function profileLabel(profile=state.profile){return [({enrolled:'재학 중',leave:'휴학 중',graduate:'졸업생'})[profile.enrollment],profile.year?`${profile.year==='5'?'5학년 이상':`${profile.year}학년`}`:'',REGION_OPTIONS.find(([id])=>id===profile.residence)?.[1],profile.age!=null?`만 ${profile.age}세`:'',EMPLOYMENT_OPTIONS.find(([id])=>id===profile.employment)?.[1]].filter(Boolean).join(' · ')||'내 상황 미설정';}
+function profileLabel(profile=state.profile){
+  if(studentDemo)return [({enrolled:'재학 중',leave:'휴학 중',graduate:'졸업생'})[profile.enrollment],
+    ...studentKeys.map(k=>profile[k]),profile.province,profile.district,profile.age!=null?`만 ${profile.age}세`:'',
+    EMPLOYMENT_OPTIONS.find(([id])=>id===profile.employment)?.[1]].filter(Boolean).join(' · ')||'내 상황 미설정';
+  return [({enrolled:'재학 중',leave:'휴학 중',graduate:'졸업생'})[profile.enrollment],profile.year?`${profile.year==='5'?'5학년 이상':`${profile.year}학년`}`:'',REGION_OPTIONS.find(([id])=>id===profile.residence)?.[1],profile.age!=null?`만 ${profile.age}세`:'',EMPLOYMENT_OPTIONS.find(([id])=>id===profile.employment)?.[1]].filter(Boolean).join(' · ')||'내 상황 미설정';}
 function profileSummary(profile){
+  if(studentDemo&&profileLabel(profile)!=='내 상황 미설정')return profileLabel(profile);
   if(profile.enrollment||profile.year||Object.keys(regionalProfile(profile)).length)return profileLabel(profile);
   if(profile.interests?.length)return `관심 분야 ${profile.interests.length}개`;
   return profile.major?'전공·모집 구분 설정됨':'내 상황 미설정';
 }
 function saveState(){
-  try{localStorage.setItem(catalogStorageKey(),JSON.stringify({...state,...localNavigationFields(catalog,state.navigation),...localJourneyFields(state)}));storageAvailable=true;}
+  try{
+    const record={...state,...localNavigationFields(catalog,state.navigation),...localJourneyFields(state)};
+    if(studentDemo){
+      record.profile=storedStudentProfile(state.profile);
+      record.unreadableRecord=unreadableRecord;
+    }
+    localStorage.setItem(catalogStorageKey(),JSON.stringify(record));
+    storageAvailable=true;
+  }
   catch{storageAvailable=false;toast('브라우저 저장을 사용할 수 없어 이번 접속 중에만 기록이 유지돼요.');}
   updateShell();
 }
@@ -360,7 +433,7 @@ function analysisNote(){
 // Rule fields found in the written search that differ from the saved situation.
 function inferredSituation(){
   const found=analyzeSituation(query,catalog.categories).profile||{};
-  const fields=['enrollment','year','major'].filter(k=>found[k]&&found[k]!==state.profile[k]);
+  const fields=(studentDemo?['enrollment']:['enrollment','year','major']).filter(k=>found[k]&&found[k]!==state.profile[k]);
   return fields.length?Object.fromEntries(fields.map(k=>[k,found[k]])):null;
 }
 function filters(){
@@ -426,7 +499,7 @@ function renderDiscovery(){
   const matchingClosed=!items.length&&(query||destinationQuery)?closedMatches():0;
   let emptyResults;
   if(onlyMatched&&!hasProfile()&&!Object.keys(analyzeSituation(query,catalog.categories).profile).length){
-    emptyResults=empty('비교할 상황을 알려주세요','학적·학년을 입력하면 제도 조건과 비교할 수 있어요.','내 상황 설정','profile');
+    emptyResults=empty('비교할 상황을 알려주세요',studentDemo?'대학 구분, 학기·과정, 계열을 입력해 주세요.':'학적·학년을 입력하면 제도 조건과 비교할 수 있어요.','내 상황 설정','profile');
   }else if(onlyMatched||includeClosed&&!rerouteResult){
     emptyResults=empty('필터에 맞는 제도가 없어요','적용한 조건을 해제하면 다른 제도도 볼 수 있어요.','필터 초기화','clear-filters');
   }else if(rerouteResult){
@@ -532,6 +605,7 @@ function tripInfo(p,e){
         <h2>지원 조건</h2>
         <p class="eligibility-title status-text ${({eligible:'matched',unknown:'check',ineligible:'ineligible'})[e.eligibility]}">${eligibilityDetails[e.eligibility]}</p>
         ${conditions.length?`<ul class="check-list">${conditions.join('')}</ul>`:`<p class="subtle-copy">${esc(p.eligibility)}</p>`}
+        ${studentDemo&&p.eligibility!=='Unknown'?`<details class="student-evidence"><summary>추가 확인 · 자격 조건 원문</summary><p>${esc(p.eligibility)}</p></details>`:''}
         <button class="text-button" data-action="profile">내 상황 수정</button>
       </section>
       <details class="info-panel">
@@ -1068,8 +1142,9 @@ function updateProfileRows(){
 }
 function populateProfile(){
   const form=$('profile-form');
-  renderMajorOptions(state.profile.schoolId,state.profile.major);
-  for(const key of ['schoolId','enrollment','year','major','residence','age','employment'])form.elements.namedItem(key).value=state.profile[key]??'';
+  if(!studentDemo)renderMajorOptions(state.profile.schoolId,state.profile.major);
+  for(const key of studentDemo?studentInputs:['schoolId','enrollment','year','major','residence','age','employment'])form.elements.namedItem(key).value=state.profile[key]??'';
+  if(studentDemo)updateDistrict(form);
   form.querySelectorAll('[name="interests"]').forEach(i=>i.checked=state.profile.interests.includes(i.value));
   updateProfileRows();
 }
@@ -1310,6 +1385,8 @@ function undoStep(index){
 // Deletes everything StepNav keeps about the student in this browser: the stored record itself (not an empty copy),
 // and the search text and reroute context still held in memory and in this screen's history entry.
 function eraseRecords(){
+  preservedProfile={};
+  unreadableRecord=undefined;
   state={recordVersion:RECORD_VERSION,profile:{schoolId:currentSchool().id,interests:[]},saved:[],navigation:{},lastRoute:null,journeys:[],activeJourney:null};
   query=destinationQuery='';
   rerouting=false;
@@ -1500,7 +1577,8 @@ function handleAction(action,button,event){
     case 'reset-profile': {
       const form=$('profile-form');
       form.reset();
-      renderMajorOptions(form.elements.namedItem('schoolId').value);
+      if(studentDemo)updateDistrict(form);
+      else renderMajorOptions(form.elements.namedItem('schoolId').value);
       updateProfileRows();
       break;
     }
@@ -1715,7 +1793,11 @@ document.addEventListener('submit',event=>{
       return;
     }
     const changedSchool=schoolId!==state.profile.schoolId;
-    state.profile={schoolId,enrollment:String(data.get('enrollment')),year:String(data.get('year')),major:String(data.get('major')),interests:data.getAll('interests'),...regionalProfile({residence:data.get('residence'),
+    if(studentDemo){
+      const input=Object.fromEntries(data);
+      state.profile=studentProfile({...input,interests:data.getAll('interests'),age:input.age===''?undefined:Number(input.age)});
+      for(const key of studentInputs)if(state.profile[key]!==''&&state.profile[key]!=null)delete preservedProfile[key];
+    }else state.profile={schoolId,enrollment:String(data.get('enrollment')),year:String(data.get('year')),major:String(data.get('major')),interests:data.getAll('interests'),...regionalProfile({residence:data.get('residence'),
       age:data.get('age')===''?undefined:Number(data.get('age')),employment:data.get('employment')})};
     saveState();
     closeSheet();
@@ -1759,6 +1841,10 @@ document.addEventListener('focusin',event=>{
 });
 document.addEventListener('change',event=>{
   const target=event.target;
+  if(studentDemo&&target.name==='province'){
+    target.form.elements.namedItem('district').value='';
+    updateDistrict(target.form);
+  }
   if(target.name==='schoolId')renderMajorOptions(target.value);
   if(target.matches('#profile-form select'))updateProfileRows();
   if(['only-matched','include-closed'].includes(target.id)){
@@ -1826,7 +1912,11 @@ async function fetchCatalog(url){
   const data=await response.json();
   const localReview=data?.dataset==='staging'&&location.hostname==='127.0.0.1'&&response.headers.get('X-StepNav-Review')==='1';
   if(data?.dataset!=='operational'&&!localReview)throw new Error('Catalog is unavailable for this environment');
-  return assertCatalog(data);
+  const checked=assertCatalog(data);
+  if(!studentDemo)return checked;
+  // Display-only names. Keep the release, welfare fields and version untouched.
+  return {...checked,programs:checked.programs.map(p=>p.title==='장학생'&&p.publisher!=='Unknown'?
+    {...p,title:p.publisher+' '+p.title}:p)};
 }
 // Change history is loaded on demand (about and route information) and validated like the catalog.
 // A failure is shown as such; the rest of the service keeps working.
@@ -1944,13 +2034,16 @@ async function loadService(){
   const journeyFields=restoreJourneys(catalog,state);
   const legacyJourneyOnly=Boolean(state.journey)&&!Array.isArray(state.journeys);
   state={recordVersion:RECORD_VERSION,profile:state.profile,...restoreNavigation(catalog,state),...journeyFields};
-  $('profile-form').elements.namedItem('schoolId').innerHTML=catalog.schools.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
-  for (const [field,values] of [['residence',REGION_OPTIONS],['employment',EMPLOYMENT_OPTIONS]]) {
-    $('profile-form').elements.namedItem(field).innerHTML=[['','선택 안 함'],...values].map(([id,label])=>
-      `<option value="${esc(id)}">${esc(label)}</option>`).join('');
+  if(studentDemo)setupStudentForm($('profile-form'));
+  else {
+    $('profile-form').elements.namedItem('schoolId').innerHTML=catalog.schools.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    for (const [field,values] of [['residence',REGION_OPTIONS],['employment',EMPLOYMENT_OPTIONS]]) {
+      $('profile-form').elements.namedItem(field).innerHTML=[['','선택 안 함'],...values].map(([id,label])=>
+        `<option value="${esc(id)}">${esc(label)}</option>`).join('');
+    }
+    const majors=currentSchool().profileFields?.major?.options ?? [];
+    if(!majors.some(([value])=>value===state.profile.major))state.profile.major='';
   }
-  const majors=currentSchool().profileFields?.major?.options ?? [];
-  if(!majors.some(([value])=>value===state.profile.major))state.profile.major='';
   state.profile.interests=[...new Set(state.profile.interests.filter(id=>catalog.categories.some(c=>c.id===id)))];
   if((needsMigration||Object.values(state.navigation).some(record=>record.routeChanged))&&Object.keys(state.navigation).length||legacyJourneyOnly)saveState();
   document.body.dataset.offline=String(!backend);

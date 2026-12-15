@@ -45,3 +45,93 @@ test('a missing period boundary never advertises open enrollment in a sourced de
   assert.equal(status(null,'2026-12-14'),'closed');
   assert.equal(status('2026-12-16',null),'upcoming');
 });
+
+import {evaluate, recommend, searchProfile} from '../lib/engine.js';
+import {readFileSync} from 'node:fs';
+import {publicCatalog} from '../scripts/demo-release.mjs';
+import {sanitizeJourney} from '../lib/navigation.js';
+import {planWelfareRoutes, journeySnapshot, replanWelfareRoute} from '../lib/welfare-router.js';
+
+const json=file=>JSON.parse(readFileSync(new URL('../demo/'+file+'.json',import.meta.url)));
+const demo=publicCatalog(json('release'),json('approvals'));
+const now=new Date('2026-12-15T12:00:00+09:00');
+const camp=demo.programs.find(p=>p.title==='대학생 재능봉사 캠프');
+const busan={schoolId:'national-students',university:'4년제',semester:'3학기',discipline:'공학',province:'부산광역시'};
+function verdict(target,profile=busan,eligibility='Unknown'){
+  const fields={...camp.welfare.fields,target,eligibility};
+  return evaluate({...camp,eligibility,welfare:{...camp.welfare,fields}},profile,now);
+}
+
+// Expected outcomes are hand-picked from the CSV vocabulary, independent of the parser.
+for (const [field,cell,yes,no,other] of [
+  ['university','4년제(5~6년제포함)기술대학전문대(2~3년제)','전문대','전문대학원','4년'],
+  ['university','학점은행제 대학해외대학원격대학','학점은행제','4년제','미등록'],
+  ['university','일반대학원전문대학원','전문대학원','전문대','대학원'],
+  ['semester','대학신입생대학2학기대학8학기이상','8학기 이상','3학기','1학년'],
+  ['semester','석사신입생(1학기)석사2학기이상박사과정','석사 신입생','대학 신입생','석사'],
+  ['discipline','교육계열사회계열인문계열','인문','공학','국어'],
+  ['discipline','공학계열예체능계열의약계열자연계열','예체능','사회','예술']
+]){
+  test('CSV '+cell+' — exact match, exclusion, missing input and unrecognized text',()=>{
+    const target=v=>['university','semester','discipline'].map(f=>field===f?v:'제한없음').join(' · ');
+    assert.equal(verdict(target(cell),{[field]:yes}).eligibility,'eligible');
+    assert.equal(verdict(target(cell),{[field]:no}).eligibility,'ineligible');
+    for(const value of [other,'',undefined])assert.equal(verdict(target(cell),{[field]:value}).eligibility,'unknown');
+    for(const value of [yes,no])assert.equal(verdict(target(cell+'기타'),{[field]:value}).eligibility,'unknown');
+  });
+}
+
+test('제한없음 drops the restriction, 해당없음 is not evaluated and incomplete columns cannot shift',()=>{
+  assert.equal(verdict('해외대학제한없음 · 제한없음 · 인문계열제한없음',{}).eligibility,'eligible');
+  const target='해당없음 · 대학3학기해당없음 · 해당없음';
+  assert.deepEqual(verdict(target).conditions.map(c=>c.field),['semester']);
+  assert.equal(verdict(target).eligibility,'eligible');
+  assert.equal(verdict(target,{semester:'4학기'}).eligibility,'ineligible');
+  assert.equal(verdict(target,{}).eligibility,'unknown');
+  for(const t of ['해당없음 · 해당없음 · 해당없음','Unknown','대학3학기 · 인문계열',
+    '특정대학 · 제한없음 · 제한없음','제한없음 · 연령제한 · 제한없음','제한없음 · 제한없음 · 특정학과',
+    '제한없음불명 · 제한없음 · 제한없음'])assert.equal(verdict(t).eligibility,'unknown',t);
+});
+
+for(const text of ['지역거주여부 ○ 부산광역시 3년 거주','성적기준 ○ 평균 3.0','소득기준 ○ 6구간 이내',
+  '특정자격 ○ 만 20세 미취업','자격제한 ○ 휴학생 제외']){
+  test('descriptive text requires review even with superficially matching or contrary facts: '+text,()=>{
+    const target='4년제(5~6년제포함) · 대학3학기 · 공학계열';
+    for(const profile of [{...busan,age:20,employment:'unemployed'},{...busan,province:'서울특별시',age:40,enrollment:'leave'}]){
+      const result=verdict(target,profile,text);
+      assert.equal(result.eligibility,'unknown');
+      assert.equal(result.reasons.length,3);
+      assert.deepEqual(result.conflicts,[]);
+      assert.equal(result.conditions.at(-1).code,'official_review');
+    }
+    const mismatch=verdict(target,{...busan,discipline:'인문'},text);
+    assert.equal(mismatch.eligibility,'ineligible');
+    assert.equal(mismatch.missing.length,1);
+  });
+}
+
+test('published profiles, college year ambiguity, article and non-demo isolation',()=>{
+  const seoul={...busan,province:'서울특별시',university:'전문대',semester:'대학 신입생',discipline:'인문'};
+  for(const profile of [{...busan,province:'경상남도'},seoul]){
+    const results=demo.programs.map(p=>evaluate(p,profile,now).eligibility);
+    assert.deepEqual(results,['unknown','unknown','unknown','unknown','unknown','eligible','unknown',
+      'unknown','unknown','unknown','unknown','unknown','unknown']);
+    assert.deepEqual(recommend(demo,{profile,now,onlyMatched:true}).map(p=>p.id),[camp.id]);
+  }
+  const old=searchProfile(demo,{schoolId:camp.schoolId,year:'3',major:'cs'},'3학년 컴공');
+  assert.equal(evaluate(camp,old,now).eligibility,'unknown');
+  assert.equal(evaluate({...camp,schoolId:'other'},busan,now).eligibility,'unknown');
+  assert.equal(evaluate(demo.programs.at(-1),{...busan,age:65,employment:'employed'},now).eligibility,'unknown');
+  const grad={...busan,university:'일반대학원',semester:'박사과정'};
+  assert.equal(evaluate(camp,grad,now).eligibility,'ineligible');
+  assert.equal(evaluate(demo.programs.find(p=>p.title.includes('멘토링장학금')),grad,now).eligibility,'unknown');
+});
+
+test('a saved public route re-evaluates a changed semester after reload',()=>{
+  const options={profile:busan,goal:{targets:[camp.id]},now};
+  const plan=planWelfareRoutes(demo,options);
+  const saved=sanitizeJourney(demo,journeySnapshot(demo,plan,plan.routes[0],busan));
+  assert.equal(saved.profile.semester,'3학기');
+  const revised=replanWelfareRoute(demo,{...options,previous:saved,profile:{...busan,semester:'박사과정'}});
+  assert.ok(revised.replan.changes.some(c=>c.code==='profile_changed'));
+});

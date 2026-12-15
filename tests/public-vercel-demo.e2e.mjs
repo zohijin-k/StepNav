@@ -137,6 +137,99 @@ async function checkDisclosures(t,cwd,records,isFixture){
       if(isFixture&&row.sourceId==='S01')assert.match(body,/마감/);
       await page.goto('about:blank');
     }
+    if(!isFixture)await t.test('national profile, storage and verdicts',async()=>{
+      await page.goto(origin);
+      await checkStudentForm(page,origin,records,width);
+    });
     assert.deepEqual(errors,[]);
   });
+}
+
+async function checkStudentForm(page,origin,records,width){
+  const key='stepnav-public-sources-v1';
+  const form=page.locator('#profile-form');
+  const open=()=>page.locator('#departure-button').click();
+  const value=field=>form.locator('[data-field="'+field+'"] .profile-field-value').innerText();
+  const save=async()=>{
+    await form.locator('[type=submit]').click();
+    await page.locator('#profile-dialog').waitFor({state:'hidden'});
+    await page.reload();
+    await page.locator('#page-content[aria-busy=false]').waitFor();
+  };
+  const choose=async(field,choice)=>{
+    await form.locator('[data-field="'+field+'"]').click();
+    await page.locator('#profile-choice-dialog [value="'+choice+'"]').check();
+    await page.locator('#profile-choice-dialog [type=submit]').click();
+  };
+  const seed=async profile=>{
+    await page.evaluate(([key,profile])=>localStorage.setItem(key,JSON.stringify({profile})),[key,profile]);
+    await page.reload();
+    await open();
+  };
+  const stored=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).profile,key);
+  await seed({schoolId:'national-students',enrollment:'leave',year:'3',major:'cs',residence:'52110',age:24,
+    employment:'employed',semester:'lost',discipline:'무효',interests:['aid']});
+  assert.equal(await form.locator('[data-field=schoolId]').count(),0);
+  assert.deepEqual(await form.locator('.profile-field-label').allTextContents(),
+    ['학적','대학 구분','학기·과정','계열','거주 시·도','취업 상태']);
+  assert.equal(await value('province'),'전북특별자치도');
+  assert.equal(await form.locator('[name=district]').inputValue(),'전주시');
+  assert.equal(await value('enrollment'),'휴학 중');
+  assert.equal(await value('employment'),'취업·근로 중');
+  assert.equal(await form.locator('[name=age]').inputValue(),'24');
+  assert.equal(await value('semester'),'미선택');
+  assert.equal(await value('discipline'),'미선택');
+  assert.ok(await form.locator('[value=aid]').isChecked());
+  await save();
+  const old=await stored();
+  assert.deepEqual([old.year,old.major,old.semester,old.discipline],['3','cs','lost','무효']);
+  await seed({residence:'outside',year:'2',age:999,employment:'other'});
+  assert.equal(await value('province'),'미선택');
+  assert.equal(await value('employment'),'미선택');
+  assert.ok(await form.locator('[name=district]').isDisabled());
+  await save();
+  assert.equal((await stored()).residence,'outside');
+  assert.equal((await stored()).age,999);
+  await open();
+  for(const [name,count] of [['province',17],['university',8],['semester',11],['discipline',7]]){
+    assert.equal(await form.locator('select[name="'+name+'"] option').count(),count+1);
+  }
+  await choose('enrollment','enrolled');
+  await choose('university',width===390?'전문대':'4년제');
+  await choose('semester',width===390?'대학 신입생':'3학기');
+  await choose('discipline',width===390?'인문':'공학');
+  await choose('province','경상남도');
+  await form.locator('[name=district]').fill('창원시');
+  if(width===390){
+    await choose('province','서울특별시');
+    assert.equal(await form.locator('[name=district]').inputValue(),'');
+  }
+  await save();
+  await open();
+  assert.equal(await value('semester'),width===390?'대학 신입생':'3학기');
+  assert.equal(await value('province'),width===390?'서울특별시':'경상남도');
+  assert.equal(await form.locator('[name=district]').inputValue(),width===390?'':'창원시');
+  await form.locator('[data-action=close-profile]').click();
+  const route=async title=>{
+    const row=records.find(r=>r.fields.title===title);
+    await page.goto(origin+'/#/route/'+row.id);
+    await page.locator('.route-header h1').filter({hasText:title}).waitFor();
+    return row;
+  };
+  await route('대학생 재능봉사 캠프');
+  assert.match(await page.locator('.trip-condition').innerText(),/입력 조건과 맞아요/);
+  await route('장학생');
+  assert.equal(await page.locator('.route-header h1').innerText(),'박신양FUN장학회 장학생');
+  const row=await route('도내 대학 해외교환 장학생');
+  await page.locator('[data-action=route-info]:visible').first().click();
+  const info=page.locator('#route-info-dialog');
+  assert.match(await info.innerText(),/추가 확인 필요/);
+  await info.locator('.student-evidence summary').click();
+  assert.equal(await info.locator('.student-evidence p').textContent(),row.fields.eligibility);
+  await info.locator('[data-action=close-route-info]').click();
+  await route('대학생 재능봉사 캠프');
+  await page.locator('.trip-origin').click();
+  await choose('semester','박사과정');
+  await save();
+  assert.match(await page.locator('.trip-condition').innerText(),/조건이 맞지 않아요/);
 }

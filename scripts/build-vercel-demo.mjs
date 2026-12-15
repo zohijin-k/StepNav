@@ -59,6 +59,29 @@ html=replace(html,'<strong class="school-name" id="school-name">전북대학교<
 html=replace(html,'value="jbnu">전북대학교</option>','value="'+school.id+'">'+school.name+'</option>');
 html=replace(html,'<meta name="theme-color"','<meta name="robots" content="noindex,nofollow">\n  <meta name="theme-color"');
 html=replace(html,'<body>','<body><p role="status">'+banner+'</p>');
+if(!authored){
+ html=replace(html,'<body>','<body data-student-demo>');
+ html=replace(html,'학교 제도 불러오는 중','지원제도 불러오는 중');
+ html=replace(html,'학교는 기본으로 설정돼요. 나머지는 아는 항목만 입력하세요. 이 브라우저에만 저장돼요.',
+   '대학 구분, 학기·과정, 계열을 지원 조건과 비교해요. 입력한 내용은 이 브라우저에만 저장돼요.');
+ html=replace(html,'학교·학적','학적과 과정');
+ const row=field=>`<button type="button" data-action="profile-choice" data-field="${field}"><span class="profile-field-label"></span><span class="profile-field-value"></span><span data-icon="chevron"></span></button><select name="${field}" hidden></select>`;
+ const start=html.indexOf('<button type="button" data-action="profile-choice" data-field="schoolId">');
+ const end=html.indexOf('<label class="profile-age">',start);
+ if(start<0||end<0)throw Error('Missing student profile fields');
+ html=html.slice(0,start)+`
+          <input type="hidden" name="schoolId" value="national-students">
+          ${row('enrollment')}
+          ${row('university')}
+          ${row('semester')}
+          ${row('discipline')}
+        </div>
+        <div class="profile-fields" role="group" aria-labelledby="profile-regional">
+          <h3 class="profile-group-title" id="profile-regional">거주지와 활동 <span>선택</span></h3>
+          ${row('province')}
+          <label class="profile-age"><span>시·군·구 <small>선택</small></span><input name="district" autocomplete="off" maxlength="24" pattern="[가-힣 ]+" placeholder="예) 창원시" disabled></label>
+          `+html.slice(end);
+}
 if(/전북대|jbnu/i.test(html))throw Error('Real school name left in the demo page');
 put('index.html',html);
 
@@ -89,7 +112,7 @@ if(authored){
  app=replace(app,"const storageKey='stepnav-v2';","const storageKey='stepnav-public-sources-v1';");
  app=replace(app,"open:'접수 가능'","open:'자료상 모집 기간'");
  app=replace(app,"'jbnu'","'national-students'");
- app=replace(app,'return assertCatalog(data);','return assertCatalog(data,{publicDemo:true});');
+ app=replace(app,'const checked=assertCatalog(data);','const checked=assertCatalog(data,{publicDemo:true});');
  app=app.replaceAll('학교 제도','지원제도').replaceAll('교내·전북·전국','전국 대학생');
 }
 put('app.js',app);

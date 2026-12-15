@@ -1071,3 +1071,17 @@ button.map-marker.district-label { width: 94px; height: 44px; }
 @media (max-width: 899px) and (max-height: 620px) {
   [data-searching="true"] .welfare-app:not(.compact-sheet) { --sheet-min: 286px; --controls-reserve: 65px; }
 }
+
+/* The nationwide demo uses a single school-independent profile. */
+[data-student-demo] .profile-group-title { color: var(--action); }
+[data-student-demo] .profile-field-value { color: var(--ink); }
+[data-student-demo] .profile-age > span { font-size: .9375rem; font-weight: 620; }
+[data-student-demo] .profile-age small { color: var(--muted); font-weight: 400; }
+[data-student-demo] .profile-age input { width: 42%; font-size: 1rem; }
+[data-student-demo] .profile-age input:disabled { background: var(--soft); }
+[data-student-demo] #profile-summary { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+[data-student-demo] .trip-origin strong { flex: 1; min-width: 0; }
+.student-evidence { background: var(--soft); padding: 0 12px; border-radius: 10px; font-size: .875rem; }
+.student-evidence summary { padding-block: 12px; font-weight: 650; color: var(--warning); list-style: disclosure-closed inside; }
+.student-evidence[open] summary { list-style-type: disclosure-open; }
+.student-evidence p { padding-bottom: 12px; white-space: pre-wrap; }
