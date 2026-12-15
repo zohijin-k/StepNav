@@ -49,7 +49,7 @@ mkdirSync(out,{recursive:true});
 const copied=PUBLIC_FILES.filter(f=>!f.startsWith('data/')&&!['index.html','app.js'].includes(f));
 for(const f of copied){const target=join(out,f);mkdirSync(dirname(target),{recursive:true});copyFileSync(f,target);}
 
-// 3. Page copy: name the demo, drop the real school name, keep it out of search indexes, show a status line.
+// 3. Only the fictional edition needs a visible warning above the app.
 const banner=authored?'StepNav 공개 시연용 가상 데이터 · 실제 신청 불가':notice;
 const school=catalog.schools[0];
 let html=read('index.html');
@@ -58,8 +58,9 @@ html=replace(html,'<title>StepNav · 전북대학교 제도 안내</title>',auth
 html=replace(html,'<strong class="school-name" id="school-name">전북대학교</strong>','<strong class="school-name" id="school-name">' + school.name + '</strong>');
 html=replace(html,'value="jbnu">전북대학교</option>','value="'+school.id+'">'+school.name+'</option>');
 html=replace(html,'<meta name="theme-color"','<meta name="robots" content="noindex,nofollow">\n  <meta name="theme-color"');
-html=replace(html,'<body>','<body><p role="status">'+banner+'</p>');
-if(!authored){
+if(authored){
+ html=replace(html,'<body>','<body><p role="status">'+banner+'</p>');
+}else{
  html=replace(html,'<body>','<body data-student-demo>');
  html=replace(html,'학교 제도 불러오는 중','지원제도 불러오는 중');
  html=replace(html,'학교는 기본으로 설정돼요. 나머지는 아는 항목만 입력하세요. 이 브라우저에만 저장돼요.',

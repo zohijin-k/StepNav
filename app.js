@@ -242,7 +242,9 @@ const map=createWelfareMap({
     return {x:left,y:top,width:Math.max(1,box.width-left-(mobile?53:64)),height:Math.max(1,bottom-top),mobile,obstacles};
   }
 });
-const sheetHeights={explore:22, compare:42, journeys:48, detail:44, guide:43, plan:50};
+const sheetHeights=studentDemo
+  ?{explore:22, compare:56, journeys:55, detail:58, guide:60, plan:56}
+  :{explore:22, compare:42, journeys:48, detail:44, guide:43, plan:50};
 let sheetPercent=sheetHeights.explore, sheetDrag, suppressSheetClick=false;
 function setSheetHeight(percent){
   sheetPercent=Math.min(72,Math.max(12,percent));
@@ -282,6 +284,7 @@ function layoutMap(){
     mapApp.style.setProperty('--panel-top-height',`${top+5}px`);
   }else mapApp.style.removeProperty('--panel-top-height');
   map.updateSize();
+  if(studentDemo)fitProgramList();
 }
 window.addEventListener('resize',layoutMap);
 mobileMedia?.addEventListener?.('change',()=>{
@@ -324,6 +327,7 @@ function closedMatches(){
   return recommend(catalog,{...options,includeClosed:true}).length-recommend(catalog,options).length;
 }
 function displayedItems(items=discoveryItems()){
+  if(studentDemo&&(hasSearch()||category!=='all'))return items;
   return view==='home'&&!destinationQuery&&!showAllResults?items.slice(0,3):items;
 }
 function dockMobileAction(){
@@ -395,10 +399,46 @@ function empty(title,description,button='전체 제도 보기',action='browse',h
   return `<section class="empty-state"><${heading}>${esc(title)}</${heading}><p>${esc(description)}</p><button class="button subtle" data-action="${action}">${esc(button)}</button></section>`;
 }
 function bookmark(p){const saved=state.saved.includes(p.id);return `<button class="bookmark-button" data-action="save" data-id="${esc(p.id)}" aria-pressed="${saved}" aria-label="${esc(p.title)} ${saved?'저장 해제':'경로 저장'}">${icon('bookmark')}</button>`;}
+// Use the space left below the search controls. A compact list keeps the map visible.
+function fitProgramList(direction=0){
+  const grid=$('program-grid'), pager=$('program-pager');
+  if(!pager||!grid||!panelScroll.clientHeight)return;
+  const cards=[...grid.querySelectorAll('.program-card')];
+  if(!cards.length)return;
+  const style=getComputedStyle(grid);
+  const columns=style.gridTemplateColumns.split(' ').length;
+  const offset=grid.getBoundingClientRect().top-panelScroll.getBoundingClientRect().top+panelScroll.scrollTop;
+  const space=panelScroll.clientHeight-offset-pager.parentElement.offsetHeight-4;
+  const rowHeight=parseFloat(style.gridAutoRows);
+  if(!rowHeight)return;
+  const rows=Math.max(1,Math.floor(space/rowHeight));
+  const size=rows*columns;
+  const pages=Math.ceil(cards.length/size);
+  const selected=cards.findIndex(c=>c.classList.contains('selected'));
+  const index=Number(grid.dataset.start??Math.max(0,selected));
+  const page=Math.min(pages-1,Math.max(0,Math.floor(index/size)+direction));
+  const start=page*size;
+  grid.dataset.start=String(start);
+  cards.forEach((card,i)=>card.hidden=i<start||i>=start+size);
+  pager.hidden=pages===1;
+  pager.querySelector('span').textContent=`${page+1} / ${pages}`;
+  pager.firstElementChild.disabled=page===0;
+  pager.lastElementChild.disabled=page===pages-1;
+}
 function card(p,index){
   const c=catOf(p),e=p.eligibilityResult||evaluate(p,effectiveProfile(),new Date());
   const [tone,condition]=eligibilityDisplay[e.eligibility];
   const comparing=hasSearch(), active=p.id===selectedId;
+  if(studentDemo){
+    const upcoming=e.availability==='upcoming', date=upcoming?p.opensAt:p.deadline;
+    const schedule=date&&e.availability!=='closed'?`${upcoming?'시작':'마감'} ${dateLabel(date)}`:availabilityLabels[e.availability];
+    return `<article class="program-card card-top compact-program ${active?'selected':''}" data-program="${esc(p.id)}">
+      ${comparing?`<button class="candidate-index" data-action="compare-route" data-id="${esc(p.id)}" aria-label="${esc(p.title)} 지도에서 선택" aria-pressed="${active}">${index+1}</button>`:''}
+      <h2><button class="card-title" data-action="route" data-id="${esc(p.id)}" title="${esc(p.title)}">
+        <span>${esc(p.title)}</span><small><span class="status-text ${tone}">${condition}</span>${esc(schedule)}</small>
+      </button></h2>${bookmark(p)}
+    </article>`;
+  }
   const reason=(destinationQuery||rerouting)&&p.why?p.why:e.conflicts[0]||e.reasons[0]||e.missing[0]||p.why;
   return `<article class="program-card ${active?'selected':''}" data-program="${esc(p.id)}">
     <div class="card-top">
@@ -443,7 +483,7 @@ function filters(){
   </div>`;
 }
 function scopeFilters(){
-  if(!usesPolicyScopes()||rerouting)return '';
+  if(studentDemo||!usesPolicyScopes()||rerouting)return '';
   return `<div class="policy-scopes" role="group" aria-label="지원 범위">
     ${[['all','전체'],...Object.entries(scopeNames)].map(([id,label])=>
       `<button data-action="policy-scope" data-scope="${id}" aria-pressed="${id===scope}">${label}</button>`).join('')}
@@ -460,7 +500,7 @@ function resumeBanner(){
   return `<section class="resume-banner">${icon('bookmark')}<div><strong>${esc(p.title)}</strong><small>${plan.confirmed?'모든 단계 확인 완료':plan.gate?esc(plan.gateLabel):`다음 단계 · ${esc(plan.current.title)}`}</small></div><button class="text-button" data-action="resume-route" data-id="${esc(p.id)}">${plan.confirmed||plan.gate?'경로 보기':'이어가기'}</button></section>`;
 }
 function renderWelcome(){
-  const situations=['생활비가 필요해요','개인상담 받고 싶어요','팀플 장소'];
+  const situations=studentDemo?['장학금','학자금','일경험']:['생활비가 필요해요','개인상담 받고 싶어요','팀플 장소'];
   const resume=resumeBanner();
   content.innerHTML=`<div class="page-frame welcome-screen">
     <header class="page-heading welcome-heading">
@@ -493,9 +533,12 @@ function renderDiscovery(){
   }
   const rerouteResult=currentReroute();
   const items=rerouteResult?.candidates ?? discoveryItems();
-  const limited=view==='home'&&!destinationQuery&&!showAllResults;
+  const limited=!studentDemo&&view==='home'&&!destinationQuery&&!showAllResults;
   const visible=displayedItems(items);
   const selectedCategory=catalog.categories.find(c=>c.id===category);
+  const listOpen=Boolean(historyEntry()?.listOpen);
+  const listToggle=studentDemo&&(items.length||listOpen)?
+    `<button class="text-button list-toggle" data-action="toggle-list" aria-expanded="${listOpen}" aria-controls="program-grid">${listOpen?'지도 보기':'목록 펼치기'}</button>`:'';
   const matchingClosed=!items.length&&(query||destinationQuery)?closedMatches():0;
   let emptyResults;
   if(onlyMatched&&!hasProfile()&&!Object.keys(analyzeSituation(query,catalog.categories).profile).length){
@@ -524,13 +567,19 @@ function renderDiscovery(){
       </div>`:''}
       ${scopeFilters()}
       <div class="list-toolbar">
-        <div class="results-heading" tabindex="-1"><div><strong>${limited&&items.length>visible.length?`추천 ${visible.length}개`:`${hasSearch()?'제도별 경로':'제도'} ${items.length}개`}</strong>${limited&&items.length>visible.length?`<span>전체 ${items.length}개 중</span>`:''}</div>${filterRow()}</div>
+        <div class="results-heading" tabindex="-1"><div><strong>${limited&&items.length>visible.length?`추천 ${visible.length}개`:`${hasSearch()?'제도별 경로':'제도'} ${items.length}개`}</strong>${listToggle}${limited&&items.length>visible.length?`<span>전체 ${items.length}개 중</span>`:''}</div>${filterRow()}</div>
       </div>
       ${journeySuggestion(items)}
       <div class="program-grid" id="program-grid">${visible.length?visible.map(card).join(''):emptyResults}
         ${limited&&items.length>visible.length?`<div class="more-programs"><button class="button subtle" data-action="more-results">다른 후보 ${items.length-visible.length}개 더 보기</button></div>`:''}
       </div>
+      ${studentDemo?`<div class="result-footer"><nav id="program-pager" aria-label="제도 목록" hidden>
+        <button class="icon-button" data-action="previous-programs" aria-label="이전 목록">${icon('back')}</button>
+        <span aria-live="polite"></span>
+        <button class="icon-button" data-action="next-programs" aria-label="다음 목록">${icon('chevron')}</button>
+      </nav>`:''}
       <details class="coverage-note"><summary>자료 범위${icon('down')}</summary><p>${esc(currentSchool().coverage||catalog.coverage)} 지원 조건과 선발 결과는 담당 기관의 공식 안내에서 확인해 주세요.</p></details>
+      ${studentDemo?'</div>':''}
     </section>
   </div>`;
 }
@@ -595,6 +644,7 @@ function tripInfo(p,e){
   const missing=e.missing.map(text=>`<li class="missing">${icon('info')}<span>${esc(text)}</span></li>`);
   const conflicts=e.conflicts.map(text=>`<li class="conflict">${icon('info')}<span>${esc(text)}</span></li>`);
   const conditions=[...checked,...missing,...conflicts];
+  const result=studentDemo&&hasSearch()?discoveryItems().find(item=>item.id===p.id):null;
   return `<dialog id="route-info-dialog" class="sheet route-info-dialog" aria-labelledby="route-info-title">
     <div class="dialog-head">
       <h2 id="route-info-title" tabindex="-1">신청 정보</h2>
@@ -603,6 +653,9 @@ function tripInfo(p,e){
     <div class="sheet-body">
       <section class="info-panel">
         <h2>지원 조건</h2>
+        ${studentDemo?`<p class="subtle-copy">${esc(p.summary)}</p>`:''}
+        ${result?.why?`<p class="match-reason">${esc(result.why)}</p>`:''}
+        ${result?.ranking?.length?rankGrounds(result.ranking):''}
         <p class="eligibility-title status-text ${({eligible:'matched',unknown:'check',ineligible:'ineligible'})[e.eligibility]}">${eligibilityDetails[e.eligibility]}</p>
         ${conditions.length?`<ul class="check-list">${conditions.join('')}</ul>`:`<p class="subtle-copy">${esc(p.eligibility)}</p>`}
         ${studentDemo&&p.eligibility!=='Unknown'?`<details class="student-evidence"><summary>추가 확인 · 자격 조건 원문</summary><p>${esc(p.eligibility)}</p></details>`:''}
@@ -662,7 +715,7 @@ function routePlan(p,plan){
   const hasApply=!p.welfare||p.welfare.fields.apply!=='Unknown';
   return `<div class="page-frame trip-plan">
     <div class="trip-overview">
-      <header class="route-header"><div><h1>${esc(p.title)}</h1>${programSourceLine(p)}<p>${esc(p.summary)}</p></div>${bookmark(p)}</header>
+      <header class="route-header"><div><h1>${esc(p.title)}</h1>${programSourceLine(p)}${studentDemo?'':`<p>${esc(p.summary)}</p>`}</div>${bookmark(p)}</header>
       ${applicationAvailability(p,plan.evaluation)}
       ${tripConditions(plan.evaluation)}
       ${blocked||changed?`<p class="subtle-copy route-gate" role="status">${esc(plan.gateLabel||'공식 안내가 변경됐어요. 새 경로의 다음 단계를 확인해 주세요.')}</p>`:''}
@@ -1618,6 +1671,20 @@ function handleAction(action,button,event){
     case 'save':
       toggleSave(id);
       break;
+    case 'toggle-list': {
+      const open=button.getAttribute('aria-expanded')!=='true';
+      button.setAttribute('aria-expanded',String(open));
+      button.textContent=open?'지도 보기':'목록 펼치기';
+      storeEntry({listOpen:open});
+      panelScroll.scrollTop=0;
+      layoutMap();
+      break;
+    }
+    case 'previous-programs':
+    case 'next-programs':
+      fitProgramList(action==='next-programs'?1:-1);
+      if(button.disabled)content.querySelector('.program-card:not([hidden]) .card-title')?.focus({preventScroll:true});
+      break;
     case 'more-results': {
       const firstNewIndex=content.querySelectorAll('.program-card').length;
       showAllResults=true;
@@ -1861,6 +1928,7 @@ document.addEventListener('change',event=>{
   if(target.id==='theme-setting')setTheme(target.value);
 });
 document.addEventListener('toggle',event=>{
+  if(studentDemo&&event.target.isConnected&&event.target.matches('.advanced-filters, .coverage-note'))fitProgramList();
   if(event.target.isConnected&&event.target.matches('.advanced-filters')){
     filterExpanded=event.target.open;
     storeEntry();

@@ -52,7 +52,7 @@ test('build:vercel publishes only the fictional demo catalog, never the operatin
   assert.ok(catalog.programs.every(p => p.synthetic === true && p.id.startsWith('synthetic-demo-')));
   const page = readFileSync(join(dir, 'dist/vercel/index.html'), 'utf8');
   assert.match(page, /<meta name="robots" content="noindex,nofollow">/);
-  assert.match(page, /공개 시연용 가상 데이터 · 실제 신청 불가/);
+  assert.match(page, /<p role="status">StepNav 공개 시연용 가상 데이터 · 실제 신청 불가<\/p>/);
   const app = readFileSync(join(dir, 'dist/vercel/app.js'), 'utf8');
   assert.match(app, /Only the public demo data can be shown/);
   assert.doesNotMatch(app, /dataset!=='operational'/);
@@ -174,6 +174,6 @@ test('a reviewed edition requires both scoped rights and separate approval for e
   const catalog=JSON.parse(read('data/catalog.json'));
   assert.deepEqual(catalog.programs.map(p=>p.rights.license),['이용허락범위 제한 없음','공공누리 제1유형 · 텍스트 본문만']);
   assert.equal(catalog.dataset,'public-demo');
-  assert.match(read('index.html'),/공개 출처 자료 · 확인일 기준 · 신청은 공식 기관에서/);
+  assert.doesNotMatch(read('index.html'),/<body[^>]*>\s*<p role="status">/);
   for(const path of outputFiles(dir))assert.doesNotMatch(read(path),/DECOY-OPERATING|stepnav-demo\.invalid|reviewedBy|sourceHash/);
 });

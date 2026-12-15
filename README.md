@@ -2,21 +2,19 @@
 
 **흩어진 대학·청년 지원제도를 찾아 신청 순서까지 안내하는 지도형 서비스**
 
-[가상 데이터 공개 데모](https://step-nav.vercel.app/) · 이 README는 개발 브랜치의 고도화 내용을 소개합니다. 대회 출품용 운영판은 별도로 유지합니다.
+[전국 대학생 지원제도 둘러보기](https://stepnav-public-sources.vercel.app/) · [대회용 가상 정책 데모](https://step-nav.vercel.app/)
 
 학생이 장학금·상담·학습·진로 지원의 조건과 신청 경로를 한 화면에서 파악하도록 기획·개발한 개인 프로젝트입니다. AI 코딩 도구를 활용했습니다.
 
 ## 실행 화면
 
-![학생 서비스 개요 — 데스크톱 지도와 모바일 화면](docs/screenshots/student-service-overview.webp)
+[![지원제도 13건의 마감일과 조건을 지도 옆에서 비교하는 화면](docs/screenshots/public-desktop.webp)](https://stepnav-public-sources.vercel.app/#/catalog)
 
-<p align="center">
-  <img src="docs/screenshots/demo-mobile-search.webp" width="29%" alt="모바일 제도 탐색">
-  <img src="docs/screenshots/demo-mobile-comparison.webp" width="29%" alt="모바일 경로 비교">
-  <img src="docs/screenshots/demo-mobile-guidance.webp" width="29%" alt="모바일 신청 안내">
-</p>
+| 전체 목록 | 장학금 경로 비교 | 단계별 안내 |
+| :---: | :---: | :---: |
+| [![모바일에서 펼친 지원제도 목록](docs/screenshots/public-mobile-list.webp)](docs/screenshots/public-mobile-list.webp) | [![장학금 검색 결과와 지도](docs/screenshots/public-mobile-comparison.webp)](docs/screenshots/public-mobile-comparison.webp) | [![대상과 자격을 확인하는 첫 단계](docs/screenshots/public-mobile-guidance.webp)](docs/screenshots/public-mobile-guidance.webp) |
 
-*가상 데이터 시연. 실제 기관 신청과 무관합니다.*
+모바일에서는 **목록 펼치기**를 눌러 더 많은 제도를 한눈에 볼 수 있습니다. **지도 보기**를 누르면 경로 지도로 돌아갑니다. 자료 확인일은 2026년 12월 15일이며, 신청 기간과 자격은 각 기관의 원문에서 확인하세요.
 
 ## 핵심 기능
 
@@ -54,7 +52,7 @@ flowchart LR
 | 온통청년 API 실제 수집 | 40쪽 · 4,000행 · 정책 ID 중복 0 | 비공개 운영 작업본 집계 기록 |
 | 실제 HTML 수집 | 정책브리핑 게시물 1건 | 스테이징 기록, 요청 8회 |
 | 공개 회귀 검증 | npm test 71/71 · E2E 9/9 · 백엔드 3/3 | PR #2, 합성 입력과 공개 데모 |
-| 공개판 빌드 | 가상 제도 12건 · 28파일 | 실기관 데이터 제외 검사 |
+| 공개판 빌드 | 전국 대학생 지원제도 13건 · 28파일 | 승인된 공개 자료와 출처 확인 |
 
 수집 근거: [크롤링 검증](docs/CRAWLING_EVIDENCE.md) · [PR #2](https://github.com/zohijin-k/StepNav/pull/2).
 
@@ -69,7 +67,7 @@ npm run preview:vercel
 npm test
 ```
 
-운영 자료 또는 API 키가 필요 없는 가상판입니다. 세부 실행 명령은 [개발 상세](docs/PROJECT_DETAILS.md#로컬-실행)를 참고하세요.
+저장소에 포함된 공개 자료로 실행하며 별도 API 키가 필요 없습니다. 세부 실행 명령은 [개발 상세](docs/PROJECT_DETAILS.md#로컬-실행)를 참고하세요.
 
 ## 상세 문서
 

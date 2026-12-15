@@ -9,7 +9,6 @@ import {cpSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {authoredRelease,testRelease} from './demo-release-fixture.mjs';
-import {notice} from '../scripts/demo-release.mjs';
 
 function fixture(t) {
   const cwd=mkdtempSync(join(tmpdir(),'stepnav-disclosures-'));
@@ -118,10 +117,15 @@ async function checkDisclosures(t,cwd,records,isFixture){
       if(new URL(route.request().url()).origin===origin)return route.continue();
       errors.push('external request');return route.abort();
     });
-    if(isFixture)await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+09:00'));
+    // Keep the overview populated even after the release's application deadlines.
+    await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+09:00'));
     await page.goto(origin);
-    assert.equal(await page.locator('body > p[role="status"]').innerText(),notice);
+    assert.equal(await page.locator('body > p[role="status"]').count(),0);
+    assert.equal(await page.locator('#welfare-app').evaluate(el=>el.getBoundingClientRect().top),0);
     assert.ok(await page.locator('#welfare-app').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1));
+    if(!isFixture)await t.test('the overview fits without vertical scrolling',async()=>{
+      await checkOverview(page,width);
+    });
     for(const row of records){
       await page.goto(origin+'/#/route/'+row.id);
       await page.locator('[data-action="route-info"]:visible').first().click();
@@ -143,6 +147,44 @@ async function checkDisclosures(t,cwd,records,isFixture){
     });
     assert.deepEqual(errors,[]);
   });
+}
+
+async function checkOverview(page,width){
+  const fits=async(selector='#panel-scroll')=>{
+    const overflow=await page.locator(selector).evaluate(el=>el.scrollHeight-el.clientHeight);
+    assert.ok(overflow<=1,selector+' overflowed by '+overflow+'px');
+  };
+  await page.locator('.welcome-screen').waitFor();
+  await fits();
+  await page.locator('#departure-button').click();
+  await fits('#profile-dialog .sheet-body');
+  await page.locator('[data-action=close-profile]').click();
+  await page.locator('[data-view=catalog]:visible').click();
+  const rows=page.locator('#program-grid .program-card');
+  await rows.first().waitFor();
+  const total=await rows.count();
+  await fits();
+  if(width===390){
+    const next=page.locator('[data-action=next-programs]');
+    if(await next.isVisible()){
+      await next.click();
+      assert.ok(await rows.first().isHidden());
+      await fits();
+      await page.locator('[data-action=previous-programs]').click();
+    }
+    await page.locator('.list-toggle').click();
+    await fits();
+  }
+  if(total<=13)assert.equal(await page.locator('#program-grid .program-card:visible').count(),total);
+  if(width===390){
+    await page.locator('.card-title:visible').last().click();
+    await page.locator('[data-action=back]').click();
+    await page.locator('.list-toggle[aria-expanded=true]').click();
+    await page.locator('.map-view').waitFor();
+  }
+  await page.locator('.card-title:visible').first().click();
+  await page.locator('.trip-plan').waitFor();
+  await fits();
 }
 
 async function checkStudentForm(page,origin,records,width){
