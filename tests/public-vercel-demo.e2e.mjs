@@ -155,10 +155,19 @@ async function checkOverview(page,width){
     assert.ok(overflow<=1,selector+' overflowed by '+overflow+'px');
   };
   await page.locator('.welcome-screen').waitFor();
-  assert.equal(await page.locator('#map-background .district').count(),2);
-  assert.deepEqual(await page.locator('.district-label .map-label.is-placed').allTextContents(),['장학·학자금','진로·일경험']);
+  assert.equal(await page.locator('#map-background .district').count(),6);
+  assert.deepEqual(await page.locator('.district-label .map-label.is-placed').allTextContents(),['장학·학자금','마음·건강','진로·일경험','활동·공모전','학사·학적','캠퍼스 생활']);
   const counts=page.locator('.map-cluster .map-number:visible');
-  assert.equal(await counts.count(),2);
+  assert.deepEqual(await counts.allTextContents(),['12','0','1','0','0','0']);
+  assert.equal(await page.locator('button.map-cluster').count(),2);
+  assert.ok(await page.locator('#map-background .district').evaluateAll(areas=>areas.every(area=>{
+    const id=[...area.classList].find(c=>c.startsWith('district-')).slice('district-'.length);
+    const block=area.getBoundingClientRect();
+    const title=document.querySelector('.district-label.'+id+' .map-label').getBoundingClientRect();
+    const dot=document.querySelector('.map-cluster.'+id+' .map-number').getBoundingClientRect();
+    const cx=r=>(r.left+r.right)/2, cy=r=>(r.top+r.bottom)/2;
+    return Math.abs(cx(title)-cx(block))<5&&Math.abs((cy(title)+cy(dot))/2-cy(block))<5;
+  })));
   assert.ok(await counts.evaluateAll(nodes=>nodes.every(node=>{
     const n=node.getBoundingClientRect(), circle=node.parentElement.getBoundingClientRect();
     return Math.abs(n.left+n.right-circle.left-circle.right)<1&&Math.abs(n.top+n.bottom-circle.top-circle.bottom)<1;
