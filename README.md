@@ -10,6 +10,13 @@
 
 [![지원제도 13건의 마감일과 조건을 지도 옆에서 비교하는 화면](docs/screenshots/public-desktop.webp)](https://stepnav-public-sources.vercel.app/#/catalog)
 
+<details>
+<summary>다크 모드에서 길찾기 화면 보기</summary>
+
+![창문에 불이 켜진 지도와 이용 순서를 보여 주는 회색 카드](docs/screenshots/public-night.webp)
+
+</details>
+
 | 전체 목록 | 장학금 경로 비교 | 단계별 안내 |
 | :---: | :---: | :---: |
 | [![모바일에서 펼친 지원제도 목록](docs/screenshots/public-mobile-list.webp)](docs/screenshots/public-mobile-list.webp) | [![장학금 검색 결과와 지도](docs/screenshots/public-mobile-comparison.webp)](docs/screenshots/public-mobile-comparison.webp) | [![대상과 자격을 확인하는 첫 단계](docs/screenshots/public-mobile-guidance.webp)](docs/screenshots/public-mobile-guidance.webp) |

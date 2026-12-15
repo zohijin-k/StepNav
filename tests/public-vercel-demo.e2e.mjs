@@ -155,6 +155,19 @@ async function checkOverview(page,width){
     assert.ok(overflow<=1,selector+' overflowed by '+overflow+'px');
   };
   await page.locator('.welcome-screen').waitFor();
+  const steps=page.locator('.first-steps');
+  assert.equal(await steps.locator('li').count(),3);
+  assert.ok(await steps.evaluate(el=>el.scrollWidth<=el.clientWidth&&parseFloat(getComputedStyle(el).letterSpacing)>0));
+  const lights=page.locator('.building-lights');
+  await page.emulateMedia({colorScheme:'dark'});
+  await lights.waitFor();
+  assert.ok(await lights.locator('path').count()>0);
+  if(width>=900){
+    await page.locator('.theme-button').click();
+    await lights.waitFor({state:'hidden'});
+  }
+  await page.emulateMedia({colorScheme:'light'});
+  await lights.waitFor({state:'hidden'});
   await fits();
   await page.locator('#departure-button').click();
   await fits('#profile-dialog .sheet-body');
