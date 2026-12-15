@@ -155,6 +155,14 @@ async function checkOverview(page,width){
     assert.ok(overflow<=1,selector+' overflowed by '+overflow+'px');
   };
   await page.locator('.welcome-screen').waitFor();
+  assert.equal(await page.locator('#map-background .district').count(),2);
+  assert.deepEqual(await page.locator('.district-label .map-label.is-placed').allTextContents(),['장학·학자금','진로·일경험']);
+  const counts=page.locator('.map-cluster .map-number:visible');
+  assert.equal(await counts.count(),2);
+  assert.ok(await counts.evaluateAll(nodes=>nodes.every(node=>{
+    const n=node.getBoundingClientRect(), circle=node.parentElement.getBoundingClientRect();
+    return Math.abs(n.left+n.right-circle.left-circle.right)<1&&Math.abs(n.top+n.bottom-circle.top-circle.bottom)<1;
+  })));
   const steps=page.locator('.first-steps');
   assert.equal(await steps.locator('li').count(),3);
   assert.ok(await steps.evaluate(el=>el.scrollWidth<=el.clientWidth&&parseFloat(getComputedStyle(el).letterSpacing)>0));

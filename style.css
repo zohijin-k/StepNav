@@ -379,8 +379,8 @@ button.map-marker { pointer-events: auto; }
 .map-label[data-side="left"] { inset: 50% calc(50% + 17px) auto auto; translate: 0 -50%; }
 .map-label[data-side="right"] { inset: 50% auto auto calc(50% + 17px); translate: 0 -50%; }
 .district-label { z-index: 1; width: 94px; height: 33px; border-radius: 8px; }
-.district-label .map-label { display: flex; align-items: center; gap: 5px; color: var(--district-ink); font-size: .8125rem; }
-.district-label .map-label svg { width: 14px; height: 14px; }
+.district-label .map-label { display: flex; align-items: center; gap: 5px; color: var(--district-ink); font-size: 1rem; font-weight: 700; }
+.district-label .map-label svg { width: 17px; height: 17px; }
 .district-label.is-muted { opacity: .62; }
 .district-label[aria-pressed="true"] .map-label { text-decoration: underline; text-underline-offset: 4px; }
 .map-cluster span, .destination-dot, .origin-dot, .waypoint-pin {
@@ -396,7 +396,11 @@ button.map-marker { pointer-events: auto; }
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.map-cluster span { width: 23px; height: 23px; background: var(--district-bg); }
+.map-number {
+  font-family: Arial, sans-serif; font-weight: 700; line-height: 1; letter-spacing: 0;
+  text-align: center; text-box: trim-both cap alphabetic;
+}
+.map-cluster span { width: 26px; height: 26px; background: var(--district-bg); font-size: .8125rem; }
 .map-destination { z-index: 2; }
 .destination-dot svg { width: 13px; height: 13px; }
 .map-origin { z-index: 4; }
@@ -549,7 +553,7 @@ button.map-marker { pointer-events: auto; }
 .category-symbol { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 8px; color: var(--district-ink); background: var(--district-bg); }
 .category-symbol svg { width: 17px; height: 17px; }
 .category-directory strong, .category-directory small { display: block; line-height: 1.4; }
-.category-directory strong { font-size: .8125rem; }
+.category-directory strong { font-size: .9375rem; }
 .category-directory small { color: var(--muted); font-size: .725rem; }
 .program-card.selected { background: var(--selection); padding-inline: 8px; }
 .category-name { color: var(--district-ink,var(--muted)); }
@@ -668,7 +672,7 @@ school-name, .panel-nav button, .category-tab, .button, .text-button { font-weig
 .map-controls > button, .zoom-controls, .panel-expand { border: 0; border-radius: 12px; }
 .zoom-controls button + button { border-radius: 0 0 12px 12px; }
 .map-key { padding: 0; border: 0; background: transparent; box-shadow: none; font-size: .6875rem; font-weight: 560; text-shadow: 0 0 3px var(--map-road); }
-.category-tab { border: 0; padding-inline: 9px; }
+.category-tab { border: 0; padding-inline: 9px; font-size: .9375rem; }
 .category-tab.active { box-shadow: 0 0 0 1px var(--action), 0 2px 5px #21373712; }
 .category-tabs { padding-inline: 2px; }
 
@@ -735,14 +739,14 @@ school-name, .panel-nav button, .category-tab, .button, .text-button { font-weig
   .route-field input, .route-field textarea { font-size: 1rem; }
   .map-toolbar { top: var(--panel-top-height); right: 0; }
   .map-toolbar .category-tabs { padding-right: var(--edge); }
-  .category-tab { min-height: 37px; }
+  .category-tab { min-height: 37px; font-size: .875rem; }
   .map-controls { bottom: calc(var(--bottom-offset) + var(--visible-sheet) + 11px); gap: 5px; }
   .map-controls .icon-button { width: 42px; min-height: 42px; }
   .map-controls [data-action="fit-map"] { display: none; }
   .map-key { bottom: calc(var(--bottom-offset) + var(--visible-sheet) + 10px); }
   .map-route-key { gap: 9px; }
-  .district-label .map-label { font-size: .71rem; }
-  .district-label .map-label svg { width: 12px; height: 12px; }
+  .district-label .map-label { font-size: .875rem; }
+  .district-label .map-label svg { width: 15px; height: 15px; }
   .map-label { max-width: 118px; font-size: .6875rem; }
   .map-destination:not(.chosen-destination) .destination-dot { width: 21px; height: 21px; }
   .panel-sheet {
@@ -936,7 +940,7 @@ school-name, .panel-nav button, .category-tab, .button, .text-button { font-weig
    Touch targets: every control reaches StepNav's 44×44 target. Map markers keep their drawn size;
    only the hit area grows, and it stays centred on the same map point. */
 button.map-marker { width: 44px; height: 44px; }
-button.map-marker.district-label { width: 94px; height: 44px; }
+button.map-marker.district-label { width: 106px; height: 44px; }
 .map-controls .icon-button, .panel-header .icon-button, .route-mode-bar > .icon-button { width: 44px; flex-basis: 44px; min-height: 44px; }
 .brand { min-height: 44px; }
 .text-button, .query-examples button { min-width: 44px; }
@@ -1207,7 +1211,7 @@ button.map-marker.district-label { width: 94px; height: 44px; }
   [data-student-demo] .welfare-app:has(.resume-banner):not(.compact-sheet) { --sheet-min: 210px; }
 }
 @media (max-width: 899px) and (max-height: 700px) {
-  [data-student-demo][data-mode="compare"] .welfare-app { --controls-reserve: 70px; }
+  [data-student-demo][data-mode="compare"][data-searching="false"] .welfare-app { --controls-reserve: 116px; }
   [data-student-demo]:is([data-mode="detail"],[data-mode="compare"]) .zoom-controls { display: none; }
 }
 @media (max-width: 899px) and (max-height: 620px) {
