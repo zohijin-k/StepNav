@@ -173,13 +173,13 @@ function fillIcons(parent=document){parent.querySelectorAll('[data-icon]').forEa
 function profileLabel(profile=state.profile){
   if(studentDemo)return [({enrolled:'재학 중',leave:'휴학 중',graduate:'졸업생'})[profile.enrollment],
     ...studentKeys.map(k=>profile[k]),profile.province,profile.district,profile.age!=null?`만 ${profile.age}세`:'',
-    EMPLOYMENT_OPTIONS.find(([id])=>id===profile.employment)?.[1]].filter(Boolean).join(' · ')||'내 상황 미설정';
-  return [({enrolled:'재학 중',leave:'휴학 중',graduate:'졸업생'})[profile.enrollment],profile.year?`${profile.year==='5'?'5학년 이상':`${profile.year}학년`}`:'',REGION_OPTIONS.find(([id])=>id===profile.residence)?.[1],profile.age!=null?`만 ${profile.age}세`:'',EMPLOYMENT_OPTIONS.find(([id])=>id===profile.employment)?.[1]].filter(Boolean).join(' · ')||'내 상황 미설정';}
+    EMPLOYMENT_OPTIONS.find(([id])=>id===profile.employment)?.[1]].filter(Boolean).join(' · ')||'내 위치 미설정';
+  return [({enrolled:'재학 중',leave:'휴학 중',graduate:'졸업생'})[profile.enrollment],profile.year?`${profile.year==='5'?'5학년 이상':`${profile.year}학년`}`:'',REGION_OPTIONS.find(([id])=>id===profile.residence)?.[1],profile.age!=null?`만 ${profile.age}세`:'',EMPLOYMENT_OPTIONS.find(([id])=>id===profile.employment)?.[1]].filter(Boolean).join(' · ')||'내 위치 미설정';}
 function profileSummary(profile){
-  if(studentDemo&&profileLabel(profile)!=='내 상황 미설정')return profileLabel(profile);
+  if(studentDemo&&profileLabel(profile)!=='내 위치 미설정')return profileLabel(profile);
   if(profile.enrollment||profile.year||Object.keys(regionalProfile(profile)).length)return profileLabel(profile);
   if(profile.interests?.length)return `관심 분야 ${profile.interests.length}개`;
-  return profile.major?'전공·모집 구분 설정됨':'내 상황 미설정';
+  return profile.major?'전공·모집 구분 설정됨':'내 위치 미설정';
 }
 function saveState(){
   try{
@@ -213,9 +213,9 @@ function updateShell(){
   }
   $('saved-count').textContent=savedHere().length;
   if(!studentDemo)$('school-name').textContent=currentSchool().name;
-  const situation=hasProfile()?profileSummary(state.profile):'내 상황 설정';
+  const situation=hasProfile()?profileSummary(state.profile):'내 위치 설정';
   $('profile-summary').textContent=situation;
-  $('departure-button').setAttribute('aria-label',`내 상황 · ${situation}`);
+  $('departure-button').setAttribute('aria-label',`출발지 · ${situation}`);
   document.querySelectorAll('button[data-view]').forEach(button=>{
     const active=button.dataset.view===(view==='route'||view==='plan'?returnView:view);
     button.classList.toggle('active',active);
@@ -374,7 +374,7 @@ function renderMap(){
     return p.id!==selected?.id&&!planFor(p).gate;
   }).slice(0,comparing?4:2):[];
   const completed=selected?completedFor(selected):[];
-  const departure=hasProfile()?profileSummary(state.profile):'내 상황';
+  const departure=hasProfile()?profileSummary(state.profile):'내 위치';
   const planRoute=view==='plan'?selectedPlanRoute():null;
   const key=$('map-route-key');
   if(planRoute){
@@ -473,10 +473,10 @@ function rankGrounds(ranking){
 }
 function analysisNote(){
   const profile=effectiveProfile();
-  const parts=[profileLabel(profile)==='내 상황 미설정'?'':profileLabel(profile),...profile.interests.map(id=>catalog.categories.find(c=>c.id===id)?.name)].filter(Boolean);
+  const parts=[profileLabel(profile)==='내 위치 미설정'?'':profileLabel(profile),...profile.interests.map(id=>catalog.categories.find(c=>c.id===id)?.name)].filter(Boolean);
   if(!parts.length)return '';
   const inferred=inferredSituation();
-  return `<div class="analysis-note"><div><span>반영한 상황</span><span class="situation-chips">${parts.map(t=>esc(t)).join(' · ')}</span></div><div class="analysis-actions">${inferred?'<button class="text-button" data-action="adopt-situation">내 상황으로 저장</button>':''}<button class="text-button" data-action="profile">수정</button></div></div>`;
+  return `<div class="analysis-note"><div><span>반영한 상황</span><span class="situation-chips">${parts.map(t=>esc(t)).join(' · ')}</span></div><div class="analysis-actions">${inferred?'<button class="text-button" data-action="adopt-situation">내 위치로 저장</button>':''}<button class="text-button" data-action="profile">수정</button></div></div>`;
 }
 // Rule fields found in the written search that differ from the saved situation.
 function inferredSituation(){
@@ -519,7 +519,7 @@ function renderWelcome(){
       <div class="query-examples" aria-label="검색 예시">${situations.map(s=>`<button data-action="example" data-query="${s}">${s}</button>`).join('')}</div>
     </div>
     ${firstVisit()?`<ol class="first-steps" aria-label="이용 순서">
-      <li>내 상황 설정</li><li>목적지 검색</li><li>신청 단계 확인</li>
+      <li>내 위치 설정</li><li>목적지 검색</li><li>신청 단계 확인</li>
     </ol>`:''}
     ${resume}
     <button class="text-button write-situation" data-action="show-situation" aria-controls="situation-search" aria-expanded="false">상황을 문장으로 검색 ${icon('chevron')}</button>
@@ -550,7 +550,7 @@ function renderDiscovery(){
   const matchingClosed=!items.length&&(query||destinationQuery)?closedMatches():0;
   let emptyResults;
   if(onlyMatched&&!hasProfile()&&!Object.keys(analyzeSituation(query,catalog.categories).profile).length){
-    emptyResults=empty('비교할 상황을 알려주세요',studentDemo?'대학 구분, 학기·과정, 계열을 입력해 주세요.':'학적·학년을 입력하면 제도 조건과 비교할 수 있어요.','내 상황 설정','profile');
+    emptyResults=empty('비교할 상황을 알려주세요',studentDemo?'대학 구분, 학기·과정, 계열을 입력해 주세요.':'학적·학년을 입력하면 제도 조건과 비교할 수 있어요.','내 위치 설정','profile');
   }else if(onlyMatched||includeClosed&&!rerouteResult){
     emptyResults=empty('필터에 맞는 제도가 없어요','적용한 조건을 해제하면 다른 제도도 볼 수 있어요.','필터 초기화','clear-filters');
   }else if(rerouteResult){
@@ -667,7 +667,7 @@ function tripInfo(p,e){
         <p class="eligibility-title status-text ${({eligible:'matched',unknown:'check',ineligible:'ineligible'})[e.eligibility]}">${eligibilityDetails[e.eligibility]}</p>
         ${conditions.length?`<ul class="check-list">${conditions.join('')}</ul>`:`<p class="subtle-copy">${esc(p.eligibility)}</p>`}
         ${studentDemo&&p.eligibility!=='Unknown'?`<details class="student-evidence"><summary>추가 확인 · 자격 조건 원문</summary><p>${esc(p.eligibility)}</p></details>`:''}
-        <button class="text-button" data-action="profile">내 상황 수정</button>
+        <button class="text-button" data-action="profile">내 위치 수정</button>
       </section>
       <details class="info-panel">
         <summary>제도 정보</summary>
@@ -939,7 +939,7 @@ function renderPlan(){
     <section class="plan-itinerary" aria-labelledby="plan-itinerary-title">
       <h2 id="plan-itinerary-title">${esc(route.label)} 경로 순서</h2>
       <dl class="plan-position">
-        <div><dt>현재 위치</dt><dd>${lastDone?`${esc(lastDone.title)} 경로 완료`:'출발지 · 내 상황'}</dd></div>
+        <div><dt>현재 위치</dt><dd>${lastDone?`${esc(lastDone.title)} 경로 완료`:'출발지 · 내 위치'}</dd></div>
         <div><dt>다음 행동</dt><dd>${route.position.nextAction?`${esc(route.position.nextAction.title)} <small>${esc(title(route.position.nextAction.programId))}</small>`:'모든 제도의 경로 확인 완료'}</dd></div>
         <div><dt>최종 목표</dt><dd>${esc(title(route.position.goal))}</dd></div>
       </dl>
@@ -1474,7 +1474,7 @@ function eraseRecords(){
   closeSheet();
   storeEntry();
   render();
-  if(storageAvailable)toast('이 브라우저의 상황 설정과 기록을 지웠어요.');
+  if(storageAvailable)toast('이 브라우저의 내 위치 설정과 기록을 지웠어요.');
 }
 function handleAction(action,button,event){
   const {id,step}=button.dataset;
@@ -1646,7 +1646,7 @@ function handleAction(action,button,event){
       state.profile={...state.profile,...found};
       saveState();
       render();
-      toast(`${profileLabel(state.profile)}을(를) 내 상황으로 저장했어요. 다음 검색부터 다시 입력하지 않아도 돼요.`);
+      toast(`${profileLabel(state.profile)}을(를) 내 위치로 저장했어요. 다음 검색부터 다시 입력하지 않아도 돼요.`);
       break;
     }
     case 'reset-profile': {
@@ -1914,7 +1914,7 @@ document.addEventListener('submit',event=>{
     }else{
       render();
     }
-    if(storageAvailable)toast('내 상황을 적용했어요.');
+    if(storageAvailable)toast('내 위치를 저장했어요.');
   }
 });
 document.addEventListener('input',event=>{

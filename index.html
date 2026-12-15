@@ -45,8 +45,8 @@
         </nav>
         <div class="route-inputs" id="route-inputs">
           <button class="route-field departure-field profile-link" id="departure-button" data-action="profile">
-            <span class="route-field-label"><i class="route-field-origin"></i>내 상황</span>
-            <span id="profile-summary">내 상황 설정</span>
+            <span class="route-field-label"><i class="route-field-origin"></i>출발지</span>
+            <span id="profile-summary">내 위치 설정</span>
             <span class="field-chevron" data-icon="chevron"></span>
           </button>
           <form id="destination-form" class="route-field">
@@ -88,7 +88,7 @@
       <button data-view="home"><span data-icon="route"></span>길찾기</button>
       <button data-view="catalog"><span data-icon="compass"></span>복지 탐색</button>
       <button data-view="journeys"><span data-icon="bookmark"></span>나의 경로</button>
-      <button data-action="profile"><span data-icon="user"></span>내 상황</button>
+      <button data-action="profile"><span data-icon="user"></span>내 위치</button>
     </nav>
     <section class="map-view" aria-label="지원제도 경로 지도">
       <div class="map-surface" id="map-surface">
@@ -114,8 +114,8 @@
   <dialog id="profile-dialog" class="sheet profile-dialog" aria-labelledby="profile-title">
     <form id="profile-form">
       <header class="dialog-head">
-        <h2 id="profile-title" tabindex="-1">내 상황 설정</h2>
-        <button type="button" class="icon-button" data-action="close-profile" aria-label="상황 설정 닫기" data-icon="close"></button>
+        <h2 id="profile-title" tabindex="-1">내 위치 설정</h2>
+        <button type="button" class="icon-button" data-action="close-profile" aria-label="내 위치 설정 닫기" data-icon="close"></button>
       </header>
       <div class="sheet-body">
         <p class="dialog-intro">학교는 기본으로 설정돼요. 나머지는 아는 항목만 입력하세요. 이 브라우저에만 저장돼요.</p>
@@ -145,7 +145,7 @@
       </div>
       <footer class="dialog-actions">
         <button type="button" class="button subtle" data-action="reset-profile">선택 비우기</button>
-        <button type="submit" class="button primary">내 상황 저장</button>
+        <button type="submit" class="button primary">내 위치 저장</button>
       </footer>
     </form>
   </dialog>

@@ -183,6 +183,8 @@ async function checkOverview(page,width){
     nodes.every(n=>getComputedStyle(n.parentElement).backgroundColor==='rgb(255, 255, 255)')));
   const steps=page.locator('.first-steps');
   assert.equal(await steps.locator('li').count(),3);
+  assert.equal(await steps.locator('li').first().innerText(),'내 위치 설정');
+  assert.equal(await page.locator('#profile-summary').innerText(),'내 위치 설정');
   assert.ok(await steps.evaluate(el=>el.scrollWidth<=el.clientWidth&&parseFloat(getComputedStyle(el).letterSpacing)>0));
   const lights=page.locator('.building-lights');
   await page.emulateMedia({colorScheme:'dark'});
@@ -199,6 +201,7 @@ async function checkOverview(page,width){
   await fits();
   await origin.click();
   await page.locator('#profile-dialog').waitFor();
+  assert.equal(await page.locator('#profile-title').innerText(),'내 위치 설정');
   await fits('#profile-dialog .sheet-body');
   await page.locator('[data-action=close-profile]').click();
   await page.locator('[data-view=catalog]:visible').click();
