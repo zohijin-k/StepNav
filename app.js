@@ -544,8 +544,10 @@ function tripInfo(p,e){
       </details>
       <details class="info-panel">
         <summary>공식 자료·확인일·변경 이력</summary>
-        ${catalog.dataset==='public-demo'&&p.rights?`<p class="subtle-copy">출처 ${esc(p.rights.name)} · 수집일 ${esc(new Date(Date.parse(p.welfare.collectedAt)+32400000).toISOString().slice(0,10))}</p>
+        ${catalog.dataset==='public-demo'&&p.rights?`<p><strong>${esc(p.title)}</strong></p>
+        <p class="subtle-copy">출처 ${esc(p.rights.name)}<br>수집일 ${esc(new Date(Date.parse(p.welfare.collectedAt)+32400000).toISOString().slice(0,10))}</p>
         <p><a class="source-link" href="${esc(p.rights.terms)}" target="_blank" rel="noopener noreferrer">이용 조건 · ${esc(p.rights.license)}</a></p>
+        ${p.welfare.fields.apply==='Unknown'?'<p class="status-text check">신청처 확인 필요</p>':''}
         <a class="source-link" href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">원문 보기 ${icon('external')}</a>`:`<a class="source-link" href="${esc(policyLink(p))}" target="_blank" rel="noopener noreferrer">${esc(p.publisher)} 공식 안내 ${icon('external')}</a>`}
         <p class="source-excerpt">${esc(p.sourceSummary)}</p><p class="subtle-copy">자료 확인일 ${esc(p.checkedAt)}${sourceFreshness(p.checkedAt,new Date()).stale?` <span class="status-text check">· 확인 후 ${sourceFreshness(p.checkedAt,new Date()).days}일 경과</span>`:''}</p>
         ${p.welfare?.references?.length?`<ul class="document-list">${p.welfare.references.map((href,index)=>`<li><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${referenceLabel(p,href,index)} ${icon('external')}</a></li>`).join('')}</ul>`:''}

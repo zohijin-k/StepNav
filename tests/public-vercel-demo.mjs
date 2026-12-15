@@ -1,5 +1,5 @@
 // The public Vercel demo (npm run build:vercel) is built in a clean copy that also holds decoy operating files,
-// the way a working copy with the private catalog would look. Only the authored fictional catalog may reach the output.
+// the way a working copy with the private catalog would look. Only the selected edition may reach the output.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn, spawnSync} from 'node:child_process';
@@ -14,9 +14,10 @@ const repo = fileURLToPath(new URL('../', import.meta.url));
 const SOURCES = ['demo', 'lib', 'scripts', 'index.html', 'app.js', 'style.css', 'favicon.svg', 'package.json', 'vercel.json'];
 const DECOY = 'DECOY-OPERATING-RECORD-5c1e';
 
-function copy() {
+function copy({authored=true}={}) {
   const dir = mkdtempSync(join(tmpdir(), 'stepnav-vercel-'));
   for (const item of SOURCES) cpSync(join(repo, item), join(dir, item), {recursive:true});
+  if(authored) authoredRelease(dir);
   // Decoys in the places the operating copy keeps its private files.
   const operating = {schemaVersion:3, dataset:'operational', updatedAt:'2026-12-07', note:DECOY,
     programs:[{id:'jbnu-real', source:'https://www.jbnu.ac.kr/web/Board/1/detailView.do', title:DECOY}]};
@@ -126,7 +127,23 @@ test('the local Vercel preview answers the static API with the demo data and the
   assert.equal((await get('/.env')).status, 404);
 });
 
-import {testRelease} from './demo-release-fixture.mjs';
+import {authoredRelease,testRelease} from './demo-release-fixture.mjs';
+
+test('the public release publishes exactly the approved programs still in scope on the review date', t=>{
+  const dir=copy({authored:false});
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const result=build(dir);
+  assert.equal(result.status,0,result.stderr);
+  const read=file=>JSON.parse(readFileSync(join(dir,file),'utf8'));
+  const {records}=read('demo/release.json');
+  const approvals=read('demo/approvals.json');
+  const catalog=read('dist/vercel/data/catalog.json');
+  assert.equal(catalog.dataset,'public-demo');
+  assert.deepEqual(catalog.programs.map(p=>p.id),records.map(r=>r.id));
+  assert.deepEqual(records.map(r=>r.id).sort(),Object.keys(approvals).sort());
+  for(const r of records) assert.ok(r.fields.deadline==='Unknown'||r.fields.deadline>=r.checkedAt,r.id);
+  for(const file of outputFiles(dir)) assert.ok(!readFileSync(join(dir,'dist/vercel',file),'utf8').includes(DECOY),file);
+});
 
 test('a reviewed edition requires both scoped rights and separate approval for every revision', async t=>{
   for(const [name,change,error] of [

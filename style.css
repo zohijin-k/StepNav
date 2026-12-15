@@ -36,6 +36,13 @@
 [hidden] { display: none !important; }
 body { margin: 0; min-width: 0; height: 100dvh; overflow: hidden; letter-spacing: -.018em; overflow-wrap: anywhere; }
 body.sheet-open { overflow: hidden; }
+/* Keep the full navigation in view when the demo banner wraps. */
+body:has(> p[role="status"]) { display: flex; flex-direction: column; }
+body > p[role="status"] {
+  flex: none; padding: max(6px, env(safe-area-inset-top, 0px)) 12px 6px;
+  background: var(--selection); color: var(--ink); text-align: center; font-size: .875rem; font-weight: 600;
+}
+body > p[role="status"] ~ .welfare-app { flex: 1; min-height: 0; height: auto; }
 h1, h2, h3, p, ol, ul, dl, dd { margin: 0; }
 h1, h2, h3 { line-height: 1.25; letter-spacing: -.045em; }
 h1, h2, h3, p, button, summary, label { word-break: keep-all; overflow-wrap: anywhere; }

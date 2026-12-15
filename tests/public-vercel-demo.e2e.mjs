@@ -1,15 +1,30 @@
-// The built public demo (dist/vercel) in Chromium: the student journey works on the fictional catalog,
-// no request leaves the demo origin, no real school name is shown and every link opens the local notice page.
+// Keep the fictional journey isolated from the selected public release.
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {execFileSync,spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 import test from 'node:test';
 import {chromium} from 'playwright';
+import {cpSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {authoredRelease,testRelease} from './demo-release-fixture.mjs';
+import {notice} from '../scripts/demo-release.mjs';
+
+function fixture(t) {
+  const cwd=mkdtempSync(join(tmpdir(),'stepnav-disclosures-'));
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+  for(const path of ['demo','scripts','lib','package.json','vercel.json','index.html','style.css','app.js','favicon.svg'])
+    cpSync(path,join(cwd,path),{recursive:true});
+  return cwd;
+}
 
 test('the public Vercel demo supports the student journey on fictional data only', {timeout:60_000}, async t => {
+  const cwd=fixture(t);
+  authoredRelease(cwd);
+  execFileSync(process.execPath,['scripts/build-vercel-demo.mjs'],{cwd});
   const preview = spawn(process.execPath, ['scripts/preview-vercel-demo.mjs'], {
-    cwd:new URL('../', import.meta.url), env:{STEPNAV_WEB_PORT:'0'}, stdio:['ignore', 'pipe', 'inherit'],
+    cwd, env:{STEPNAV_WEB_PORT:'0'}, stdio:['ignore', 'pipe', 'inherit'],
   });
   const stopped = new Promise(resolve => preview.once('close', resolve));
   t.after(async () => { preview.kill('SIGTERM'); await stopped; });
@@ -71,19 +86,19 @@ test('the public Vercel demo supports the student journey on fictional data only
   }
 });
 
-import {execFileSync} from 'node:child_process';
-import {cpSync,mkdtempSync,rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {testRelease} from './demo-release-fixture.mjs';
-
 test('source disclosures on a disposable release fixture, without external navigation', {timeout:60000},async t=>{
-  const cwd=mkdtempSync(join(tmpdir(),'stepnav-disclosures-'));
-  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
-  for(const path of ['demo','scripts','lib','package.json','vercel.json','index.html','style.css','app.js','favicon.svg'])
-    cpSync(path,join(cwd,path),{recursive:true});
+  const cwd=fixture(t);
   const records=testRelease(cwd);
   execFileSync(process.execPath,['scripts/build-vercel-demo.mjs'],{cwd});
+  await checkDisclosures(t,cwd,records,true);
+});
+
+test('source disclosures for every program in the local public build', {timeout:60000},async t=>{
+  const {records}=JSON.parse(readFileSync('demo/release.json','utf8'));
+  await checkDisclosures(t,process.cwd(),records,false);
+});
+
+async function checkDisclosures(t,cwd,records,isFixture){
   const preview=spawn(process.execPath,['scripts/preview-vercel-demo.mjs'],{cwd,env:{STEPNAV_WEB_PORT:'0'},stdio:['ignore','pipe','inherit']});
   const stopped=once(preview,'close');
   t.after(async()=>{preview.kill('SIGTERM');await stopped});
@@ -103,21 +118,25 @@ test('source disclosures on a disposable release fixture, without external navig
       if(new URL(route.request().url()).origin===origin)return route.continue();
       errors.push('external request');return route.abort();
     });
-    await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+09:00'));
+    if(isFixture)await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+09:00'));
+    await page.goto(origin);
+    assert.equal(await page.locator('body > p[role="status"]').innerText(),notice);
+    assert.ok(await page.locator('#welfare-app').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1));
     for(const row of records){
       await page.goto(origin+'/#/route/'+row.id);
       await page.locator('[data-action="route-info"]:visible').first().click();
       const panel=page.locator('#route-info-dialog details').filter({hasText:'공식 자료·확인일'});
       await panel.locator('summary').click();
       const text=await panel.innerText();
-      for(const fact of [row.rights.name,row.rights.license,'수집일 2026-12-14','자료 확인일 2026-12-15'])
+      const collected=new Date(Date.parse(row.collectedAt)+9*3600000).toISOString().slice(0,10);
+      for(const fact of [row.fields.title,row.rights.name,row.rights.license,'수집일 '+collected,'자료 확인일 '+row.checkedAt,'신청처 확인 필요'])
         assert.ok(text.includes(fact),text);
       assert.deepEqual(await panel.locator('a').evaluateAll(as=>as.map(a=>a.href)),[row.rights.terms,row.rights.url]);
       const body=await page.locator('body').innerText();
       assert.match(body,/추가 확인/);
-      if(row.sourceId==='S01')assert.match(body,/마감/);
+      if(isFixture&&row.sourceId==='S01')assert.match(body,/마감/);
       await page.goto('about:blank');
     }
     assert.deepEqual(errors,[]);
   });
-});
+}

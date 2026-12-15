@@ -1,5 +1,343 @@
 {
-  "edition": "authored",
-  "basis": "StepNav 자체 작성 가상 예시",
-  "sha256": "2bc285e047d56f3a93fd6ccad3daa6c72325e4f4d13758044975a4a60921cd39"
+  "edition": "public-sources",
+  "records": [
+    {
+      "id": "welfare-c0f94c5b56282ae6",
+      "sourceId": "S01",
+      "sourceHash": "a18d91a4dc78817ae0039216fa8101437276e2fe561c28020f8c1deef4fc6ef0",
+      "rights": {
+        "name": "한국장학재단 · 학자금지원정보(대학생)",
+        "url": "https://www.data.go.kr/data/15028252/fileData.do",
+        "license": "이용허락범위 제한 없음",
+        "terms": "https://www.data.go.kr/ugs/selectPortalPolicyView.do"
+      },
+      "collectedAt": "2026-12-15T11:11:37.295Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "장학생",
+        "target": "4년제(5~6년제포함)기술대학원격대학전문대(2~3년제)제한없음특정대학학점은행제 대학해외대학 · 대학2학기대학3학기대학4학기대학5학기대학6학기대학7학기대학8학기이상대학신입생 · 공학계열교육계열사회계열예체능계열의약계열인문계열자연계열제한없음",
+        "eligibility": "특정자격 ○ 자신의 분야에 누구보다 열정이 있다고 자신하는 2026년 기준 최소 1학기 이상의 재학기간이 남아있는 학생 및 지망생○ 서울예술대학교 연기/극작/문예창작 전공자○ 동국대학교 연기 전공자○ 창작 지원금: 학교·학과·전공·재학기간 무관",
+        "period": "2026-10-30 ~ 2026-12-31",
+        "benefit": "○ 100만원※ 자세한 사항은 첨부파일 또는 홈페이지 참고",
+        "documents": "○ 연기 장학생 지원신청서 및 동영상(자기소개 및 연기)○ 극작 장학생 지원신청서 및 동영상(자기소개) 및 작품 (장르 구분 없음)○ 예술 장학생 지원신청서 및 동영상(자기소개) 및 활동 내역※ 자세한 사항은 첨부파일 또는 홈페이지 참고",
+        "procedure": "Unknown",
+        "department": "박신양FUN장학회",
+        "apply": "Unknown",
+        "opensAt": "2026-10-30",
+        "deadline": "2026-12-31"
+      }
+    },
+    {
+      "id": "welfare-f0a304878ba5b933",
+      "sourceId": "S01",
+      "sourceHash": "a18d91a4dc78817ae0039216fa8101437276e2fe561c28020f8c1deef4fc6ef0",
+      "rights": {
+        "name": "한국장학재단 · 학자금지원정보(대학생)",
+        "url": "https://www.data.go.kr/data/15028252/fileData.do",
+        "license": "이용허락범위 제한 없음",
+        "terms": "https://www.data.go.kr/ugs/selectPortalPolicyView.do"
+      },
+      "collectedAt": "2026-12-15T11:11:37.295Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "국가근로장학금",
+        "target": "4년제(5~6년제포함)기술대학원격대학전문대(2~3년제) · 대학2학기대학3학기대학4학기대학5학기대학6학기대학7학기대학8학기이상대학신입생 · 제한없음",
+        "eligibility": "성적기준 ○ 직전학기 C0수준(70점/100점 만점 이상)○ 학생이 장애인·자립준비청년((구)보호종료아동)인 경우 성적기준 적용 제외 가능 · 소득기준 ○ 학자금 지원 9구간 이하※ 자세한 사항은 홈페이지 참고 · 특정자격 ○ 기본요건을 충족하는 학생에 대해 우선선발 기준을 고려하여 대학자체 선발기준에 따라 선발※ 자세한 사항은 홈페이지 참고 · 자격제한 ○ 대학생 근로장학사업(국가근로·대학생 청소년 교육지원장학금·다문화탈북(이주북한배경)학생 멘토링장학금·대학생 청소년 AI교육지원장학금) 내 중복참여 불가※ 자세한 사항은 홈페이지 참고",
+        "period": "2026-03-01 ~ 2027-02-28",
+        "benefit": "○ (26년 시급단가) 교내근로 10320원○ (26년 시급단가) 교외근로 12790원",
+        "documents": "※ 자세한 사항은 홈페이지 참고",
+        "procedure": "Unknown",
+        "department": "(재)한국장학재단",
+        "apply": "Unknown",
+        "opensAt": "2026-03-01",
+        "deadline": "2027-02-28"
+      }
+    },
+    {
+      "id": "welfare-b710b58fac3810e9",
+      "sourceId": "S01",
+      "sourceHash": "a18d91a4dc78817ae0039216fa8101437276e2fe561c28020f8c1deef4fc6ef0",
+      "rights": {
+        "name": "한국장학재단 · 학자금지원정보(대학생)",
+        "url": "https://www.data.go.kr/data/15028252/fileData.do",
+        "license": "이용허락범위 제한 없음",
+        "terms": "https://www.data.go.kr/ugs/selectPortalPolicyView.do"
+      },
+      "collectedAt": "2026-12-15T11:11:37.295Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "대학생 청소년교육지원장학금",
+        "target": "4년제(5~6년제포함)기술대학원격대학전문대(2~3년제) · 대학2학기대학3학기대학4학기대학5학기대학6학기대학7학기대학8학기이상대학신입생 · 공학계열교육계열사회계열예체능계열의약계열인문계열자연계열제한없음",
+        "eligibility": "성적기준 ○ 직전학기 C0수준(70점/100점 만점 이상) · 자격제한 ○ 대학생 근로장학사업(국가근로·대학생 청소년 교육지원장학금·다문화탈북(이주북한배경)학생 멘토링장학금·대학생 청소년 AI교육지원장학금) 내 중복참여 불가※ 자세한 사항은 홈페이지 참고",
+        "period": "2026-03-01 ~ 2027-02-28",
+        "benefit": "○ ('26년) 멘토링 활동시급 12790원",
+        "documents": "Unknown",
+        "procedure": "Unknown",
+        "department": "(재)한국장학재단",
+        "apply": "Unknown",
+        "opensAt": "2026-03-01",
+        "deadline": "2027-02-28"
+      }
+    },
+    {
+      "id": "welfare-1b4c0525b50bdc8f",
+      "sourceId": "S01",
+      "sourceHash": "a18d91a4dc78817ae0039216fa8101437276e2fe561c28020f8c1deef4fc6ef0",
+      "rights": {
+        "name": "한국장학재단 · 학자금지원정보(대학생)",
+        "url": "https://www.data.go.kr/data/15028252/fileData.do",
+        "license": "이용허락범위 제한 없음",
+        "terms": "https://www.data.go.kr/ugs/selectPortalPolicyView.do"
+      },
+      "collectedAt": "2026-12-15T11:11:37.295Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "대학생 청소년 AI 교육지원장학금",
+        "target": "4년제(5~6년제포함)기술대학원격대학전문대(2~3년제) · 대학2학기대학3학기대학4학기대학5학기대학6학기대학7학기대학8학기이상대학신입생 · 공학계열교육계열사회계열예체능계열의약계열인문계열자연계열제한없음",
+        "eligibility": "성적기준 ○ 직전학기 C0수준(70점/100점 만점 이상) · 자격제한 ○ 대학생 근로장학사업(국가근로·대학생 청소년 교육지원장학금·다문화탈북(이주북한배경)학생 멘토링장학금·대학생 청소년 AI교육지원장학금) 내 중복참여 불가 ※ 자세한 사항은 홈페이지 참고",
+        "period": "2026-03-01 ~ 2027-02-28",
+        "benefit": "('26년) 멘토링 활동시급 18000원",
+        "documents": "Unknown",
+        "procedure": "Unknown",
+        "department": "(재)한국장학재단",
+        "apply": "Unknown",
+        "opensAt": "2026-03-01",
+        "deadline": "2027-02-28"
+      }
+    },
+    {
+      "id": "welfare-80e6549b5cc16299",
+      "sourceId": "S01",
+      "sourceHash": "a18d91a4dc78817ae0039216fa8101437276e2fe561c28020f8c1deef4fc6ef0",
+      "rights": {
+        "name": "한국장학재단 · 학자금지원정보(대학생)",
+        "url": "https://www.data.go.kr/data/15028252/fileData.do",
+        "license": "이용허락범위 제한 없음",
+        "terms": "https://www.data.go.kr/ugs/selectPortalPolicyView.do"
+      },
+      "collectedAt": "2026-12-15T11:11:37.295Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "다문화 · 탈북(이주 · 북한배경)학생 멘토링장학금",
+        "target": "4년제(5~6년제포함)기술대학원격대학일반대학원전문대(2~3년제)전문대학원 · 대학2학기대학3학기대학4학기대학5학기대학6학기대학7학기대학8학기이상대학신입생박사과정석사2학기이상석사신입생(1학기) · 공학계열교육계열사회계열예체능계열의약계열인문계열자연계열제한없음",
+        "eligibility": "자격제한 ○ 대학생 근로장학사업(국가근로·대학생 청소년 교육지원장학금·다문화탈북(이주북한배경)학생 멘토링장학금·대학생 청소년 AI교육지원장학금) 내 중복참여 불가 ※ 자세한 사항은 홈페이지 참고",
+        "period": "2026-03-01 ~ 2027-02-28",
+        "benefit": "○ ('26년) 멘토링 활동시급 도시 14000원 농어촌 18000원",
+        "documents": "Unknown",
+        "procedure": "Unknown",
+        "department": "(재)한국장학재단",
+        "apply": "Unknown",
+        "opensAt": "2026-03-01",
+        "deadline": "2027-02-28"
+      }
+    },
+    {
+      "id": "welfare-b84362f741121cd3",
+      "sourceId": "S01",
+      "sourceHash": "a18d91a4dc78817ae0039216fa8101437276e2fe561c28020f8c1deef4fc6ef0",
+      "rights": {
+        "name": "한국장학재단 · 학자금지원정보(대학생)",
+        "url": "https://www.data.go.kr/data/15028252/fileData.do",
+        "license": "이용허락범위 제한 없음",
+        "terms": "https://www.data.go.kr/ugs/selectPortalPolicyView.do"
+      },
+      "collectedAt": "2026-12-15T11:11:37.295Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "대학생 재능봉사 캠프",
+        "target": "4년제(5~6년제포함)기술대학원격대학전문대(2~3년제) · 대학2학기대학3학기대학4학기대학5학기대학6학기대학7학기대학8학기이상대학신입생 · 공학계열교육계열사회계열예체능계열의약계열인문계열자연계열제한없음",
+        "eligibility": "Unknown",
+        "period": "2026-11-01 ~ 2026-12-31",
+        "benefit": "○ ('26년) 멘토 활동지원금 45.3만 원",
+        "documents": "Unknown",
+        "procedure": "Unknown",
+        "department": "(재)한국장학재단",
+        "apply": "Unknown",
+        "opensAt": "2026-11-01",
+        "deadline": "2026-12-31"
+      }
+    },
+    {
+      "id": "welfare-b301a7e5caea27cb",
+      "sourceId": "S01",
+      "sourceHash": "a18d91a4dc78817ae0039216fa8101437276e2fe561c28020f8c1deef4fc6ef0",
+      "rights": {
+        "name": "한국장학재단 · 학자금지원정보(대학생)",
+        "url": "https://www.data.go.kr/data/15028252/fileData.do",
+        "license": "이용허락범위 제한 없음",
+        "terms": "https://www.data.go.kr/ugs/selectPortalPolicyView.do"
+      },
+      "collectedAt": "2026-12-15T11:11:37.295Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "귀농인 대학생 자녀 장학금",
+        "target": "4년제(5~6년제포함)기술대학원격대학일반대학원전문대(2~3년제)전문대학원제한없음학점은행제 대학해외대학 · 대학2학기대학3학기대학4학기대학5학기대학6학기대학7학기대학8학기이상대학신입생 · 공학계열교육계열사회계열예체능계열의약계열인문계열자연계열제한없음",
+        "eligibility": "특정자격 ○ 세대주가 만 65세 이하※ 자세한 사항은 첨부파일 또는 홈페이지 참고 · 지역거주여부 ○ 농업경영을 목적으로 가족이 영주시 농촌지역에 함께 이주하여 주민등록을 전입하고 실제 거주하면서 농업에 종사하는 자※ 자세한 사항은 첨부파일 또는 홈페이지 참고",
+        "period": "2026-01-01 ~ 2026-12-31",
+        "benefit": "○ 100만원 범위 내 귀농인 자녀 대학생에 장학금(입학금/등록금)지원○ 농가당 3년간 지원 가능",
+        "documents": "○ 사업신청서 ○ 주민등록등본/초본(이주 전 타도시 주소 포함) ○ 가족관계증명서○ 농업경영체등록확인서※ 자세한 사항은 첨부파일 또는 홈페이지 참고",
+        "procedure": "Unknown",
+        "department": "경상북도 영주시청",
+        "apply": "Unknown",
+        "opensAt": "2026-01-01",
+        "deadline": "2026-12-31"
+      }
+    },
+    {
+      "id": "welfare-25b0dfda0cf1de7e",
+      "sourceId": "S01",
+      "sourceHash": "a18d91a4dc78817ae0039216fa8101437276e2fe561c28020f8c1deef4fc6ef0",
+      "rights": {
+        "name": "한국장학재단 · 학자금지원정보(대학생)",
+        "url": "https://www.data.go.kr/data/15028252/fileData.do",
+        "license": "이용허락범위 제한 없음",
+        "terms": "https://www.data.go.kr/ugs/selectPortalPolicyView.do"
+      },
+      "collectedAt": "2026-12-15T11:11:37.295Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "제대군인대부지원(나라사랑대출)",
+        "target": "4년제(5~6년제포함)전문대(2~3년제) · 대학2학기대학3학기대학4학기대학5학기대학6학기대학7학기대학8학기이상대학신입생 · 공학계열교육계열사회계열예체능계열의약계열인문계열자연계열제한없음",
+        "eligibility": "특정자격 ○ 국가보훈부에 등록된 10년이상 장기복무 제대군인※ 자세한 사항은 첨부파일 또는 홈페이지 참고 · 자격제한 ○ 학자금 대출제도를 운용하는 타기관으로부터 동일 학기 학자금 지원을 받았거나 받을 분 ※ 자세한 사항은 첨부파일 또는 홈페이지 참고",
+        "period": "2026-01-02 ~ 2026-12-31",
+        "benefit": "○ 학기당 500만원 한도내에서 실제소요(입학금·수업료) 금액 지원※ 연 이율 4.0% / 상환기간: 5년※ 신청전 한국장학재단 학자금 지원사업의 내용을 확인한 후 대부지원 신청 여부 최종 선택 필요. 대부지원 후 이중 수혜자로 확인될 경우 일시 상환 조치 됨",
+        "documents": "○ 등록금 고지서 또는 등록금 납부영수증※ 전국 국민은행·농협은행 영업지점/수시 신청※ 위탁은행 대부지원이 불가능한 신용관리 대상자의 경우 주소지 관할 보훈(지)청에서 직접 대부 실시※ 자세한 사항은 첨부파일 또는 홈페이지 참고",
+        "procedure": "Unknown",
+        "department": "국가보훈부",
+        "apply": "Unknown",
+        "opensAt": "2026-01-02",
+        "deadline": "2026-12-31"
+      }
+    },
+    {
+      "id": "welfare-05c3697b3f70c862",
+      "sourceId": "S01",
+      "sourceHash": "a18d91a4dc78817ae0039216fa8101437276e2fe561c28020f8c1deef4fc6ef0",
+      "rights": {
+        "name": "한국장학재단 · 학자금지원정보(대학생)",
+        "url": "https://www.data.go.kr/data/15028252/fileData.do",
+        "license": "이용허락범위 제한 없음",
+        "terms": "https://www.data.go.kr/ugs/selectPortalPolicyView.do"
+      },
+      "collectedAt": "2026-12-15T11:11:37.295Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "남원의 별 특별장학생",
+        "target": "4년제(5~6년제포함)기술대학원격대학일반대학원전문대(2~3년제)전문대학원제한없음학점은행제 대학해외대학 · 대학2학기대학3학기대학4학기대학5학기대학6학기대학7학기대학8학기이상대학신입생 · 공학계열교육계열사회계열예체능계열의약계열인문계열자연계열제한없음",
+        "eligibility": "특정자격 ○ 대회수상 (체육/예술 분야)○ 국가대표선발※ 자세한 사항은 첨부파일 또는 홈페이지 참고 · 지역거주여부 ○ 수상 기준일 본인 또는 보호자가 남원시에 3년 이상 주민등록상 주소지를 두고 있는 대학교 학생 · 자격제한 ○ 동일종목 및 동일수상실적으로 춘향인재장학금과 중복 지급 불가",
+        "period": "2026-01-26 ~ 2026-12-31",
+        "benefit": "○ 대회수상 장학금: 50만원(개인)~1700만원(단체)○ 국가대표선발 장학금: 400백만원※ 자세한 사항은 첨부파일 또는 홈페이지 참고",
+        "documents": "○ 남원의 별 특별장학금 지원 신청서○ 수상 증명 자료○ 대회 요강 자료○ 개인정보 제공 및 활용 동의서※ 자세한 사항은 첨부파일 또는 홈페이지 참고",
+        "procedure": "Unknown",
+        "department": "춘향장학재단",
+        "apply": "Unknown",
+        "opensAt": "2026-01-26",
+        "deadline": "2026-12-31"
+      }
+    },
+    {
+      "id": "welfare-22e22847649312e4",
+      "sourceId": "S01",
+      "sourceHash": "a18d91a4dc78817ae0039216fa8101437276e2fe561c28020f8c1deef4fc6ef0",
+      "rights": {
+        "name": "한국장학재단 · 학자금지원정보(대학생)",
+        "url": "https://www.data.go.kr/data/15028252/fileData.do",
+        "license": "이용허락범위 제한 없음",
+        "terms": "https://www.data.go.kr/ugs/selectPortalPolicyView.do"
+      },
+      "collectedAt": "2026-12-15T11:11:37.295Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "SOS 장학금",
+        "target": "Unknown",
+        "eligibility": "특정자격 ○ 당해에 발생한 재난·재해(화재 등)로 인한 피해발생 또는 주 양육자의 사망 등으로 학업을 지속하기 어려워 긴급히 지원이 필요한·대학생 · 지역거주여부 ○ 장학생 선발계획 공고일 현재 1년 이상 영천시에 주소를 두고 있는 자(본인 또는 보호자) · 자격제한 ○ 당해연도 내 동일인 중복 지급 불가",
+        "period": "2025-12-24 ~ 2026-12-31",
+        "benefit": "○ 100만원",
+        "documents": "○ 신청서(별지1)○ 개인정보동의서(별지3)○ 주민등록등본 또는 초본 (1년 이상 관내 거주 여부 확인이 가능하도록 발급)○ 화재증명원/재해피해확인서/가족관계증명서(주 양육자의사망 확인) 등 증빙자료○ 대학생은 재학증명서도 첨부※ 자세한 사항은 첨부파일 또는 홈페이지 참고",
+        "procedure": "Unknown",
+        "department": "영천시장학회",
+        "apply": "Unknown",
+        "opensAt": "2025-12-24",
+        "deadline": "2026-12-31"
+      }
+    },
+    {
+      "id": "welfare-edab4a0c9538bd6d",
+      "sourceId": "S01",
+      "sourceHash": "a18d91a4dc78817ae0039216fa8101437276e2fe561c28020f8c1deef4fc6ef0",
+      "rights": {
+        "name": "한국장학재단 · 학자금지원정보(대학생)",
+        "url": "https://www.data.go.kr/data/15028252/fileData.do",
+        "license": "이용허락범위 제한 없음",
+        "terms": "https://www.data.go.kr/ugs/selectPortalPolicyView.do"
+      },
+      "collectedAt": "2026-12-15T11:11:37.295Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "교통사고 생계지원금",
+        "target": "4년제(5~6년제포함)기술대학원격대학일반대학원전문대(2~3년제)전문대학원제한없음학점은행제 대학해외대학 · 대학2학기대학3학기대학4학기대학5학기대학6학기대학7학기대학8학기이상대학신입생박사과정석사2학기이상석사신입생(1학기)제한없음 · 공학계열교육계열사회계열예체능계열의약계열인문계열자연계열제한없음",
+        "eligibility": "특정자격 ○ 화물운송과 관련된 업무 중 사고로 사망한 사업용 화물자동차 운전자의 유가족○ 사고일 기준 1년 이내 신청※ 자세한 사항은 첨부파일 또는 홈페이지 참고 · 자격제한 ○ 사고 내용이 위법으로 판명시 지원 대상에서 제외※ 자세한 사항은 첨부파일 또는 홈페이지 참고",
+        "period": "2026-01-02 ~ 2026-12-31",
+        "benefit": "○ 교통사고 : 1000만원○ 그 밖의 사고 : 500만원",
+        "documents": "○ 교통사고 생계 지원사업 신청서○ 개인정보 수집·이용 및 제3자 제공동의서○ 교통사고 사실확인원○ 사망진단서○ 화물운송종사자격증 사본○ 유가보조금 할인내역서○ 가족관계증명서○ 신청자 명의의 통장사본※ 자세한 사항은 첨부파일 또는 홈페이지 참고",
+        "procedure": "Unknown",
+        "department": "화물복지재단",
+        "apply": "Unknown",
+        "opensAt": "2026-01-02",
+        "deadline": "2026-12-31"
+      }
+    },
+    {
+      "id": "welfare-7f90d0ddb3c57c19",
+      "sourceId": "S01",
+      "sourceHash": "a18d91a4dc78817ae0039216fa8101437276e2fe561c28020f8c1deef4fc6ef0",
+      "rights": {
+        "name": "한국장학재단 · 학자금지원정보(대학생)",
+        "url": "https://www.data.go.kr/data/15028252/fileData.do",
+        "license": "이용허락범위 제한 없음",
+        "terms": "https://www.data.go.kr/ugs/selectPortalPolicyView.do"
+      },
+      "collectedAt": "2026-12-15T11:11:37.295Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "도내 대학 해외교환 장학생",
+        "target": "4년제(5~6년제포함)기술대학원격대학일반대학원전문대(2~3년제)전문대학원제한없음학점은행제 대학해외대학 · 대학2학기대학3학기대학4학기대학5학기대학6학기대학7학기대학8학기이상대학신입생 · 공학계열교육계열사회계열예체능계열의약계열인문계열자연계열제한없음",
+        "eligibility": "성적기준 ○ 직전 2개 학기 학점 평균 3.0 이상 · 소득기준 ○ 학자금 지원구간 6구간(중위소득 130%) · 특정자격 ○ 「경상남도 청년 기본 조례」에 따른 39세('87년) 이하 · 지역거주여부 ○ 도내 대학 소속 학부생",
+        "period": "2026-04-06 ~ 2026-12-18",
+        "benefit": "○ 장학금 지급(1인당 5백만원 이내) ※ 비아시아 500만원 아시아 300만원",
+        "documents": "○ 신청서○ 개인정보 수집이용 등 동의서○ 단기 해외연수 계획서○ 학자금 지원구간 통지서※ 자세한 사항은 첨부파일 또는 홈페이지 참고",
+        "procedure": "Unknown",
+        "department": "경상남도장학회",
+        "apply": "Unknown",
+        "opensAt": "2026-04-06",
+        "deadline": "2026-12-18"
+      }
+    },
+    {
+      "id": "welfare-1bd5f45494254906",
+      "sourceId": "S04",
+      "sourceHash": "6894a1423b3e19337f3a6e7866a860d926c2315fbdb50d7ea3f73c7e8b507675",
+      "rights": {
+        "name": "행정안전부 · 정책브리핑 · 사회연대경제 청년 일경험 사업 (2026-06-23)",
+        "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148966967",
+        "license": "공공누리 제1유형 · 텍스트 본문만",
+        "terms": "https://www.korea.kr/guide/copyRight.do"
+      },
+      "collectedAt": "2026-12-15T11:11:44.514Z",
+      "checkedAt": "2026-12-15",
+      "fields": {
+        "title": "사회연대경제 청년 일경험 사업",
+        "target": "미취업 청년",
+        "eligibility": "19~34세 청년. 별도의 지자체 조례 기준이 있으면 최대 39세까지 가능.",
+        "period": "Unknown",
+        "benefit": "월 234만 원의 참여 수당과 4대 보험",
+        "documents": "Unknown",
+        "procedure": "주민등록지 지방정부의 모집 공고를 확인하고 고용24 정부 지원 일자리 채용관에서 신청",
+        "department": "행정안전부",
+        "apply": "Unknown",
+        "opensAt": "Unknown",
+        "deadline": "Unknown"
+      }
+    }
+  ]
 }

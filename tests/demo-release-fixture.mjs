@@ -4,6 +4,15 @@ import {join} from 'node:path';
 import {sources} from '../demo/rights.mjs';
 import {sha256} from '../scripts/public-files.mjs';
 
+// Pin the original authored edition for its isolation and tampering tests.
+export function authoredRelease(dir) {
+  writeFileSync(join(dir,'demo/release.json'),JSON.stringify({
+    edition:'authored',basis:'StepNav 자체 작성 가상 예시',
+    sha256:'2bc285e047d56f3a93fd6ccad3daa6c72325e4f4d13758044975a4a60921cd39'
+  }));
+  writeFileSync(join(dir,'demo/approvals.json'),'{}');
+}
+
 export function testRelease(dir, change=()=>{}) {
   const records=['S01','S04'].map((sourceId,i)=>({
     id:'welfare-'+String(i+1).repeat(16),sourceId,rights:{...sources[sourceId]},
