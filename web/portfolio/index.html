@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>StepNav · 청년정책 길찾기</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <a class="brand" href="/" id="home"><img src="/favicon.svg" alt="" width="31" height="31">StepNav</a>
+    <span class="subtitle">청년정책 길찾기</span>
+    <button id="history">내 진행 기록</button>
+  </div></header>
+  <main class="wrap">
+    <aside>
+      <h1>어디까지 왔나요?</h1>
+      <form id="profile">
+        <fieldset>
+          <legend>현 위치</legend>
+          <label>거주지<select name="residence"></select></label>
+          <label>재학 상태<select name="enrollment"></select></label>
+          <label>취업 상태<select name="employment"></select></label>
+          <label>익산 전입 후<select name="elapsed"></select></label>
+        </fieldset>
+        <label class="destination" for="search">목적지</label>
+        <input id="search" type="search" placeholder="목표 또는 정책명 검색" autocomplete="off">
+        <button type="submit" class="primary">경로 찾기 <span aria-hidden="true">→</span></button>
+      </form>
+      <div id="resume"></div>
+      <p class="muted" id="storage" role="status">입력한 상황과 진행 기록은 이 브라우저에만 저장됩니다.</p>
+    </aside>
+    <section id="panel" aria-label="길찾기" tabindex="-1"><p role="status">검토된 경로를 불러오는 중입니다.</p></section>
+  </main>
+  <footer class="wrap">온통청년 Open API 수집 자료 · 실시간 갱신되지 않습니다. 현재 접수 여부는 공식 안내에서 확인하세요.</footer>
+</body>
+</html>
