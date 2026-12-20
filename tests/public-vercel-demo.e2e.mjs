@@ -141,6 +141,43 @@ async function checkDisclosures(t,cwd,records,isFixture){
       if(isFixture&&row.sourceId==='S01')assert.match(body,/마감/);
       await page.goto('about:blank');
     }
+    if(!isFixture)await t.test('map and list agree across Korean deadlines',async t=>{
+      t.after(async()=>{
+        await page.goto('about:blank');
+        await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+09:00'));
+      });
+      const overview=async time=>{
+        await page.clock.setFixedTime(new Date(time+'+09:00'));
+        await page.goto(origin+'/?asOf='+time);
+        await page.locator('.welcome-screen').waitFor();
+      };
+      const scholarship=page.locator('.map-cluster.academic');
+      const count=page.locator('.results-heading strong');
+      await overview('2026-12-18T23:59:59');
+      assert.equal(await scholarship.innerText(),'10');
+      await page.clock.setFixedTime(new Date('2026-12-19T00:00:00+09:00'));
+      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      assert.equal(await scholarship.innerText(),'9');
+      await scholarship.click();
+      assert.equal(await count.innerText(),'제도 9개');
+      await overview('2027-03-01T12:00:00');
+      assert.equal(await scholarship.innerText(),'마감');
+      assert.equal(await page.locator('.map-cluster.is-empty').count(),3);
+      assert.equal(await page.locator('.map-cluster').nth(2).innerText(),'1');
+      await scholarship.click();
+      assert.match(await page.locator('.empty-state').innerText(),/마감된 제도 10건/);
+      await page.locator('[data-action=include-closed]').click();
+      assert.equal(await count.innerText(),'제도 10개');
+      assert.ok(await page.locator('#include-closed').isChecked());
+      if(width===390){
+        const filter=page.locator('.advanced-filters');
+        assert.equal(await filter.evaluate(el=>el.open),false);
+        await filter.locator('summary').click();
+        await page.locator('#include-closed').uncheck();
+        assert.equal(await count.innerText(),'제도 0개');
+        assert.ok(await page.locator('[data-action=include-closed]').isVisible());
+      }
+    });
     if(!isFixture)await t.test('national profile, storage and verdicts',async()=>{
       await page.goto(origin);
       await checkStudentForm(page,origin,records,width);
@@ -155,15 +192,31 @@ async function checkOverview(page,width){
     assert.ok(overflow<=1,selector+' overflowed by '+overflow+'px');
   };
   await page.locator('.welcome-screen').waitFor();
+  const panelWidth=()=>page.locator('#main').evaluate(el=>el.getBoundingClientRect().width);
+  const initialWidth=await panelWidth();
+  const camera=()=>page.locator('.nav-camera').getAttribute('transform');
+  const initialCamera=await camera();
+  const districtCenters=()=>page.locator('.district-label .map-label.is-placed').evaluateAll(labels=>labels.map(label=>{
+    const r=label.getBoundingClientRect();
+    return [label.textContent,r.x+r.width/2,r.y+r.height/2];
+  }));
+  const initialLabels=await districtCenters();
+  assert.equal(initialLabels.length,6);
+  for(const tab of ['catalog','journeys','home']){
+    await page.locator('[data-view='+tab+']:visible').first().click();
+    assert.equal(await camera(),initialCamera,tab+' changed the overview camera');
+    assert.equal(await panelWidth(),initialWidth);
+    assert.deepEqual(await districtCenters(),initialLabels,tab+' moved district names');
+  }
   assert.doesNotMatch(await page.locator('body').innerText(),/전국 대학생/);
   const centers=await page.locator('.brand > span, .panel-header button:visible svg').evaluateAll(nodes=>
     nodes.map(node=>{const box=node.getBoundingClientRect();return box.top+box.height/2;}));
   assert.ok(centers.length>=3 && Math.max(...centers)-Math.min(...centers)<=1);
   assert.equal(await page.locator('#map-background .district').count(),6);
-  assert.deepEqual(await page.locator('.district-label .map-label.is-placed').allTextContents(),['장학·학자금','마음·건강','진로·일경험','활동·공모전','학사·학적','캠퍼스 생활']);
+  assert.deepEqual(await page.locator('.district-label .map-label.is-placed').allTextContents(),['생활·경제','건강·돌봄','일자리·창업','문화·여가','교육·장학','주거·교통']);
   const counts=page.locator('.map-cluster .map-number:visible');
-  assert.deepEqual(await counts.allTextContents(),['12','0','1','0','0','0']);
-  assert.equal(await page.locator('button.map-cluster').count(),2);
+  assert.deepEqual(await counts.allTextContents(),['2','0','1','0','10','0']);
+  assert.equal(await page.locator('button.map-cluster').count(),3);
   assert.ok(await page.locator('#map-background .district').evaluateAll(areas=>areas.every(area=>{
     const id=[...area.classList].find(c=>c.startsWith('district-')).slice('district-'.length);
     const block=area.getBoundingClientRect();
@@ -220,7 +273,29 @@ async function checkOverview(page,width){
     await page.locator('.list-toggle').click();
     await fits();
   }
-  if(total<=13)assert.equal(await page.locator('#program-grid .program-card:visible').count(),total);
+  assert.equal(await panelWidth(),initialWidth);
+  const visibleRows=page.locator('#program-grid .program-card:visible');
+  const seen=new Set();
+  for(let i=0;i<total;i++){
+    for(const id of await visibleRows.evaluateAll(nodes=>nodes.map(node=>node.dataset.program))){
+      assert.ok(!seen.has(id));
+      seen.add(id);
+    }
+    const next=page.locator('[data-action=next-programs]');
+    if(!await next.isVisible() || await next.isDisabled())break;
+    await next.click();
+    await fits();
+  }
+  assert.equal(seen.size,total);
+  const previous=page.locator('[data-action=previous-programs]');
+  if(await previous.isVisible() && await previous.isEnabled()){
+    const last=await visibleRows.first().getAttribute('data-program');
+    await visibleRows.first().locator('.card-title').click();
+    await page.locator('[data-action=back]').click();
+    await page.locator('#program-grid').waitFor();
+    assert.equal(await visibleRows.first().getAttribute('data-program'),last);
+    await previous.click();
+  }
   if(width===390){
     await page.locator('.card-title:visible').last().click();
     await page.locator('[data-action=back]').click();
@@ -230,6 +305,34 @@ async function checkOverview(page,width){
   await page.locator('.card-title:visible').first().click();
   await page.locator('.trip-plan').waitFor();
   await fits();
+  assert.equal(await panelWidth(),initialWidth);
+  await page.locator('[data-action=back]').click();
+  const destination=page.locator('#destination-query');
+  const clearSearch=page.locator('#destination-form .clear-query');
+  assert.ok(await clearSearch.isHidden());
+  await destination.fill('임시 검색');
+  await clearSearch.click();
+  assert.equal(await destination.inputValue(),'');
+  assert.ok(await destination.evaluate(el=>el===document.activeElement));
+  assert.ok(await clearSearch.isHidden());
+  await destination.fill('없는경로XYZ');
+  await destination.press('Enter');
+  await page.locator('.empty-state').waitFor();
+  assert.equal(await panelWidth(),initialWidth);
+  assert.equal(await page.locator('#panel-scroll [data-action=clear-search]').count(),0);
+  await clearSearch.click();
+  await visibleRows.first().waitFor();
+  assert.equal(await destination.inputValue(),'');
+  assert.ok(await page.locator('#destination-suggestions').isHidden());
+  await destination.fill('없는경로XYZ');
+  await destination.press('Enter');
+  await page.locator('.empty-state').waitFor();
+  const suggested=page.locator('.empty-examples button');
+  assert.ok(await suggested.count());
+  await suggested.first().click();
+  await visibleRows.first().waitFor();
+  assert.equal(await panelWidth(),initialWidth);
+  assert.ok(await page.locator('#program-grid').evaluate(el=>el.scrollWidth<=el.clientWidth));
 }
 
 async function checkStudentForm(page,origin,records,width){
@@ -309,6 +412,7 @@ async function checkStudentForm(page,origin,records,width){
   await choose('university',width===390?'전문대':'4년제');
   await choose('semester',width===390?'대학 신입생':'3학기');
   await choose('discipline',width===390?'인문':'공학');
+  assert.equal(await form.locator('[name=district]').getAttribute('placeholder'),'예) 전주시');
   await choose('province','경상남도');
   await form.locator('[name=district]').fill('창원시');
   if(width===390){

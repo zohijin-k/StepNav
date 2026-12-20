@@ -52,6 +52,7 @@
           <form id="destination-form" class="route-field">
             <label for="destination-query" class="route-field-label"><span data-icon="pin"></span><span>목적지</span></label>
             <input id="destination-query" name="destination" type="search" maxlength="180" placeholder="장학금, 주거, 취업" autocomplete="off" enterkeyhint="search" disabled>
+            <button type="button" class="clear-query" data-action="clear-search" aria-controls="destination-query" aria-label="검색 지우기" data-icon="close" disabled></button>
             <button type="submit" class="find-button" disabled>경로 찾기</button>
           </form>
           <div class="destination-suggestions" id="destination-suggestions" role="group" aria-label="목적지 추천 검색어" hidden></div>
@@ -60,6 +61,7 @@
           <form id="search-form" class="route-field">
             <label for="situation-query" class="sr-only">필요한 도움이나 내 상황</label>
             <textarea id="situation-query" name="query" rows="1" maxlength="180" placeholder="필요한 도움이나 내 상황을 적어보세요" aria-describedby="search-error" enterkeyhint="search" disabled></textarea>
+            <button type="button" class="clear-query" data-action="clear-search" aria-controls="situation-query" aria-label="상황 검색 지우기" data-icon="close" disabled></button>
             <button type="submit" class="icon-button" aria-label="상황 검색" disabled><span data-icon="search"></span></button>
           </form>
           <p id="search-error" class="field-error" role="alert" hidden></p>

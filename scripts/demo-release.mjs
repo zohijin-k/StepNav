@@ -1,3 +1,4 @@
+import {welfareTopics,welfareTopic} from '../lib/engine.js';
 import {sources} from '../demo/rights.mjs';
 import {catalogVersion} from './catalog-version.mjs';
 import {sha256} from './public-files.mjs';
@@ -16,7 +17,7 @@ export function validateFacts(f) {
       f.title===unknown || f.apply!==unknown || [f.opensAt,f.deadline].some(d=>d!==unknown&&!date(d)))
     throw Error('Unapproved public facts or link');
   const period=f.opensAt===unknown && f.deadline===unknown ? unknown : f.opensAt+' ~ '+f.deadline;
-  if(f.period!==period) throw Error('Inconsistent application dates');
+  if(f.period!==period || (f.opensAt!==unknown && f.deadline!==unknown && f.opensAt>f.deadline)) throw Error('Inconsistent application dates');
 }
 
 function program(record, approvals) {
@@ -35,17 +36,24 @@ function program(record, approvals) {
   if(approval?.status!=='approved' || approval.sha256!==sha256(JSON.stringify(record)))
     throw Error('Missing publication approval for this revision');
   const article=sourceId==='S04';
+  // Scholarship exports may give a whole academic or calendar year instead of a filing window.
+  // Keep the approved dates for provenance and expiry, without inventing a filing deadline.
+  const year=Number(f.opensAt.slice(0,4));
+  const annual=sourceId==='S01' && (
+    (f.opensAt===year+'-03-01' && f.deadline===new Date(Date.UTC(year+1,2,0)).toISOString().slice(0,10)) ||
+    (f.opensAt===year+'-01-01' && f.deadline===year+'-12-31')
+  );
   const source=rights.url;
   const check='자격과 지역 조건은 공식 안내에서 추가 확인해 주세요.';
   const step=(id,title,description)=>({id,title,description,url:source,linkLabel:'원문 확인',checklist:[]});
   // The required destination is an informational link. An unknown application URL stays Unknown in welfare.
-  return {id,schoolId,kind:'guide',category:article?'learning':'aid',title:f.title,publisher:f.department,
+  return {id,schoolId,kind:'guide',category:welfareTopic(f.title),title:f.title,publisher:f.department,
     summary:f.target===unknown?check:f.target,eligibility:f.eligibility,benefit:f.benefit,
-    schedule:f.period===unknown?'모집 기간 미확인':f.period,
+    schedule:annual?'연간 자료 '+f.period+' · 실제 접수 기간은 기관 공고에서 확인하세요.':f.period===unknown?'모집 기간 미확인':f.period,
     opensAt:f.opensAt===unknown?null:f.opensAt,deadline:f.deadline===unknown?null:f.deadline,
     source,apply:source,sourceSummary:article?'본문에 명시된 지원 내용만 안내합니다.':'공공데이터포털에 등록된 해당 회차의 정보입니다.',rights,checkedAt,reviewNote:check,rules:[],tags:[],
     documents:f.documents===unknown?[]:[f.documents],
-    welfare:{fields:f,collectedAt,releaseId:approval.sha256},
+    welfare:{fields:f,collectedAt,releaseId:approval.sha256,...(annual?{periodKind:'reference'}:{})},
     steps:[step('conditions','대상과 자격 확인',check),step('notice','모집 공고 확인',
       f.procedure===unknown?'담당 기관에서 접수 기간과 신청 방법을 확인해 주세요.':f.procedure)]};
 }
@@ -56,8 +64,7 @@ export function publicCatalog(release, approvals) {
   const programs=release.records.map(record=>program(record,approvals));
   const catalog={schemaVersion:3,dataset:'public-demo',demo:true,updatedAt:programs.map(p=>p.checkedAt).sort().at(-1),
     coverage:notice,schools:[{id:schoolId,name:'전국 대학생',shortName:'전국 대학생',coverage:notice}],
-    categories:[{id:'aid',name:'장학·학자금',terms:['등록금','장학금','학자금'],icon:'wallet',color:'#b77825'},
-      {id:'learning',name:'진로·일경험',terms:['취업','일경험'],icon:'book',color:'#526fb5'}],
+    categories:welfareTopics,
     programs,relations:[]};
   catalog.dataVersion=catalogVersion(catalog);
   return catalog;

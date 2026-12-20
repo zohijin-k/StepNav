@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 
 export const PUBLIC_FILES = Object.freeze([
   'index.html','style.css','app.js','favicon.svg',
-  'lib/engine.js','lib/catalog.js','lib/navigation.js','lib/welfare-map.js','lib/welfare-router.js','lib/changelog.js',
+  'lib/planner.js','lib/engine.js','lib/catalog.js','lib/navigation.js','lib/welfare-map.js','lib/welfare-router.js','lib/changelog.js',
   'data/catalog.json','data/catalog-changelog.json'
 ]);
 export const CONTENT_TYPES = Object.freeze({html:'text/html', css:'text/css', js:'text/javascript', svg:'image/svg+xml', json:'application/json'});

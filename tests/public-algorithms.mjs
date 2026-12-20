@@ -27,9 +27,10 @@ test('5 ranking: scores are the documented sums, eligible and "check" come befor
   ]);
   assert.deepEqual(ranked[0].ranking.map(factor => [factor.code, factor.weight]), [['matched', 50], ['direct', 35], ['deadline', 8]]);
 
-  // On leave the enrollment rule excludes grant-a and health: 0 + 35 (+8) — and they move behind every eligible/check item.
+  // On leave the enrollment rule excludes grant-a and health: 0 + 35 (no urgency bonus for excluded programs) — and they move behind every eligible/check item.
   const leave = recommend(synthetic, {profile:{...enrolled, enrollment:'leave'}, destination:'지원금', now:NOW});
-  assert.deepEqual(leave.slice(-2).map(item => [item.id, item.priority, item.score]), [['synthetic-grant-a', 1, 43], ['synthetic-health', 1, 35]]);
+  assert.deepEqual(leave.slice(-2).map(item => [item.id, item.priority, item.score]), [['synthetic-grant-a', 1, 35], ['synthetic-health', 1, 35]]);
+  assert.equal(leave.find(item=>item.id==='synthetic-grant-a').ranking.some(f=>f.code==='deadline'),false);
 
   // A closed program is left out unless asked for; after the deadline grant-a is "closed": -20 + 35 = 15.
   const later = at('2026-12-06T10:00:00+09:00');

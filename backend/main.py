@@ -212,12 +212,21 @@ def evaluate(item, profile, now=None):
     announced_closed = item.get('policy',{}).get('applicationStatus') == 'closed'
     days = (cutoff.astimezone(KST).date() - now.date()).days if cutoff and not item.get('retired') and not announced_closed else None
     closed = bool(item.get('retired') or announced_closed or cutoff and now > cutoff)
-    upcoming = bool(not closed and opening and now < opening)
+    reference = item.get('welfare', {}).get('periodKind') == 'reference'
+    stale = bool('rights' in item and item.get('checkedAt') and
+                 (now.date() - date.fromisoformat(item['checkedAt'])).days > 30)
+    uncertain = reference or stale or ('rights' in item and (not opening or not cutoff or not item.get('checkedAt')))
+    if uncertain:
+        days = None
+    upcoming = bool(not closed and not reference and not stale and opening and now < opening)
     ongoing = item.get('policy', {}).get('applicationStatus') == 'ongoing'
-    availability = 'closed' if closed else 'upcoming' if upcoming else 'open' if opening or cutoff or ongoing else 'unverified'
+    availability = ('closed' if closed else 'upcoming' if upcoming else 'unverified' if uncertain
+                    else 'open' if opening or cutoff or ongoing else 'unverified')
     status = availability if closed or upcoming else {'eligible':'matched','unknown':'check','ineligible':'ineligible'}[eligibility]
     labels = {'closed':'접수 마감','upcoming':'접수 시작 전','ineligible':'조건이 맞지 않아요','check':'추가 확인 필요','matched':'입력 조건과 맞아요'}
-    deadline_label = '공식 안내 종료' if item.get('retired') else labels['closed'] if closed else '오늘 마감' if days == 0 else f'D-{days}' if days is not None else item.get('schedule') or '상시 안내'
+    deadline_label = '공식 안내 종료' if item.get('retired') else labels['closed'] if closed else '오늘 마감' if days == 0 else f'D-{days}' if days is not None else item.get('schedule') or ('상시 안내' if ongoing else '접수 기간 확인 필요')
+    if uncertain and not item.get('retired') and not announced_closed:
+        deadline_label = '자료상 종료' if closed else '접수 기간 확인 필요'
     return {
         'status':status, 'eligibility':eligibility, 'availability':availability, 'conditions':conditions,
         'reasons':reasons, 'missing':missing, 'conflicts':conflicts,

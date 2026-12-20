@@ -1,10 +1,13 @@
 import {STUDENT_FIELDS, studentFacts, REGION_OPTIONS, EMPLOYMENT_OPTIONS, POLICY_SCOPES, policyScope, programInSchool, regionalProfile, analyzeSituation, applicationPeriod, buildRoute, capturePurpose, evaluate, findDestination, nextStep, recommend, reroute, restorePurpose, searchKey, searchProfile, sourceFreshness, STALE_AFTER_DAYS, todayKST, ageFromBirthDate} from './lib/engine.js';
 import {assertCatalog} from './lib/catalog.js';
-import {RECORD_VERSION, activateJourney, activeJourneyOf, completedIndexes, localJourneyFields, localNavigationFields, mergeJourneys, mergeNavigation, navigationRecord, portableJourneys, portableNavigation, removeJourney, restoreJourneys, restoreNavigation, saveJourney, transitionNavigation} from './lib/navigation.js';
+import {mergeTabRecords, RECORD_VERSION, activateJourney, activeJourneyOf, completedIndexes, localJourneyFields, localNavigationFields, mergeJourneys, mergeNavigation, navigationRecord, portableJourneys, portableNavigation, removeJourney, restoreJourneys, restoreNavigation, saveJourney, transitionNavigation} from './lib/navigation.js';
 import {createWelfareMap} from './lib/welfare-map.js';
 import {OFFICIAL_NOTICE, STRATEGIES, journeySnapshot, planWelfareRoutes, progressOf, replanWelfareRoute} from './lib/welfare-router.js';
 import {assertChangelog, describeEntry, diffCatalogs, formatPublication, lastPublication, programHistory} from './lib/changelog.js';
-const paths={route:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16"/>',compass:'<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',wallet:'<path d="M20 8V5H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h15V8H5a1 1 0 0 1 0-2"/><path d="M20 12h-5v4h5"/>',heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',book:'<path d="M3 4h6a4 4 0 0 1 3 1.5A4 4 0 0 1 15 4h6v15h-6a4 4 0 0 0-3 1.5A4 4 0 0 0 9 19H3zM12 6v14"/>',sparkles:'<path d="m12 3 2.8 6.2L21 12l-6.2 2.8L12 21l-2.8-6.2L3 12l6.2-2.8ZM20 2v4m-2-2h4"/>',cap:'<path d="m2 8 10-5 10 5-10 5zM6 10v7c4 3 8 3 12 0v-7M22 8v8"/>',building:'<path d="M3 21V7l9-4 9 4v14ZM8 21v-5h8v5M7 8h1m8 0h1M7 12h1m8 0h1"/>',bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',sliders:'<path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h2m4 0h10M9 3v6m4 0v6m-7 0v6"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',check:'<path d="m5 12 4 4L19 6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',shield:'<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/><path d="m8 12 3 3 5-6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2"/>',flag:'<path d="M5 21V3h14l-3 4 3 4H5"/>',external:'<path d="M14 4h6v6m0-6-8 8m6 1v6H5V6h6"/>',back:'<path d="m14 6-6 6 6 6"/>',file:'<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8m-8 4h6"/>',download:'<path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4"/>',print:'<path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6z"/>'};
+import {agenda,calendar,documentKind,stages,noteFor,restoreNotes,snapshots,pastApplications} from './lib/planner.js';
+const paths={
+  upload:'<path d="M12 15V3m-4 4 4-4 4 4M4 17v4h16v-4"/>',
+  route:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16"/>',compass:'<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',wallet:'<path d="M20 8V5H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h15V8H5a1 1 0 0 1 0-2"/><path d="M20 12h-5v4h5"/>',heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',book:'<path d="M3 4h6a4 4 0 0 1 3 1.5A4 4 0 0 1 15 4h6v15h-6a4 4 0 0 0-3 1.5A4 4 0 0 0 9 19H3zM12 6v14"/>',sparkles:'<path d="m12 3 2.8 6.2L21 12l-6.2 2.8L12 21l-2.8-6.2L3 12l6.2-2.8ZM20 2v4m-2-2h4"/>',cap:'<path d="m2 8 10-5 10 5-10 5zM6 10v7c4 3 8 3 12 0v-7M22 8v8"/>',building:'<path d="M3 21V7l9-4 9 4v14ZM8 21v-5h8v5M7 8h1m8 0h1M7 12h1m8 0h1"/>',bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',sliders:'<path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h2m4 0h10M9 3v6m4 0v6m-7 0v6"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',check:'<path d="m5 12 4 4L19 6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',shield:'<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/><path d="m8 12 3 3 5-6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2"/>',flag:'<path d="M5 21V3h14l-3 4 3 4H5"/>',external:'<path d="M14 4h6v6m0-6-8 8m6 1v6H5V6h6"/>',back:'<path d="m14 6-6 6 6 6"/>',file:'<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8m-8 4h6"/>',download:'<path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4"/>',print:'<path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6z"/>'};
 const icon=(name)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||paths.compass}</svg>`;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id), content=$('page-content');
@@ -67,16 +70,20 @@ function updateDistrict(form){
   if(district.disabled)district.value='';
 }
 
+let baseline, diskText, generation, pendingWrites=0, discardBefore=0;
 let state=readLocalState(storageKey);
-let view='home', routeId=null, query='', category='all', scope='all', includeClosed=false, onlyMatched=false, journeyFilter='all', expandedStep=null, returnView='catalog', destinationQuery='', selectedId=null, mapOverview=false, showAllResults=false, filterExpanded=false;
+let view='home', routeId=null, query='', category='all', scope='all', includeClosed=false, dueSoon=false, onlyMatched=false, journeyFilter='all', expandedStep=null, returnView='catalog', destinationQuery='', selectedId=null, mapOverview=false, showAllResults=false, filterExpanded=false;
 let routeMode='detail', rerouting=false;
 let planGoal=null, planRouteId=null, planFocus='balanced', activePlan=null;
 function readLocalState(key){
   const initial={profile:{schoolId:'jbnu',interests:[]},saved:[],navigation:{},lastRoute:null};
   try{
     const text=localStorage.getItem(key);
+    diskText=text;
+    generation=null;
     if(studentDemo)unreadableRecord=text;
     const raw=JSON.parse(text);
+    generation=raw?.generation??null;
     // Keep the full date outside the profile used by search and journey snapshots.
     if(raw?.birthDate){
       const age=ageFromBirthDate(raw.birthDate);
@@ -108,6 +115,13 @@ const programById=id=>catalog.programs.find(p=>p.id===id);
 const currentSchool=()=>catalog.schools.find(s=>s.id===state.profile.schoolId)||catalog.schools[0];
 const here=p=>Boolean(p&&programInSchool(p,currentSchool().id));
 const currentPrograms=()=>catalog.programs.filter(p=>!p.retired&&here(p));
+// The student overview follows the default list. Unknown dates still need review.
+function overviewPrograms(){
+  const programs=currentPrograms();
+  if(!studentDemo)return programs;
+  const now=new Date();
+  return programs.filter(p=>applicationPeriod(p,now).state!=='closed');
+}
 const savedHere=()=>state.saved.filter(id=>here(programById(id)));
 const usesPolicyScopes=()=>catalog.programs.some(p=>!p.retired&&['regional','national'].includes(policyScope(p))&&here(p));
 const scopeNames={...POLICY_SCOPES,regional:'전북 지역',national:'전국'};
@@ -129,8 +143,10 @@ function programSourceLine(p){
 }
 function applicationAvailability(p,e){
   const upcoming=e.availability==='upcoming';
-  const boundary=upcoming?p.opensAt:p.deadline;
-  const label=e.availability==='closed'&&p.retired?'공식 안내 종료':availabilityLabels[e.availability];
+  const boundary=upcoming?p.opensAt:(e.deadline.days===null?null:p.deadline);
+  const label=e.availability==='closed'&&p.retired?'공식 안내 종료'
+    :e.availability==='unverified'&&p.welfare?.periodKind==='reference'?'연간 자료 · 실제 접수 기간 확인 필요'
+    :availabilityLabels[e.availability];
   return `<div class="application-meta" aria-label="접수 일정">
     <span class="availability ${e.availability}">${label}</span>
     ${boundary?`<span class="application-date">${upcoming?'시작':'마감'} ${esc(dateLabel(boundary))}</span>`:''}
@@ -143,6 +159,8 @@ const openedFor=(p,i)=>recordFor(p).opened.includes(p.steps[i]?.id);
 const planFor=p=>buildRoute(p,effectiveProfile(),completedFor(p),new Date());
 const guidingRoute=p=>Boolean(p&&routeMode==='guide'&&recordFor(p).phase==='active'&&!planFor(p).gate);
 const hasSearch=()=>Boolean(query||destinationQuery||rerouting);
+paths.house='<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/>';
+paths.briefcase='<rect x="2" y="7" width="20" height="14" rx="3"/><path d="M8 7V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M2 12q10 4 20 0M12 13v3"/>';
 paths.plus='<path d="M12 5v14M5 12h14"/>';
 paths.minus='<path d="M5 12h14"/>';
 paths.locate='<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>';
@@ -171,9 +189,13 @@ function setTheme(theme){
 
 function fillIcons(parent=document){parent.querySelectorAll('[data-icon]').forEach(n=>n.innerHTML=icon(n.dataset.icon));}
 function profileLabel(profile=state.profile){
-  if(studentDemo)return [({enrolled:'재학 중',leave:'휴학 중',graduate:'졸업생'})[profile.enrollment],
-    ...studentKeys.map(k=>profile[k]),profile.province,profile.district,profile.age!=null?`만 ${profile.age}세`:'',
-    EMPLOYMENT_OPTIONS.find(([id])=>id===profile.employment)?.[1]].filter(Boolean).join(' · ')||'내 위치 미설정';
+  if(studentDemo){
+    const academic=[({enrolled:'재학 중',leave:'휴학 중',graduate:'졸업생'})[profile.enrollment],
+      ...studentKeys.map(k=>profile[k])];
+    const common=[profile.province,profile.district,profile.age!=null?`만 ${profile.age}세`:'',
+      EMPLOYMENT_OPTIONS.find(([id])=>id===profile.employment)?.[1]];
+    return (localDirectory()?[...common,...academic]:[...academic,...common]).filter(Boolean).join(' · ')||'내 위치 미설정';
+  }
   return [({enrolled:'재학 중',leave:'휴학 중',graduate:'졸업생'})[profile.enrollment],profile.year?`${profile.year==='5'?'5학년 이상':`${profile.year}학년`}`:'',REGION_OPTIONS.find(([id])=>id===profile.residence)?.[1],profile.age!=null?`만 ${profile.age}세`:'',EMPLOYMENT_OPTIONS.find(([id])=>id===profile.employment)?.[1]].filter(Boolean).join(' · ')||'내 위치 미설정';}
 function profileSummary(profile){
   if(studentDemo&&profileLabel(profile)!=='내 위치 미설정')return profileLabel(profile);
@@ -181,19 +203,143 @@ function profileSummary(profile){
   if(profile.interests?.length)return `관심 분야 ${profile.interests.length}개`;
   return profile.major?'전공·모집 구분 설정됨':'내 위치 미설정';
 }
-function saveState(){
+function normalizedState(raw){
+  const navigation=restoreNavigation(catalog,raw);
+  if(!catalog.schools.some(s=>s.id===raw.profile.schoolId))raw.profile.schoolId=catalog.schools[0].id;
+  return {recordVersion:RECORD_VERSION,...(localDirectory()?{agency:agencyRecords(raw.agency)}:{}),
+    birthDate:raw.birthDate,profile:raw.profile,...navigation,...restoreJourneys(catalog,raw),
+    ...(studentDemo?{notes:restoreNotes(catalog,navigation.saved,raw.notes),archive:pastApplications(catalog,raw)}:{})};
+}
+
+function refreshOtherTab(){
+  if(!catalog||!baseline||pendingWrites||!storageAvailable)return;
   try{
-    const record={...state,...localNavigationFields(catalog,state.navigation),...localJourneyFields(state)};
-    if(studentDemo){
-      record.profile=storedStudentProfile(state.profile);
-      record.unreadableRecord=unreadableRecord;
-    }
-    if(record.birthDate)record.profile={...record.profile,age:undefined};
-    localStorage.setItem(catalogStorageKey(),JSON.stringify(record));
-    storageAvailable=true;
-  }
-  catch{storageAvailable=false;toast('브라우저 저장을 사용할 수 없어 이번 접속 중에만 기록이 유지돼요.');}
+    const text=localStorage.getItem(catalogStorageKey());
+    if(text===diskText)return;
+    const raw=readLocalState(catalogStorageKey());
+    state=normalizedState(raw);
+    baseline=structuredClone(state);
+    redisplayRecords();
+  }catch{storageAvailable=false;}
+}
+function redisplayRecords(){
   updateShell();
+  const results=content.querySelector('directory-results');
+  if(results)results.querySelectorAll('details').forEach(el=>el.refreshRecord?.());
+  else if(!activeSheet&&!document.activeElement?.matches('input,textarea,select'))render();
+}
+window.addEventListener('storage',event=>{
+  if(event.key===catalogStorageKey()||event.key===null)refreshOtherTab();
+});
+window.addEventListener('pageshow',refreshOtherTab);
+
+// Keep single-tab writes synchronous, including a click immediately followed by reload.
+// The first contender asks the holder to release. Both then queue writes on the same lock.
+let soloWriter=false;
+function prepareWriter(){
+  if(!navigator.locks||!window.BroadcastChannel)return;
+  const key=catalogStorageKey();
+  const channel=new BroadcastChannel(key+'-writers');
+  let release, contested=false;
+  function yieldWriter(){
+    contested=true;
+    soloWriter=false;
+    release?.();
+  }
+  channel.onmessage=event=>{
+    yieldWriter();
+    if(event.data==='join')channel.postMessage('share');
+  };
+  channel.postMessage('join');
+  window.addEventListener('pagehide',()=>{yieldWriter();channel.close();},{once:true});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)yieldWriter();
+  },{once:true});
+  navigator.locks.request(key,{ifAvailable:true},lock=>{
+    if(!lock||contested||document.hidden||pendingWrites)return;
+    soloWriter=true;
+    return new Promise(resolve=>{release=resolve;});
+  }).catch(yieldWriter);
+}
+
+function saveState({erase=false,importing=false}={}){
+  const key=catalogStorageKey(), base=baseline, next=structuredClone(state);
+  baseline=next;
+  const queued=pendingWrites++>0, sequence=discardBefore;
+  updateShell();
+  function commit(){
+    const current=localStorage.getItem(key);
+    if(sequence!==discardBefore&&!erase)return false;
+    const concurrent=queued||current!==diskText;
+    let value=next;
+    if(erase){
+      localStorage.removeItem(key);
+      diskText=null;
+      generation=null;
+    }else{
+      if(concurrent){
+        const previous=generation, hadRecord=diskText!==null;
+        const latest=normalizedState(readLocalState(key));
+        if(hadRecord&&(!current||previous&&previous!==generation)){
+          discardBefore++;
+          // Another tab erased everything. Discard edits to that generation.
+          state=latest;
+          baseline=structuredClone(latest);
+          redisplayRecords();
+          toast('다른 탭에서 기존 기록을 지웠어요. 최신 기록을 확인하세요.');
+          return false;
+        }
+        try{value=mergeTabRecords(base,next,latest,importing);}
+        catch(error){
+          if(!(error instanceof RangeError))throw error;
+          discardBefore++;
+          state=latest;
+          baseline=structuredClone(latest);
+          redisplayRecords();
+          toast('다른 탭과 합치면 저장 한도를 넘어 이번 변경을 취소했어요.');
+          return false;
+        }
+      }
+      generation??=crypto.randomUUID?.()??String(Date.now());
+      const record={...value,generation,...localNavigationFields(catalog,value.navigation),...localJourneyFields(value)};
+      if(studentDemo){
+        record.profile=storedStudentProfile(value.profile);
+        record.snapshots=snapshots(catalog,value);
+        record.unreadableRecord=unreadableRecord;
+      }
+      if(record.birthDate)record.profile={...record.profile,age:undefined};
+      const text=JSON.stringify(record);
+      localStorage.setItem(key,text);
+      diskText=text;
+      if(concurrent&&pendingWrites===1){
+        state=value;
+        baseline=structuredClone(value);
+        redisplayRecords();
+      }
+    }
+    storageAvailable=true;
+    return true;
+  }
+  function failed(){
+    storageAvailable=false;
+    toast('브라우저 저장을 사용할 수 없어 이번 접속 중에만 기록이 유지돼요.');
+    return false;
+  }
+  function finish(){
+    pendingWrites--;
+    if(!pendingWrites)refreshOtherTab();
+  }
+  if(navigator.locks&&!soloWriter){
+    const write=navigator.locks.request(key,commit).catch(failed).finally(finish);
+    // Also wake a later tab that acquired an idle lock while this page was cached.
+    if(window.BroadcastChannel){
+      const wake=new BroadcastChannel(key+'-writers');
+      wake.postMessage('share');
+      wake.close();
+    }
+    return write;
+  }
+  try{return commit();}catch{return failed();}finally{finish();}
 }
 // Keep the toast above the docked mobile action so it never covers the primary button.
 function placeToast(){
@@ -241,7 +387,7 @@ const map=createWelfareMap({
     const toolbar=document.querySelector('.map-toolbar');
     const filtersBottom=toolbar.hidden?0:toolbar.getBoundingClientRect().bottom;
     const left=mobile?6:panel.hidden?56:panel.getBoundingClientRect().right-box.left+20;
-    const overview=mobile&&studentDemo&&$('map-markers').querySelector('.map-cluster');
+    const overview=mobile&&studentDemo&&['explore','compare','journeys'].includes(document.body.dataset.mode);
     const top=mobile?Math.max(topPanel.bottom,filtersBottom)-box.top+(overview?2:7):Math.max(26,filtersBottom-box.top+12);
     const bottom=mobile?sheet.getBoundingClientRect().top-box.top-(overview?6:18):box.height-32;
     const obstacles=['.map-key','.map-controls'].map(selector=>document.querySelector(selector).getBoundingClientRect())
@@ -251,7 +397,7 @@ const map=createWelfareMap({
   }
 });
 const sheetHeights=studentDemo
-  ?{explore:22, compare:56, journeys:55, detail:58, guide:60, plan:56}
+  ?{explore:42, compare:42, journeys:42, detail:58, guide:60, plan:56}
   :{explore:22, compare:42, journeys:48, detail:44, guide:43, plan:50};
 let sheetPercent=sheetHeights.explore, sheetDrag, suppressSheetClick=false;
 function setSheetHeight(percent){
@@ -302,7 +448,12 @@ mobileMedia?.addEventListener?.('change',()=>{
 });
 window.addEventListener('resize',placeToast);
 if(window.ResizeObserver){
-  const resizeObserver=new ResizeObserver(layoutMap);
+  // Updating the measured header can resize the sheet in the same observer cycle.
+  let frame;
+  const resizeObserver=new ResizeObserver(()=>{
+    if(frame)return;
+    frame=requestAnimationFrame(()=>{frame=null;layoutMap();});
+  });
   for(const element of [$('panel-top'),sheet,$('map-surface')])resizeObserver.observe(element);
   // The dock appears, hides or changes height after renders and sheet drags; move a visible toast with it.
   new ResizeObserver(placeToast).observe(mobileAction);
@@ -324,9 +475,12 @@ function currentReroute(){
     ?{...result,label:'공식 안내가 변경돼 대안 경로를 다시 찾고 있어요.'}:result;
 }
 function discoveryItems(){
-  return currentReroute()?.candidates ?? recommend(catalog,{
+  const items=currentReroute()?.candidates ?? recommend(catalog,{
     profile:state.profile,query,destination:destinationQuery,category,scope,includeClosed,onlyMatched,now:new Date()
   });
+  if(!studentDemo||!dueSoon||rerouting)return items;
+  return items.filter(({eligibilityResult:e})=>e.eligibility!=='ineligible'&&e.availability==='open'&&e.deadline.days!==null&&e.deadline.days<=14)
+    .sort((a,b)=>a.eligibilityResult.deadline.days-b.eligibilityResult.deadline.days);
 }
 // Programs hidden only because their official period is over (shown on request, never silently).
 function closedMatches(){
@@ -360,15 +514,24 @@ function updateDock(){
   $('situation-query').removeAttribute('aria-invalid');
   $('search-error').hidden=true;
 }
+function showTopicMap(groups,active){
+  if(!groups){renderMap();return;}
+  $('map-route-key').hidden=true;
+  map.renderTopics(groups,active);
+}
 function renderMap(){
-  const pinned=selectedProgram();
   const mode=document.body.dataset.mode;
+  const steady=studentDemo&&['explore','compare','journeys'].includes(mode)&&!hasSearch();
+  const pinned=steady?null:selectedProgram();
   const comparing=mode==='compare'&&hasSearch();
-  const saved=savedHere().map(programById);
+  const saved=studentDemo && view==='journeys'
+    ?myAgenda().filter(row=>journeyFilter==='all'||row.submitted===(journeyFilter==='after')).map(row=>row.program)
+    :savedHere().map(programById);
   const routeFromSaved=view==='journeys'||view==='route'&&returnView==='journeys';
-  const exploring=!routeFromSaved&&(query||destinationQuery||category!=='all'||scope!=='all'||onlyMatched||includeClosed);
-  const visible=mode==='guide'?[]:routeFromSaved?saved.filter(p=>category==='all'||p.category===category):exploring?displayedItems():currentPrograms();
-  const selected=comparing&&!visible.some(p=>p.id===pinned?.id)?null:pinned;
+  const exploring=!routeFromSaved&&(query||destinationQuery||category!=='all'||scope!=='all'||onlyMatched||includeClosed||dueSoon);
+  const visible=mode==='guide'?[]:routeFromSaved?saved.filter(p=>category==='all'||p.category===category):exploring?displayedItems():overviewPrograms();
+  const requireVisible=comparing||studentDemo&&(view==='journeys'||dueSoon&&view==='catalog');
+  const selected=requireVisible&&!visible.some(p=>p.id===pinned?.id)?null:pinned;
   const choices=routeFromSaved||exploring?visible:recommend(catalog,{profile:state.profile,category:selected?.category,now:new Date()});
   const alternatives=mode!=='guide'&&view!=='journeys'&&(selected||comparing)?choices.filter(p=>{
     return p.id!==selected?.id&&!planFor(p).gate;
@@ -390,6 +553,7 @@ function renderMap(){
   }
   map.render({
     programs:currentPrograms(),categories:catalog.categories,visible:mode==='detail'?alternatives:visible,alternatives,selected,category,
+    steady:steady||studentDemo&&comparing&&!selected, studentOverview:studentDemo&&!exploring&&!routeFromSaved,
     profile:departure, comparing, savedMap:mode==='journeys', focusedRoute:mode==='guide'||mode==='detail',
     completed,next:selected?nextStep(selected,completed):null,guiding:guidingRoute(selected)
   });
@@ -404,7 +568,7 @@ function renderMap(){
 }
 
 function empty(title,description,button='전체 제도 보기',action='browse',heading='h2'){
-  return `<section class="empty-state"><${heading}>${esc(title)}</${heading}><p>${esc(description)}</p><button class="button subtle" data-action="${action}">${esc(button)}</button></section>`;
+  return `<section class="empty-state"><${heading}>${esc(title)}</${heading}><p>${esc(description)}</p><button class="button ${action==='browse'?'browse-programs':'subtle'}" data-action="${action}">${action==='browse'?icon('compass'):''}${esc(button)}</button></section>`;
 }
 function bookmark(p){const saved=state.saved.includes(p.id);return `<button class="bookmark-button" data-action="save" data-id="${esc(p.id)}" aria-pressed="${saved}" aria-label="${esc(p.title)} ${saved?'저장 해제':'경로 저장'}">${icon('bookmark')}</button>`;}
 // Use the space left below the search controls. A compact list keeps the map visible.
@@ -416,14 +580,15 @@ function fitProgramList(direction=0){
   const style=getComputedStyle(grid);
   const columns=style.gridTemplateColumns.split(' ').length;
   const offset=grid.getBoundingClientRect().top-panelScroll.getBoundingClientRect().top+panelScroll.scrollTop;
-  const space=panelScroll.clientHeight-offset-pager.parentElement.offsetHeight-4;
+  const extra=grid.nextElementSibling?.matches('directory-results')?44:0;
+  const space=panelScroll.clientHeight-offset-extra-Math.max(44,pager.parentElement.offsetHeight)-4;
   const rowHeight=parseFloat(style.gridAutoRows);
   if(!rowHeight)return;
   const rows=Math.max(1,Math.floor(space/rowHeight));
   const size=rows*columns;
   const pages=Math.ceil(cards.length/size);
   const selected=cards.findIndex(c=>c.classList.contains('selected'));
-  const index=Number(grid.dataset.start??Math.max(0,selected));
+  const index=Number(grid.dataset.start??historyEntry()?.listStart??Math.max(0,selected));
   const page=Math.min(pages-1,Math.max(0,Math.floor(index/size)+direction));
   const start=page*size;
   grid.dataset.start=String(start);
@@ -439,7 +604,7 @@ function card(p,index){
   const comparing=hasSearch(), active=p.id===selectedId;
   if(studentDemo){
     const upcoming=e.availability==='upcoming', date=upcoming?p.opensAt:p.deadline;
-    const schedule=date&&e.availability!=='closed'?`${upcoming?'시작':'마감'} ${dateLabel(date)}`:availabilityLabels[e.availability];
+    const schedule=date&&['open','upcoming'].includes(e.availability)?`${upcoming?'시작':'마감'} ${dateLabel(date)}`:availabilityLabels[e.availability];
     return `<article class="program-card card-top compact-program ${active?'selected':''}" data-program="${esc(p.id)}">
       ${comparing?`<button class="candidate-index" data-action="compare-route" data-id="${esc(p.id)}" aria-label="${esc(p.title)} 지도에서 선택" aria-pressed="${active}">${index+1}</button>`:''}
       <h2><button class="card-title" data-action="route" data-id="${esc(p.id)}" title="${esc(p.title)}">
@@ -498,8 +663,9 @@ function scopeFilters(){
   </div>`;
 }
 function filterRow(){
-  const count=Number(onlyMatched)+Number(includeClosed&&!rerouting);
-  return `<details class="advanced-filters" ${filterExpanded?'open':''}><summary>필터${count?` (${count})`:''}${icon('down')}</summary><div class="filter-options"><label><input type="checkbox" id="only-matched" ${onlyMatched?'checked':''}>조건이 일치하는 제도만</label>${rerouting?'':`<label><input type="checkbox" id="include-closed" ${includeClosed?'checked':''}>모집이 마감된 제도 포함</label>`}</div></details>`;
+  const count=Number(onlyMatched)+Number(includeClosed&&!rerouting)+Number(dueSoon&&!rerouting);
+  const deadlineFilter=studentDemo&&!rerouting?`<label><input type="checkbox" id="due-soon" ${dueSoon?'checked':''}>14일 안에 마감하는 제도만</label>`:'';
+  return `<details class="advanced-filters" ${filterExpanded?'open':''}><summary>필터${count?` (${count})`:''}${icon('down')}</summary><div class="filter-options">${deadlineFilter}<label><input type="checkbox" id="only-matched" ${onlyMatched?'checked':''}>조건이 일치하는 제도만</label>${rerouting?'':`<label><input type="checkbox" id="include-closed" ${includeClosed?'checked':''}>모집이 마감된 제도 포함</label>`}</div></details>`;
 }
 function resumeBanner(){
   const p=programById(state.lastRoute);
@@ -507,8 +673,49 @@ function resumeBanner(){
   const plan=planFor(p);
   return `<section class="resume-banner">${icon('bookmark')}<div><strong>${esc(p.title)}</strong><small>${plan.confirmed?'모든 단계 확인 완료':plan.gate?esc(plan.gateLabel):`다음 단계 · ${esc(plan.current.title)}`}</small></div><button class="text-button" data-action="resume-route" data-id="${esc(p.id)}">${plan.confirmed||plan.gate?'경로 보기':'이어가기'}</button></section>`;
 }
+function availableExamples(exclude=''){
+  return ['장학금','일경험','멘토링','대출','생계','장학생'].filter(term=>
+    searchKey(term)!==searchKey(exclude) && recommend(catalog,{profile:state.profile,destination:term}).length
+  ).slice(0,3);
+}
+const localDirectory=()=>studentDemo&&customElements.get('directory-results');
+function agencyRecords(input,limit=100){
+  const records=new Map();
+  for(const raw of Array.isArray(input)?input:[]){
+    if(typeof raw?.id!=='string'||!/^(?:gov|cen|loc|yth)-[a-zA-Z0-9_-]{1,100}$/.test(raw.id)||
+      typeof raw.title!=='string'||!Array.isArray(raw.done)||records.has(raw.id))continue;
+    const keys=['period','conditions','papers','method'];
+    if(!keys.every(k=>typeof raw.steps?.[k]==='string'&&/^[a-f0-9]{20}$/.test(raw.steps[k])))continue;
+    records.set(raw.id,{id:raw.id,grade:['A','B','C','보류'].includes(raw.grade)?raw.grade:undefined,title:raw.title.slice(0,160),steps:Object.fromEntries(keys.map(k=>[k,raw.steps[k]])),
+      done:keys.filter(k=>raw.done.includes(k))});
+    if(records.size===limit)break;
+  }
+  return [...records.values()];
+}
+async function fillTopics(welcome){
+  try{
+    const {groups,matches}=await localDirectory().lookup('',{},false,true);
+    if(!welcome.isConnected||!groups.length)return;
+    const section=welcome.querySelector('.welcome-categories');
+    section.querySelector('h2').textContent='분야별 기관 자료';
+    const all=section.querySelector('.section-heading button');
+    all.dataset.action='directory-topic';
+    all.dataset.topic='';
+    all.innerHTML=`전체 ${matches.length.toLocaleString('ko-KR')}건 ${icon('chevron')}`;
+    section.classList.add('directory-topics');
+    section.querySelector('ul').innerHTML=groups.map(group=>`
+      <li><button class="${group.id}" data-action="directory-topic" data-topic="${group.id}">
+        <span class="category-symbol">${icon(group.icon)}</span>
+        <span><strong>${esc(group.name)}</strong><small>${group.items.length.toLocaleString('ko-KR')}건</small></span>
+      </button></li>`).join('');
+    showTopicMap(groups);
+  }catch{
+    if(welcome.isConnected)welcome.querySelector('#category-title').textContent='등록 경로 · 기관 자료 연결 실패';
+  }
+}
 function renderWelcome(){
-  const situations=studentDemo?['장학금','학자금','일경험']:['생활비가 필요해요','개인상담 받고 싶어요','팀플 장소'];
+  const programs=overviewPrograms();
+  const situations=localDirectory()?['생활비','주거','취업']:studentDemo?availableExamples():['생활비가 필요해요','개인상담 받고 싶어요','팀플 장소'];
   const resume=resumeBanner();
   content.innerHTML=`<div class="page-frame welcome-screen">
     <header class="page-heading welcome-heading">
@@ -522,11 +729,12 @@ function renderWelcome(){
       <li>내 위치 설정</li><li>목적지 검색</li><li>신청 단계 확인</li>
     </ol>`:''}
     ${resume}
+    ${plannerReminder()}
     <button class="text-button write-situation" data-action="show-situation" aria-controls="situation-search" aria-expanded="false">상황을 문장으로 검색 ${icon('chevron')}</button>
     <section class="welcome-categories" aria-labelledby="category-title">
       <div class="section-heading"><h2 id="category-title">복지 분야</h2><button class="text-button" data-action="browse">전체 제도 ${icon('chevron')}</button></div>
       <ul class="category-directory">${catalog.categories.map(c=>{
-        const count=currentPrograms().filter(p=>p.category===c.id).length;
+        const count=programs.filter(p=>p.category===c.id).length;
         return `<li><button class="${esc(c.id)}" data-action="browse-category" data-category="${esc(c.id)}"><span class="category-symbol">${icon(c.icon)}</span><span><strong>${esc(c.name)}</strong><small>${count}개 제도</small></span></button></li>`;
       }).join('')}</ul>
     </section>
@@ -537,6 +745,19 @@ const firstVisit=()=>!hasProfile()&&!state.saved.length&&!Object.keys(state.navi
 function renderDiscovery(){
   if(view==='home'&&!hasSearch()&&category==='all'){
     renderWelcome();
+    if(localDirectory())fillTopics(content.querySelector('.welcome-screen'));
+    return;
+  }
+  if(view==='catalog' && localDirectory() && !hasSearch() && category==='all' && !historyEntry()?.reviewed){
+    content.innerHTML=`<div class="page-frame directory-screen">
+      <header class="page-heading section-heading"><h1>복지 탐색</h1>
+        <button class="text-button" data-action="reviewed-routes">검토된 경로 ${icon('chevron')}</button>
+      </header>
+      <div class="results-heading" tabindex="-1"><div><strong>기관 자료</strong></div></div>
+      <directory-results></directory-results>
+    </div>`;
+    const {age,province,district,employment}=state.profile;
+    content.querySelector('directory-results').show('',{age,province,district,employment},false,historyEntry()?.directoryTopic,showTopicMap,true);
     return;
   }
   const rerouteResult=currentReroute();
@@ -545,28 +766,30 @@ function renderDiscovery(){
   const visible=displayedItems(items);
   const selectedCategory=catalog.categories.find(c=>c.id===category);
   const listOpen=Boolean(historyEntry()?.listOpen);
-  const listToggle=studentDemo&&(items.length||listOpen)?
+  const listToggle=studentDemo&&(items.length||listOpen||(hasSearch()&&customElements.get('directory-results')))?
     `<button class="text-button list-toggle" data-action="toggle-list" aria-expanded="${listOpen}" aria-controls="program-grid">${listOpen?'지도 보기':'목록 펼치기'}</button>`:'';
-  const matchingClosed=!items.length&&(query||destinationQuery)?closedMatches():0;
+  const matchingClosed=!items.length&&(studentDemo||query||destinationQuery)?closedMatches():0;
   let emptyResults;
   if(onlyMatched&&!hasProfile()&&!Object.keys(analyzeSituation(query,catalog.categories).profile).length){
-    emptyResults=empty('비교할 상황을 알려주세요',studentDemo?'대학 구분, 학기·과정, 계열을 입력해 주세요.':'학적·학년을 입력하면 제도 조건과 비교할 수 있어요.','내 위치 설정','profile');
-  }else if(onlyMatched||includeClosed&&!rerouteResult){
+    emptyResults=empty('비교할 상황을 알려주세요',localDirectory()?'이 필터는 검토된 경로에만 적용돼요. 비교할 조건을 선택해 주세요.':studentDemo?'대학 구분, 학기·과정, 계열을 입력해 주세요.':'학적·학년을 입력하면 제도 조건과 비교할 수 있어요.','내 위치 설정','profile');
+  }else if(onlyMatched||(dueSoon||includeClosed)&&!rerouteResult){
     emptyResults=empty('필터에 맞는 제도가 없어요','적용한 조건을 해제하면 다른 제도도 볼 수 있어요.','필터 초기화','clear-filters');
   }else if(rerouteResult){
     emptyResults=empty('같은 목적의 대안이 없어요','공식 자료로 확인된 다른 제도는 복지 탐색에서 볼 수 있어요.','전체 제도 보기','browse');
   }else if(matchingClosed){
-    emptyResults=empty('접수 중인 제도가 없어요',`마감된 제도 ${matchingClosed}건이 있어요. 다음 모집은 공식 안내에서 확인해 주세요.`,'마감된 제도 보기','include-closed');
+    emptyResults=empty(studentDemo?'자료상 모집 기간이 끝났어요':'접수 중인 제도가 없어요',`마감된 제도 ${matchingClosed}건이 있어요. 다음 모집은 공식 안내에서 확인해 주세요.`,'마감된 제도 보기','include-closed');
   }else if(scope!=='all'){
     emptyResults=empty('이 범위에 맞는 제도가 없어요','지원 범위를 넓혀 다시 확인해 보세요.','전체 범위 보기','all-scopes');
   }else if(query||destinationQuery){
-    emptyResults=`<section class="empty-state"><h2>검색 결과가 없어요</h2><p>제도 이름보다 필요한 도움으로 검색해 보세요.</p><div class="query-examples empty-examples">${['장학금','상담','생활비','공간 예약'].map(q=>`<button data-action="example" data-query="${q}">${q}</button>`).join('')}</div><button class="button subtle" data-action="clear-search">검색 지우기</button></section>`;
+    const examples=studentDemo?availableExamples(query||destinationQuery):['장학금','상담','생활비','공간 예약'];
+    emptyResults=`<section class="empty-state" data-no-match><h2>검색 결과가 없어요</h2><p>${studentDemo?'등록된 경로에서 찾지 못했어요. 다른 검색어를 시도해 보세요.':'제도 이름보다 필요한 도움으로 검색해 보세요.'}</p><div class="query-examples empty-examples">${examples.map(q=>`<button data-action="example" data-query="${q}">${q}</button>`).join('')}</div></section>`;
   }else{
     emptyResults=empty('이 분야에 등록된 제도가 없어요','다른 분야의 학교 제도를 살펴보세요.','모든 분야 보기','clear-filters');
   }
 
   content.innerHTML=`<div class="page-frame discovery-screen ${hasSearch()?'is-comparing':''}">
     <header class="page-heading"><h1>${rerouting?'경로 다시 찾기':hasSearch()?'경로 비교':esc(selectedCategory?.name||'복지 탐색')}</h1></header>
+    ${localDirectory()&&!hasSearch()?'<button class="text-button" data-action="directory-topic" data-topic="">기관 자료 전체 보기</button>':''}
     <section class="search-dock" aria-label="제도 검색 목록">
       ${query&&!destinationQuery?analysisNote():''}
       ${rerouteResult?`<div class="analysis-note reroute-reason" role="status">
@@ -575,7 +798,7 @@ function renderDiscovery(){
       </div>`:''}
       ${scopeFilters()}
       <div class="list-toolbar">
-        <div class="results-heading" tabindex="-1"><div><strong>${limited&&items.length>visible.length?`추천 ${visible.length}개`:`${hasSearch()?'제도별 경로':'제도'} ${items.length}개`}</strong>${listToggle}${limited&&items.length>visible.length?`<span>전체 ${items.length}개 중</span>`:''}</div>${filterRow()}</div>
+        <div class="results-heading" tabindex="-1"><div><strong>${limited&&items.length>visible.length?`추천 ${visible.length}개`:`${hasSearch()?'제도별 경로':'제도'} ${items.length}개`}</strong>${query&&!destinationQuery?'<button type="button" class="clear-query" data-action="clear-search" aria-controls="situation-query" aria-label="상황 검색 지우기" data-icon="close"></button>':''}${listToggle}${limited&&items.length>visible.length?`<span>전체 ${items.length}개 중</span>`:''}</div>${filterRow()}</div>
       </div>
       ${journeySuggestion(items)}
       <div class="program-grid" id="program-grid">${visible.length?visible.map(card).join(''):emptyResults}
@@ -590,34 +813,136 @@ function renderDiscovery(){
       ${studentDemo?'</div>':''}
     </section>
   </div>`;
+  // The opt-in local directory is independent of the approved map and route data.
+  const term=destinationQuery||query;
+  if(term && customElements.get('directory-results') && !rerouting && !onlyMatched && !dueSoon &&
+      category==='all' && scope==='all'){
+    const directory=document.createElement('directory-results');
+    $('program-grid').after(directory);
+    const {age,province,district,employment}=state.profile;
+    directory.show(term,{age,province,district,employment},includeClosed,historyEntry()?.directoryTopic,showTopicMap);
+  }
+}
+function myAgenda(){
+  return studentDemo ? agenda(savedHere().map(programById),state.profile,state.notes) : [];
+}
+function plannerReminder(){
+  const entries=myAgenda();
+  if(!entries.length)return '';
+  const soon=entries.filter(row=>row.urgent).length;
+  const next=entries.find(row=>row.scheduled);
+  const pending=entries.filter(row=>row.note.stage==='applied').length;
+  const title=soon?'7일 내 마감 '+soon+'건':pending?'결과 확인 대기 '+pending+'건':'저장한 제도 '+entries.length+'건';
+  const sub=entries.some(row=>row.note.changed)?'변경된 공고를 확인하세요'
+    :next?next.program.title+' · '+next.deadline.label:'신청 기록과 준비서류 보기';
+  return `<button class="agenda-reminder" data-view="journeys">${icon('clock')}<span><strong>${title}</strong><small>${esc(sub)}</small></span>${icon('chevron')}</button>`;
+}
+function agendaHead(rows){
+  if(!rows.length)return '';
+  const count=rows.filter(row=>row.scheduled).length;
+  const urgent=rows.filter(row=>row.urgent).length;
+  const waiting=rows.filter(row=>row.note.stage==='applied').length;
+  return `<section class="agenda-overview" aria-label="신청 일정">
+    <div><strong>7일 내 마감 ${urgent}건</strong><span>결과 확인 대기 ${waiting}건</span></div>
+    <p>신청 상태는 내가 남긴 기록이며, 기관과 연동되지 않아요.</p>
+    ${count?`<details><summary>${icon('clock')} 캘린더에 추가 · ${count}건 ${icon('down')}</summary>
+      <p>자료에 기재된 신청 전 일정과 제도 이름을 담아요. 연간 참고 기간, 재검토가 필요한 자료, 조건 불일치 항목은 제외해요.</p>
+      <p>마감 7일·3일·1일 전 오전 9시(한국 시간) 알림을 넣어요. 알림 지원 여부는 캘린더 앱에 따라 다르며 변경된 공고는 자동 반영되지 않아요.</p>
+      <button class="button subtle" data-action="calendar">${icon('download')} 일정 파일 받기 (.ics)</button>
+    </details>`:''}
+  </section>`;
+}
+function documentRow(text,index,note){
+  const kind=documentKind(text);
+  if(kind==='notice'||kind==='none')return `<p>${esc(text)}</p>`;
+  const hint=kind==='conditional'?'제출 조건 확인 · ':kind==='choice'?'선택 조건 확인 · ':'';
+  return `<label><input type="checkbox" data-doc="${index}" ${note.checks.includes(index)?'checked':''} ${note.changed?'disabled':''}><span>${hint}${esc(text)}</span></label>`;
+}
+function noticeQuery(p){
+  return [p.publisher==='Unknown'?'':p.publisher,p.welfare?.fields.title??p.title].filter(Boolean).join(' ');
+}
+function agendaItem(row){
+  if(!row)return '';
+  const {program:p,note,deadline,availability,date,urgent,todo,documents,stale,conflicts,missing}=row;
+  const search=noticeQuery(p);
+  const when=availability==='unverified'?'모집 기간 미확인':availability==='closed'?'자료상 마감'
+    :availability==='upcoming'?'모집 예정':deadline.label;
+  return `<div class="agenda-item" data-program="${esc(p.id)}">
+    <div class="agenda-date"><strong class="${urgent?'soon':''}">${esc(when)}</strong>
+      ${date?`<time datetime="${esc(date)}">자료상 종료 ${esc(dateLabel(p.deadline))}</time>`:''}</div>
+    <div class="agenda-stage"><label for="stage-${esc(p.id)}">내 신청 기록</label>
+    <select id="stage-${esc(p.id)}" data-stage aria-label="${esc(p.title)} 신청 기록">
+      ${stages.map(([k,label])=>`<option value="${k}" ${k===note.stage?'selected':''}>${label}</option>`).join('')}
+    </select></div>
+    <p class="agenda-todo" role="status">${esc(todo)}</p>
+    ${stale?`<p class="agenda-stale">마지막 자료 확인 ${esc(p.checkedAt)} · 최신 공고를 확인하세요.</p>`:''}
+    ${note.changed?`<button class="text-button" data-action="review-note" data-id="${esc(p.id)}">변경 내용 확인했어요</button>`:''}
+    <details class="agenda-docs agenda-criteria"><summary>${conflicts.length?'맞지 않는 조건 확인':'신청 조건 및 출처'}${icon('down')}</summary>
+      ${[...conflicts,...missing].map(t=>`<p>${esc(t)}</p>`).join('')}
+      ${p.eligibility!=='Unknown'?`<p>${esc(p.eligibility)}</p>`:''}
+      <p>${esc(p.checkedAt)} 확인 · 실제 접수 여부는 기관의 최신 공고에서 확인하세요.</p>
+      <p class="notice-query">${esc(search)}</p>
+      <div><button class="text-button" data-action="copy-notice">검색어 복사</button>
+        <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">자료 출처 ${icon('external')}</a></div>
+    </details>
+    ${documents.length?`<details class="agenda-docs agenda-checks"><summary>서류 안내 ${row.documentCount?`<span>${note.checks.length} / ${row.documentCount}</span>`:''}${icon('down')}</summary>
+      ${row.documentCount?'<p>해당하는 항목만 표시하세요. 실제 제출 서류는 기관 안내를 따르세요.</p>':''}
+      ${documents.map((text,i)=>documentRow(text,i,note)).join('')}
+    </details>`:'<p class="agenda-missing">준비서류는 기관 공고에서 확인하세요.</p>'}
+  </div>`;
+}
+function archivedApplications(){
+  const items=Object.entries(state.archive??{});
+  if(!studentDemo||!items.length)return '';
+  return `<details class="agenda-docs past-applications">
+    <summary>이전 공고 기록 ${items.length}건 ${icon('down')}</summary>
+    <p>목록에서 내려간 공고의 이름과 마지막 신청 기록입니다. 새 회차와 연결되지 않아요.</p>
+    ${items.map(([id,item])=>`<div><strong>${esc(item.title)}</strong>
+      <span>${stages.find(([k])=>k===item.stage)[1]}</span>
+      <button class="text-button" data-action="remove-past" data-id="${esc(id)}" aria-label="${esc(item.title)} 이전 기록 삭제">삭제</button></div>`).join('')}
+  </details>`;
 }
 function renderJourneys(){
-  const all=savedHere().map(programById);
+  const rows=myAgenda();
+  const byId=new Map(rows.map(row=>[row.program.id,row]));
+  const all=studentDemo?rows.map(row=>row.program):savedHere().map(programById);
   const finished=all.filter(p=>nextStep(p,completedFor(p))<0);
   const active=all.filter(p=>(completedFor(p).length||startedFor(p))&&nextStep(p,completedFor(p))>=0);
-  const options=[['all','저장한 경로',all],['active','진행 중',active],['finished','확인 완료',finished]];
+  const options=studentDemo
+    ?[['all','전체',all],['before','신청 전',all.filter(p=>!byId.get(p.id).submitted)],['after','신청 후',all.filter(p=>byId.get(p.id).submitted)]]
+    :[['all','저장한 경로',all],['active','진행 중',active],['finished','확인 완료',finished]];
+  if(!options.some(([id])=>id===journeyFilter))journeyFilter='all';
   const items=options.find(([id])=>id===journeyFilter)[2];
+  const hasAgency=localDirectory()&&state.agency?.length;
   const emptyList=!all.length
-    ?empty(journeysHere().length?'제도별로 저장한 경로가 없어요':'저장한 경로가 없어요','제도 목록에서 북마크를 누르면 여기에 모아 볼 수 있어요.','전체 제도 보기','browse')
+    ?empty(journeysHere().length?'제도별로 저장한 경로가 없어요':'저장한 경로가 없어요','관심 있는 제도를 북마크해 보세요.','전체 제도 보기','browse')
+    :studentDemo?empty('해당하는 신청 기록이 없어요','신청 전에는 관심과 준비 중, 신청 후에는 신청함과 결과 확인이 표시돼요.','전체 보기','all-journeys')
     :empty(journeyFilter==='active'?'진행 중인 경로가 없어요':'확인을 마친 경로가 없어요','저장한 전체 경로에서 확인할 제도를 골라 보세요.','저장한 전체 경로 보기','all-journeys');
   // The guided journey first, then the most recently updated.
   const journeys=journeysHere().slice().sort((a,b)=>Number(b.id===state.activeJourney)-Number(a.id===state.activeJourney)||String(b.updatedAt).localeCompare(String(a.updatedAt)));
   content.innerHTML=`<div class="page-frame journeys-screen">
     <header class="page-heading"><h1>나의 경로</h1></header>
+    ${hasAgency?'<directory-saved></directory-saved>':''}
+    ${agendaHead(rows)}
+    ${archivedApplications()}
     ${journeys.length?`<section class="composite-list" aria-labelledby="composite-list-title"><h2 id="composite-list-title" class="section-label">복합 경로 <span>${journeys.length}</span></h2>${journeys.map(compositeCard).join('')}</section>`:''}
     <div class="journeys-layout">
-      <section class="journeys-main" aria-label="제도별 경로">
-        ${journeys.length?'<h2 class="section-label">제도별 경로</h2>':''}
-        <div class="journey-filter-tabs" role="group" aria-label="경로 진행 상태">${options.map(([id,label,list])=>`<button data-action="journey-filter" data-filter="${id}" aria-pressed="${journeyFilter===id}">${label}<span>${list.length}</span></button>`).join('')}</div>
+      <section ${hasAgency&&!all.length?'hidden':''} class="journeys-main" aria-label="제도별 경로">
+        ${journeys.length||hasAgency?'<h2 class="section-label">제도별 경로</h2>':''}
+        <div class="journey-filter-tabs" role="group" aria-label="${studentDemo?'내 신청 상태':'경로 진행 상태'}">${options.map(([id,label,list])=>`<button data-action="journey-filter" data-filter="${id}" aria-pressed="${journeyFilter===id}">${label}<span>${list.length}</span></button>`).join('')}</div>
         <div class="journey-list">${items.length?items.map(p=>{
           const steps=completedFor(p),plan=planFor(p),inProgress=active.includes(p),changed=recordFor(p).routeChanged;
           return `<article class="journey-card"><div class="card-top"><h2>${esc(p.title)}</h2>${bookmark(p)}</div>
-            <p>${plan.confirmed?'단계 확인 완료':plan.gate?esc(plan.gateLabel):changed?'공식 안내 변경 · 경로 확인 필요':inProgress?`진행 중 · 다음: ${esc(plan.current.title)}`:'저장됨 · 시작 전'}</p>
+            <p>${studentDemo&&!inProgress&&!plan.confirmed&&!plan.gate&&!changed?esc(p.publisher==='Unknown'?'담당 기관 확인 필요':p.publisher):plan.confirmed?'단계 확인 완료':plan.gate?esc(plan.gateLabel):changed?'공식 안내 변경 · 경로 확인 필요':inProgress?`진행 중 · 다음: ${esc(plan.current.title)}`:'저장됨 · 시작 전'}</p>
+            ${agendaItem(byId.get(p.id))}
             <div class="journey-actions"><p class="route-progress-copy">${steps.length} / ${p.steps.length} 단계 확인</p><button class="button ${inProgress&&!plan.gate?'primary':'subtle'}" data-action="${inProgress?'resume-route':'route'}" data-id="${esc(p.id)}">${plan.confirmed?'완료 경로 보기':plan.gate?'경로 확인':changed?'변경된 경로 확인':inProgress?'안내 이어가기':'신청 방법 보기'}</button></div>
           </article>`;
         }).join(''):emptyList}</div>
       </section>
-      <details class="records-panel" ${storageAvailable?'':'open'}><summary>기록 관리 ${icon('down')}</summary>${storageAvailable?'':'<p>브라우저 저장소를 사용할 수 없어요. 현재 기록을 파일로 보관해 주세요.</p>'}<div class="export-actions"><button class="button subtle" data-action="export">내보내기</button><button class="button subtle" data-action="import">가져오기</button></div><input id="import-file" type="file" accept="application/json,.json" hidden></details>
+      <details class="records-panel" ${storageAvailable?'':'open'}><summary>기록 관리 ${icon('down')}</summary>${storageAvailable?'':'<p>브라우저 저장소를 사용할 수 없어요. 현재 기록을 파일로 보관해 주세요.</p>'}<div class="export-actions">
+        <button class="button" data-action="export">${icon('download')}내보내기</button>
+        <button class="button" data-action="import">${icon('upload')}가져오기</button>
+      </div><input id="import-file" type="file" accept="application/json,.json" hidden></details>
     </div>
   </div>`;
 }
@@ -708,9 +1033,17 @@ function stopInspector(p){
   </section>`;
 }
 
+function stepShortcut(p,s,i){
+  if(studentDemo && p.welfare?.fields.apply==='Unknown' && s.url===p.source){
+    if(s.id==='conditions')return '<button class="step-shortcut" data-action="route-info">조건 보기</button>';
+    if(s.id==='notice')return `<button class="step-shortcut" data-action="copy-notice" data-id="${esc(p.id)}" aria-label="기관명과 공고명 검색어 복사">검색어 복사</button>`;
+  }
+  return `<a class="step-shortcut" href="${esc(s.url)}" data-action="open-official" data-step="${i}" target="_blank" rel="noopener noreferrer" aria-label="${esc(s.title)} 공식 페이지 바로가기">바로가기 ${icon('external')}</a>`;
+}
+
 function applicationSteps(p){
   const done=completedFor(p),next=nextStep(p,done);
-  return `<ol class="navigation-steps">${p.steps.map((s,i)=>`<li class="navigation-step ${done.includes(i)?'done':''} ${i===next?'current':''}" ${i===next?'aria-current="step"':''}><button class="step-head" data-action="expand-step" data-step="${i}" aria-label="${i+1}단계 ${esc(s.title)} 설명 보기"><span class="stop-symbol">${done.includes(i)?icon('check'):i+1}</span><span class="step-title">${esc(s.title)}</span></button><a class="step-shortcut" href="${esc(s.url)}" data-action="open-official" data-step="${i}" target="_blank" rel="noopener noreferrer" aria-label="${esc(s.title)} 공식 페이지 바로가기">바로가기 ${icon('external')}</a></li>`).join('')}</ol>`;
+  return `<ol class="navigation-steps">${p.steps.map((s,i)=>`<li class="navigation-step ${done.includes(i)?'done':''} ${i===next?'current':''}" ${i===next?'aria-current="step"':''}><button class="step-head" data-action="expand-step" data-step="${i}" aria-label="${i+1}단계 ${esc(s.title)} 설명 보기"><span class="stop-symbol">${done.includes(i)?icon('check'):i+1}</span><span class="step-title">${esc(s.title)}</span></button>${stepShortcut(p,s,i)}</li>`).join('')}</ol>`;
 }
 // Shown only when the source has not been re-checked within the release policy (STALE_AFTER_DAYS).
 function staleNote(p){
@@ -736,7 +1069,7 @@ function routePlan(p,plan){
     <div class="trip-start">
       <button class="button primary" data-action="start-guidance" data-id="${esc(p.id)}" ${blocked?'disabled hidden':''}>${changed?'변경된 경로로 이어가기':startedFor(p)?'안내 이어가기':'단계 안내 시작'}</button>
       ${alternatives?`<button class="button ${blocked?'primary':'subtle'}" data-action="reroute">대안 경로 찾기${alternatives.candidates.length?` (${alternatives.candidates.length}개)`:''}</button>`:''}
-      <a class="button link-button application-shortcut" href="${esc(blocked||!hasApply?policyLink(p):p.apply)}" target="_blank" rel="noopener noreferrer">${blocked||!hasApply?'공식 안내':'공식 신청처'} ${icon('external')}</a>
+      <a class="button link-button application-shortcut" href="${esc(blocked||!hasApply?policyLink(p):p.apply)}" target="_blank" rel="noopener noreferrer">${studentDemo&&!hasApply?'자료 출처':blocked||!hasApply?'공식 안내':'공식 신청처'} ${icon('external')}</a>
     </div>
     <button class="trip-origin" data-action="profile"><span>출발지</span><strong>${esc(profileSummary(state.profile))}</strong><span>수정</span></button>
   </div>`;
@@ -993,7 +1326,7 @@ function renderMode(program,mode){
   }else if(mode==='detail'||mode==='plan'){
     bar.innerHTML=`<button class="back-button" data-action="back">${icon('back')}${returnView==='journeys'?'나의 경로':returnView==='plan'?'복합 경로':hasSearch()?'경로 비교':({home:'길찾기',catalog:'복지 탐색'})[returnView]||'복지 탐색'}</button><span>${mode==='plan'?'복합 경로':'경로 상세'}</span>`;
   }else bar.replaceChildren();
-  document.querySelector('.map-toolbar').hidden=mode!=='compare'||hasSearch();
+  document.querySelector('.map-toolbar').hidden=mode!=='compare'||hasSearch()||studentDemo&&category==='all';
   document.querySelector('.map-recenter').setAttribute('aria-label',mode==='guide'?'현재 신청 단계로 돌아가기':'출발지로 돌아가기');
 }
 
@@ -1022,7 +1355,10 @@ function render({focus=false}={}){
   renderMode(program,mode);
   dockMobileAction();
   renderMap();
-  if(changedMode)setSheetHeight(sheetHeights[mode]);
+  if(changedMode){
+    setSheetHeight(sheetHeights[mode]);
+    if(studentDemo&&['explore','compare','journeys'].includes(mode)&&!hasSearch())map.showOverview();
+  }
   layoutMap();
   scheduleAvailabilityCheck();
   if(focus){
@@ -1039,7 +1375,7 @@ function scheduleAvailabilityCheck(){
   const now=new Date();
   availabilityChangeAt=Math.min(...currentPrograms()
     .map(p=>applicationPeriod(p,now).nextChangeAt??Infinity));
-  if(state.birthDate){
+  if(state.birthDate || studentDemo){
     const midnight=Date.parse(todayKST(now)+'T00:00:00+09:00')+86_400_000;
     availabilityChangeAt=Math.min(availabilityChangeAt,midnight);
   }
@@ -1075,7 +1411,7 @@ function storeEntry(patch={}){
   const entry={
     id:previous?.id||nextEntryId(),
     ...previous,
-    hash:screenHash(),query,category,scope,includeClosed,onlyMatched,journeyFilter,showAllResults,destinationQuery,filterExpanded,expandedStep,mapOverview,
+    hash:screenHash(),query,category,scope,includeClosed,dueSoon,onlyMatched,journeyFilter,showAllResults,destinationQuery,filterExpanded,expandedStep,mapOverview,
     returnView,routeMode,rerouting,selectedId,planGoal,planRouteId,planFocus,
     ...patch
   };
@@ -1093,7 +1429,7 @@ function navigate(name,id,{browseCategory=category,step=null,search=null,guidanc
   }
   const target=name==='route'?programById(id):null;
   const selectionChanged=target&&selectedId!==target.id;
-  const discovery={query,destinationQuery,category:browseCategory,scope,includeClosed,onlyMatched,filterExpanded,showAllResults,selectedId,rerouting};
+  const discovery={query,destinationQuery,category:browseCategory,scope,includeClosed,dueSoon,onlyMatched,filterExpanded,showAllResults,selectedId,rerouting};
   const context=name==='route'
     ?{...discovery,...search,selectedId:id,routeMode:guidance?'guide':'detail',returnView:leaving==='route'?returnView:leaving,hasOrigin:leaving!=='route'||historyEntry()?.hasOrigin,expandedStep:step}
     :name==='journeys'?{selectedId}
@@ -1104,12 +1440,12 @@ function navigate(name,id,{browseCategory=category,step=null,search=null,guidanc
   }
   if(name==='route'&&view==='route'&&routeId===id){
     if(context.routeMode==='detail')pauseRoute(target);
-    ({query,destinationQuery,category,scope,includeClosed,onlyMatched,filterExpanded,showAllResults,routeMode,rerouting}=context);
+    ({query,destinationQuery,category,scope,includeClosed,dueSoon,onlyMatched,filterExpanded,showAllResults,routeMode,rerouting}=context);
     expandedStep=step;
     storeEntry();
     render({focus:true});
   }else{
-    storeEntry({scroll:panelScroll.scrollTop});
+    storeEntry({scroll:panelScroll.scrollTop,listStart:Number($('program-grid')?.dataset.start||0)});
     history.pushState({stepnav:{id:nextEntryId(),hash,...context}},'',hash);
     readHash();
   }
@@ -1124,7 +1460,7 @@ function readHash({restoreScroll=false}={}){
   try{routeId=view==='route'?decodeURIComponent(parts[1]||''):null;}
   catch{routeId=null;}
   const target=programById(routeId);
-  ({query='',destinationQuery='',category='all',scope='all',includeClosed=false,onlyMatched=false,journeyFilter='all',showAllResults=false,filterExpanded=false,returnView='catalog',expandedStep=null,mapOverview=false,selectedId=null,rerouting=false,planGoal=null,planRouteId=null,planFocus='balanced',routeMode=target&&recordFor(target).phase==='active'?'guide':'detail'}=entry);
+  ({query='',destinationQuery='',category='all',scope='all',includeClosed=false,dueSoon=false,onlyMatched=false,journeyFilter='all',showAllResults=false,filterExpanded=false,returnView='catalog',expandedStep=null,mapOverview=false,selectedId=null,rerouting=false,planGoal=null,planRouteId=null,planFocus='balanced',routeMode=target&&recordFor(target).phase==='active'?'guide':'detail'}=entry);
   if(previous&&(previous.id!==target?.id||routeMode==='detail'))pauseRoute(previous);
   if(rerouting&&!programById(rerouting.fromId))rerouting=false;
   const fromDifferentSchool=target&&!programInSchool(target,state.profile.schoolId);
@@ -1242,12 +1578,19 @@ function closeProfileChoice(){
   choiceTrigger?.focus({preventScroll:true});
   choiceTrigger=null;
 }
-function toggleSave(id){if(!programById(id))return;const marked=state.saved.includes(id);state.saved=marked?state.saved.filter(v=>v!==id):[...state.saved,id];saveState();if(storageAvailable)toast(marked?'경로 저장을 해제했어요.':'나의 경로에 저장했어요.');if(view==='journeys')render();else{document.querySelectorAll(`[data-action="save"][data-id="${id}"]`).forEach(b=>{b.setAttribute('aria-pressed',String(!marked));b.setAttribute('aria-label',`${programById(id).title} ${marked?'경로 저장':'저장 해제'}`);});}}
+function toggleSave(id){if(!programById(id))return;const marked=state.saved.includes(id);
+  if(marked && state.notes?.[id]){
+    const note=state.notes[id];
+    if((note.checks.length||note.stage!=='saved')&&!confirm('저장을 해제하면 이 제도의 신청 기록과 서류 표시도 지워집니다. 해제할까요?'))return;
+    delete state.notes[id];
+  }
+  state.saved=marked?state.saved.filter(v=>v!==id):[...state.saved,id];saveState();if(storageAvailable)toast(marked?'경로 저장을 해제했어요.':'나의 경로에 저장했어요.');if(view==='journeys'||(studentDemo&&view==='home'&&!hasSearch()))render();else{document.querySelectorAll(`[data-action="save"][data-id="${id}"]`).forEach(b=>{b.setAttribute('aria-pressed',String(!marked));b.setAttribute('aria-label',`${programById(id).title} ${marked?'경로 저장':'저장 해제'}`);});}}
 function resetResultFilters(){
   category='all';
   scope='all';
   onlyMatched=false;
   includeClosed=false;
+  dueSoon=false;
   filterExpanded=false;
   showAllResults=false;
 }
@@ -1272,6 +1615,7 @@ function runSearch(text){
     navigate('home',null,{search:{query:nextQuery,selectedId:null},browseCategory:'all'});
   }else{
     if(firstSearch)history.pushState({stepnav:{id:nextEntryId(),hash:screenHash()}},'');
+    if(historyEntry()?.directoryTopic)storeEntry({directoryTopic:''});
     query=nextQuery;
     destinationQuery='';
     rerouting=false;
@@ -1301,7 +1645,7 @@ function showDestinationSuggestions(){
   const matches=term?recommend(catalog,{profile:state.profile,destination:term,includeClosed:true,now:new Date()}):[];
   const suggestions=term
     ?matches.filter(p=>searchKey(p.title)!==searchKey(term)).slice(0,2).map(p=>({value:p.title,icon:'pin'}))
-    :['장학금','생활비','상담'].map(value=>({value,icon:'search'}));
+    :(localDirectory()?['생활비','주거','취업']:studentDemo?availableExamples():['장학금','생활비','상담']).map(value=>({value,icon:'search'}));
   if(term&&matches.length)suggestions.unshift({value:term,text:`${term} 경로 찾기`,icon:'search'});
   const box=$('destination-suggestions');
   box.innerHTML=suggestions.map(item=>`<button data-action="destination-suggestion" data-value="${esc(item.value)}">${icon(item.icon)}${esc(item.text||item.value)}${icon('chevron')}</button>`).join('');
@@ -1340,18 +1684,33 @@ function rerouteFromCurrent(){
   map.fit();
   focusResults();
 }
-function exportRecords(){const record={...portableNavigation(state),journeys:portableJourneys(catalog,state)};const blob=new Blob([JSON.stringify(record,null,2)],{type:'application/json'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=`stepnav-records-${todayKST()}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);toast('내 기록을 파일로 내보냈어요.');}
+function exportRecords(){const record={...portableNavigation(state),...(state.agency?.length?{agency:state.agency}:{}),...(studentDemo?{notes:state.notes,snapshots:snapshots(catalog,state),archive:state.archive}:{}),journeys:portableJourneys(catalog,state)};const blob=new Blob([JSON.stringify(record,null,2)],{type:'application/json'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=`stepnav-records-${todayKST()}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);toast('내 기록을 파일로 내보냈어요.');}
 async function importRecords(file){
   if(!file)return;
-  if(file.size>100000){toast('100KB 이하의 StepNav 기록 파일을 선택해 주세요.');return;}
+  const limit=studentDemo?500000:100000;
+  if(file.size>limit){toast(`${limit/1000}KB 이하의 StepNav 기록 파일을 선택해 주세요.`);return;}
   try{
     const raw=JSON.parse(await file.text());
-    state=mergeNavigation(catalog,state,raw);
-    const merged=mergeJourneys(catalog,state,raw,state.profile);
+    const combined=mergeNavigation(catalog,state,raw);
+    const merged=mergeJourneys(catalog,combined,raw,state.profile);
+    if(studentDemo && new Blob([JSON.stringify({...pastApplications(catalog,raw),...state.archive})]).size>350000){
+      toast('이전 공고 기록이 너무 많아요. 기존 기록을 별도 파일로 보관한 뒤 정리하세요.');
+      return;
+    }
+    const agency=agencyRecords([...(state.agency||[]),...agencyRecords(raw.agency,101)],101);
+    if(agency.length>100){
+      toast('기관 경로는 100개까지 보관할 수 있어요.');return;
+    }
     state=merged.state;
-    saveState();
+    if(localDirectory())state.agency=agency;
+    if(studentDemo){
+      const incoming=restoreNotes(catalog,combined.saved.filter(id=>raw.saved.includes(id)),raw.notes);
+      state.notes={...incoming,...state.notes};
+      state.archive={...pastApplications(catalog,raw),...state.archive};
+    }
+    const written=await saveState({importing:true});
     render();
-    toast(`저장한 경로와 진행 기록을 합쳤어요.${merged.added?` 복합 경로 ${merged.added}개를 추가했어요.`:''}`);
+    if(written)toast(`저장한 경로와 진행 기록을 합쳤어요.${merged.added?` 복합 경로 ${merged.added}개를 추가했어요.`:''}`);
   }catch{toast('올바른 StepNav 기록 파일이 아니에요.');}
 }
 function startGuidance(id){
@@ -1379,6 +1738,7 @@ function startGuidance(id){
   }else navigate('route',id,{guidance:true});
 }
 function syncSearchState(){
+  if(historyEntry()?.listStart)storeEntry({listStart:0});
   storeEntry();
   render();
 }
@@ -1469,8 +1829,8 @@ function eraseRecords(){
   planRouteId=null;
   resetResultFilters();
   selectedId=view==='route'?routeId:null;
-  try{localStorage.removeItem(catalogStorageKey());storageAvailable=true;}
-  catch{saveState();}
+  if(localDirectory())state.agency=[];
+  saveState({erase:true});
   closeSheet();
   storeEntry();
   render();
@@ -1636,7 +1996,7 @@ function handleAction(action,button,event){
       break;
     case 'include-closed':
       includeClosed=true;
-      filterExpanded=true;
+      filterExpanded=!(studentDemo&&mobileLayout());
       syncSearchState();
       focusResults();
       break;
@@ -1679,8 +2039,23 @@ function handleAction(action,button,event){
       content.querySelector(`[data-scope="${scope}"]`)?.focus({preventScroll:true});
       break;
     }
+    case 'reviewed-routes':
+      navigate('catalog',null,{browseCategory:'all',search:{reviewed:true}});
+      break;
+    case 'directory-topic': {
+      if(view==='journeys'){
+        if(panel.hidden)setPanelCollapsed(false);
+        content.querySelector('directory-saved')?.filter?.(button.dataset.topic);
+        break;
+      }
+      if(panel.hidden)setPanelCollapsed(false);
+      const directoryTopic=button.getAttribute('aria-pressed')==='true'?'':button.dataset.topic;
+      navigate('catalog',null,{browseCategory:'all',search:{query,destinationQuery,selectedId:null,rerouting:false,directoryTopic,includeClosed}});
+      focusResults();
+      break;
+    }
     case 'map-cluster':
-      if(!hasSearch()&&view!=='journeys')navigate('catalog',null,{browseCategory:button.dataset.category});
+      if(!hasSearch()&&view!=='journeys')navigate('catalog',null,{browseCategory:button.dataset.category,search:{reviewed:true}});
       map.focusCategory(button.dataset.category);
       break;
     case 'map-destination':
@@ -1718,7 +2093,7 @@ function handleAction(action,button,event){
     }
     case 'browse':
     case 'browse-category':
-      navigate('catalog',null,{browseCategory:button.dataset.category||'all',search:{}});
+      navigate('catalog',null,{browseCategory:button.dataset.category||'all',search:{reviewed:true}});
       if(button.dataset.category)map.focusCategory(button.dataset.category);
       break;
     case 'home':
@@ -1738,7 +2113,8 @@ function handleAction(action,button,event){
       break;
     }
     case 'example':
-      runSearch(button.dataset.query);
+      if(studentDemo)searchDestination(button.dataset.query);
+      else runSearch(button.dataset.query);
       break;
     case 'show-situation': {
       const field=$('situation-search');
@@ -1751,19 +2127,33 @@ function handleAction(action,button,event){
     case 'destination-suggestion':
       searchDestination(button.dataset.value);
       break;
-    case 'clear-search':
-    case 'clear-filters':
-      if(action==='clear-search'){
-        const wasDestination=Boolean(destinationQuery);
+    case 'clear-search': {
+      const input=$(button.getAttribute('aria-controls'));
+      const situation=input.id==='situation-query';
+      input.value='';
+      if(situation?query:destinationQuery){
+        if(historyEntry()?.directoryTopic)storeEntry({directoryTopic:''});
         query=destinationQuery='';
         rerouting=false;
         selectedId=null;
-        if(!wasDestination)$('situation-search').classList.add('is-open');
-        (wasDestination?$('destination-query'):$('situation-query')).focus();
+        resetResultFilters();
+        syncSearchState();
+        panelScroll.scrollTop=0;
+        map.showOverview();
       }
+      if(situation){
+        $('situation-search').classList.add('is-open');
+        content.querySelector('.write-situation')?.setAttribute('aria-expanded','true');
+        layoutMap();
+      }
+      input.focus({preventScroll:true});
+      $('destination-suggestions').hidden=true;
+      break;
+    }
+    case 'clear-filters':
       resetResultFilters();
       syncSearchState();
-      if(action==='clear-filters')focusResults();
+      focusResults();
       break;
     case 'journey-filter':
     case 'all-journeys':
@@ -1791,6 +2181,50 @@ function handleAction(action,button,event){
         .then(()=>{feedback.textContent='경로 링크를 복사했어요.';}).catch(()=>{feedback.textContent=message;});
       break;
     }
+    case 'remove-past':
+      if(studentDemo && Object.hasOwn(state.archive??{},id) && confirm('이전 공고 기록을 삭제할까요?')){
+        delete state.archive[id];
+        saveState();
+        render();
+        (content.querySelector('.past-applications summary')??content.querySelector('.records-panel summary'))?.focus();
+      }
+      break;
+    case 'copy-notice': {
+      const text=button.closest('.agenda-criteria')?.querySelector('.notice-query');
+      const query=text?.textContent || noticeQuery(programById(button.dataset.id));
+      const selectText=()=>{
+        if(!text){
+          window.prompt('기관명과 공고명을 복사해 검색하세요.',query);
+          return;
+        }
+        window.getSelection()?.selectAllChildren(text);
+        toast('선택된 검색어를 직접 복사하세요.');
+      };
+      if(!navigator.clipboard)selectText();
+      else navigator.clipboard.writeText(query).then(()=>toast('기관명과 공고명을 복사했어요.'),selectText);
+      break;
+    }
+    case 'calendar': {
+      const data=calendar(myAgenda());
+      if(!data){render();toast('내보낼 수 있는 일정이 없어요.');break;}
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}));
+      link.download='StepNav-'+todayKST()+'.ics';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+      break;
+    }
+    case 'reload-catalog':
+      if(storageAvailable)location.reload();
+      else toast('브라우저에 저장하지 못한 기록이 있어요. 나의 경로에서 먼저 내보내세요.');
+      break;
+    case 'review-note':
+      if(studentDemo && state.notes?.[id]?.changed){
+        state.notes[id].changed=false;
+        saveState(); render();
+        $('stage-'+id)?.focus({preventScroll:true});
+      }
+      break;
     case 'export':
       exportRecords();
       break;
@@ -1829,7 +2263,12 @@ document.addEventListener('click',event=>{
     return;
   }
   if(button&&!button.disabled&&catalog){
+    if(studentDemo&&button.dataset.view)$('situation-search').classList.remove('is-open');
     if(button.dataset.view==='home')handleAction('home',button,event);
+    else if(studentDemo&&button.dataset.view==='catalog'){
+      navigate('catalog',null,{browseCategory:'all',search:{}});
+      map.showOverview();
+    }
     else if(button.dataset.view)navigate(button.dataset.view);
     else{
       if(button.tagName==='A'&&button.dataset.action!=='open-official')event.preventDefault();
@@ -1947,15 +2386,50 @@ document.addEventListener('focusin',event=>{
 });
 document.addEventListener('change',event=>{
   const target=event.target;
+  if(studentDemo && target.matches('[data-stage],[data-doc]')){
+    const box=target.closest('.agenda-item');
+    const id=box.dataset.program,p=programById(id);
+    if(!p||!state.saved.includes(id))return;
+    state.notes??={};
+    const note=noteFor(p,state.notes[id]);
+    if(target.hasAttribute('data-stage')){
+      note.stage=target.value;
+      if(journeyFilter!=='all'){
+        journeyFilter=['applied','result'].includes(note.stage)?'after':'before';
+        storeEntry();
+      }
+    }else{
+      note.checks=[...box.querySelectorAll('[data-doc]:checked')].map(el=>Number(el.dataset.doc));
+    }
+    state.notes[id]=noteFor(p,note);
+    saveState();
+    if(target.hasAttribute('data-stage')){
+      const open=[...box.querySelectorAll('details')].map(el=>el.open);
+      render();
+      const field=$('stage-'+id);
+      field?.closest('.agenda-item').querySelectorAll('details').forEach((el,i)=>el.open=open[i]);
+      field?.focus();
+    }else{
+      box.querySelector('.agenda-checks summary span').textContent=note.checks.length+' / '+box.querySelectorAll('[data-doc]').length;
+      box.querySelector('.agenda-todo').textContent=myAgenda().find(row=>row.program.id===id).todo;
+    }
+    return;
+  }
   if(studentDemo&&target.name==='province'){
     target.form.elements.namedItem('district').value='';
     updateDistrict(target.form);
   }
   if(target.name==='schoolId')renderMajorOptions(target.value);
   if(target.matches('#profile-form select'))updateProfileRows();
-  if(['only-matched','include-closed'].includes(target.id)){
+  if(['only-matched','include-closed','due-soon'].includes(target.id)){
     if(target.id==='only-matched')onlyMatched=target.checked;
-    else includeClosed=target.checked;
+    else if(target.id==='due-soon'){
+      dueSoon=target.checked;
+      if(dueSoon)includeClosed=false;
+    }else{
+      includeClosed=target.checked;
+      if(includeClosed)dueSoon=false;
+    }
     filterExpanded=true;
     syncSearchState();
     $(target.id)?.focus({preventScroll:true});
@@ -2070,6 +2544,27 @@ async function refreshPublishedCatalog(){
   if(!catalog||activeSheet||Date.now()-lastCatalogCheck<30_000)return;
   lastCatalogCheck=Date.now();
   try{
+    if(studentDemo){
+      // A static build trusts only its own approved data version. Don't replace a form mid-edit.
+      const res=await fetch('/api/health',{cache:'no-store',signal:timeoutSignal(4000)});
+      if(!res.ok)return;
+      const health=await res.json();
+      if(health.service!=='stepnav'||health.dataset!=='public-demo'||health.demo!==true||
+        health.status!=='ok'||!/^\d{4}-\d{2}-\d{2}\.[a-f0-9]{12}$/.test(health.dataVersion))return;
+      if(health.dataVersion!==catalog.dataVersion){
+        if(activeSheet||$('catalog-refresh'))return;
+        const prompt=document.createElement('div');
+        prompt.id='catalog-refresh';
+        prompt.className='data-notice';
+        prompt.setAttribute('role','status');
+        prompt.innerHTML='새 자료가 있어요. <button class="text-button" data-action="reload-catalog">새로고침</button>';
+        $('data-mode').after(prompt);
+        layoutMap();
+        return;
+      }
+      $('catalog-refresh')?.remove();
+      if(document.body.dataset.offline!=='true')return;
+    }
     const next=await fetchCatalog('/api/catalog');
     if(activeSheet)return;
     // The server answered again: leave the bundled-data mode even when the catalog itself is unchanged.
@@ -2090,6 +2585,7 @@ async function refreshPublishedCatalog(){
     catalog=next;
     changelog=null;
     state={...state,...revised,...journeys};
+    if(studentDemo)state.notes=restoreNotes(catalog,state.saved,state.notes);
     document.body.dataset.offline='false';
     $('data-mode').hidden=true;
     if(Object.values(state.navigation).some(record=>record.routeChanged))saveState();
@@ -2138,10 +2634,25 @@ async function loadService(){
   if(catalog.dataset==='staging')state=readLocalState(catalogStorageKey());
   if(!catalog.schools.some(s=>s.id===state.profile.schoolId))state.profile.schoolId=catalog.schools[0].id;
   const needsMigration=state.recordVersion!==RECORD_VERSION;
-  const journeyFields=restoreJourneys(catalog,state);
   const legacyJourneyOnly=Boolean(state.journey)&&!Array.isArray(state.journeys);
-  state={recordVersion:RECORD_VERSION,birthDate:state.birthDate,profile:state.profile,...restoreNavigation(catalog,state),...journeyFields};
-  if(studentDemo)setupStudentForm($('profile-form'));
+  state=normalizedState(state);
+  baseline=structuredClone(state);
+  prepareWriter();
+  if(localDirectory())localDirectory().connect({
+    profile:()=>state.profile, hasReviewed:()=>myAgenda().length>0, map:showTopicMap,
+    find:title=>{
+      navigate('catalog',null,{browseCategory:'all',search:{query:'',destinationQuery:title,selectedId:null,rerouting:false,directoryTopic:'',includeClosed:false}});
+      focusResults();
+    },
+    list:()=>state.agency||[], set:records=>{state.agency=records;saveState();},
+    toast, render:()=>{if(!activeSheet)render();},
+    canRefresh:()=>!activeSheet&&['home','catalog','journeys'].includes(view)&&
+      !document.activeElement?.matches('input,textarea,select,[contenteditable]')
+  });
+  if(studentDemo){
+    setupStudentForm($('profile-form'));
+    if(localDirectory())localDirectory().setupProfile($('profile-form'));
+  }
   else {
     $('profile-form').elements.namedItem('schoolId').innerHTML=catalog.schools.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
     for (const [field,values] of [['residence',REGION_OPTIONS],['employment',EMPLOYMENT_OPTIONS]]) {

@@ -80,7 +80,7 @@ if(authored){
         <div class="profile-fields" role="group" aria-labelledby="profile-regional">
           <h3 class="profile-group-title" id="profile-regional">거주지와 활동 <span>선택</span></h3>
           ${row('province')}
-          <label class="profile-age"><span>시·군·구 <small>선택</small></span><input name="district" autocomplete="off" maxlength="24" pattern="[가-힣 ]+" placeholder="예) 창원시" disabled></label>
+          <label class="profile-age"><span>시·군·구 <small>선택</small></span><input name="district" autocomplete="off" maxlength="24" pattern="[가-힣 ]+" placeholder="예) 전주시" disabled></label>
           `+html.slice(end);
 }
 if(/전북대|jbnu/i.test(html))throw Error('Real school name left in the demo page');
