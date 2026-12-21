@@ -211,7 +211,7 @@ export const regional={
     sections[1].querySelector('p:nth-of-type(2)').textContent='지원 대상과 기간은 담당 기관에서 최종 확인하세요. 경로와 신청 진행 상황은 이 브라우저에만 저장돼요.';
     const text=tag('p','행정안전부 정부24, 한국사회보장정보원 복지로 중앙·지자체, 한국고용정보원 온통청년 자료를 정리했어요. 지역은 소관 기관 기준이며, 지역을 지정하면 지역 미분류 자료는 제외돼요. 전국 청년과 전북 청년은 온통청년 정책과 다른 출처의 청년·대학생·학자금대출 관련 자료를 함께 보여 드려요.');
     sections[2].replaceChildren(tag('h3','자료 범위'),text);
-    content.querySelector('[data-action="confirm-erase"]')?.before(tag('p','정책을 열면 정책 번호로 별점을 조회해요. 평가하면 서버에 정책별 임의 키의 해시와 점수를 저장하고 평균과 참여 건수만 공개해요. 내 기록 지우기와 별개로, 평가한 브라우저에서 별점 옆 취소를 눌러야 해당 점수가 삭제돼요.'));
+    content.querySelector('[data-action="confirm-erase"]')?.before(tag('p','정책을 열면 정책 번호로 별점을 조회해요. 평가하면 서버에 정책별 임의 키의 해시와 점수를 저장해요. 참여 건수는 바로 공개하고 평균은 5건부터 보여 드려요. 별점은 검색이나 추천 순위에 반영하지 않아요. 내 기록 지우기와 별개로, 평가한 브라우저에서 별점 옆 취소를 눌러야 해당 점수가 삭제돼요.'));
     if(jb){
       const a=tag('a','전북 청년정책 가이드북 게시처 ↗');
       a.href='https://youth.wanju.go.kr/index.wanju?menuCd=DOM_000000113002000000';
@@ -357,7 +357,11 @@ export function addRating(content,id){
       if(!res.ok)throw Error(String(res.status));
       const {count,average,mine}=await res.json();
       if(!Number.isInteger(count)||!Number.isInteger(mine))throw Error();
-      status.textContent=count?'평균 '+average.toFixed(1)+' · '+count.toLocaleString('ko-KR')+'건 참여':'첫 별점을 남겨 보세요';
+      const participation=count.toLocaleString('ko-KR')+'건 참여';
+      if(!count)status.textContent='첫 별점을 남겨 보세요';
+      else if(count<5)status.textContent=participation+' · 5건부터 평균 공개';
+      else if(Number.isFinite(average))status.textContent='평균 '+average.toFixed(1)+' · '+participation;
+      else throw Error('Invalid average');
       label.textContent=mine?'내 별점 '+mine+'점':'이 정책의 별점';
       clear.hidden=!mine;
       if(write&&!mine){
@@ -368,7 +372,7 @@ export function addRating(content,id){
         b.setAttribute('aria-pressed',String(i+1===mine));
       });
     }catch(error){
-      status.textContent=error.message==='429'?'잠시 후 다시 시도해 주세요':write?'저장 여부를 확인해 주세요':'별점 확인 불가';
+      status.textContent=error.message==='429'?'30초 후 다시 시도해 주세요':write?'저장 여부를 확인해 주세요':'별점 확인 불가';
       retry.hidden=false;
     }finally{
       busy=false;

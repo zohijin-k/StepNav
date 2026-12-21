@@ -71,11 +71,14 @@ test('public finder and regional routes use the reviewed release only',{timeout:
       assert.ok(await rating.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       const vote=async n=>rating.getByRole('button',{name:n+'점',exact:true}).click();
       await vote(4);
-      await rating.getByText('평균 4.0 · 1건 참여').waitFor();
+      await rating.getByText('내 별점 4점').waitFor();
+      await rating.getByText('1건 참여 · 5건부터 평균 공개').waitFor();
+      assert.ok(await rating.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       await vote(5);
-      await rating.getByText('평균 5.0 · 1건 참여').waitFor();
+      await rating.getByText('내 별점 5점').waitFor();
+      assert.doesNotMatch(await rating.innerText(),/평균 [0-9]/);
       const current=await page.request.get(origin+'/api/ratings?id=gov-134200005012');
-      assert.deepEqual(await current.json(),{count:1,average:5,mine:0});
+      assert.deepEqual(await current.json(),{count:1,average:null,mine:0});
       await gov.locator('summary').first().click();
       await gov.locator('summary').first().click();
       await rating.locator('.filled[aria-pressed="true"]').waitFor();

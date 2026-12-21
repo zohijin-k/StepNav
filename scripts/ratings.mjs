@@ -2,13 +2,14 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
 // Never use arbitrary request input as a storage path.
+const PUBLIC_MINIMUM=5;
 let policies;
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const own=(votes,key)=>key?votes[key]||0:0;
 function summary(votes,key){
   const scores=Object.values(votes);
   const count=scores.length;
-  return {count,average:count?Math.round(scores.reduce((a,b)=>a+b,0)*10/count)/10:null,mine:own(votes,key)};
+  return {count,average:count>=PUBLIC_MINIMUM?Math.round(scores.reduce((a,b)=>a+b,0)*10/count)/10:null,mine:own(votes,key)};
 }
 
 export async function rate(storage,id,key,score){
@@ -25,17 +26,17 @@ export async function rate(storage,id,key,score){
 
 // Short bursts only. Browser keys provide deduplication, not proof of identity.
 const bursts=new Map();
-function limited(req){
+function retryDelay(req){
   const now=Date.now();
   const ip=req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'';
   const key=digest(ip);
   let window=bursts.get(key);
-  if(!window||window.end<now){
+  if(!window||window.end<=now){
     if(bursts.size>=4096)bursts.delete(bursts.keys().next().value);
     window={count:0,end:now+30000};
     bursts.set(key,window);
   }
-  return ++window.count>24;
+  return ++window.count>24?Math.ceil((window.end-now)/1000):0;
 }
 
 export function ratingsHandler(storage,local=false){
@@ -59,7 +60,11 @@ export function ratingsHandler(storage,local=false){
            (req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return send(403);
         const input=req.headers['x-stepnav-score'];
         if(!/^[0-5]$/.test(input))return send(400);
-        if(limited(req))return send(429);
+        const wait=retryDelay(req);
+        if(wait){
+          res.setHeader('Retry-After',String(wait));
+          return send(429);
+        }
         score=Number(input);
       }
       const key=token?digest(id+':'+token):null;
