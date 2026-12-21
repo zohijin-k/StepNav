@@ -30,6 +30,7 @@ if(lab){
  else files.set('/data-lab',Buffer.from(files.get('/data-lab').toString().replace('<html lang="ko">','<html lang="ko" data-local>')));
 }
 if(directory){
+ if(files.has('/students.html'))files.set('/index.html',Buffer.from(files.get('/students.html').toString().replace(' data-students>','>')));
  for(const name of ['directory-browser','directory-search','jeonbuk-ui'])files.set('/'+name+'.js',readFileSync('scripts/'+name+'.mjs'));
  files.set('/jeonbuk-topics.js',readFileSync('scripts/jeonbuk-topics.js'));
  if(guide){

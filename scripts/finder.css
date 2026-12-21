@@ -1,0 +1,15 @@
+.finder-nav {display:flex;background:var(--soft);padding:4px;border-radius:13px;gap:3px;margin:0 0 14px}
+[data-finder] .finder-nav a {display:flex;align-items:center;justify-content:center;min-height:36px;flex:1;text-align:center;line-height:36px;font-size:.88rem;font-weight:650;color:var(--text);text-decoration:none;border-radius:10px}
+[data-finder] .finder-nav a[aria-current],[data-finder] .finder-nav a:hover {background:var(--surface);color:var(--action-hover);box-shadow:0 1px 4px #172e441a}
+.finder-line {display:flex;gap:6px;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.finder-line h1 {margin:0;overflow-wrap:anywhere;min-width:0;font-size:clamp(1rem,4.4vw,1.18rem)}
+.finder-line strong {font-size:.93rem;color:var(--action-hover);white-space:nowrap}
+[data-finder] .jb-bar {gap:6px}
+[data-finder] .jb-bar select {min-width:0;font-size:.875rem;padding:0 4px;flex:1 1 0}
+[data-finder] .jb-bar button {flex:none;white-space:nowrap}
+[data-finder] .jb-browser>small {color:var(--text);line-height:1.5;display:block;font-size:.8rem;word-break:keep-all}
+[data-finder]:not([data-regional]) .jb-tiles button {grid-column:span 2}
+[data-finder] .jb-tiles button {min-height:72px}
+[data-finder] .jb-browser .notice-list summary .jb-preview {word-break:normal;overflow-wrap:anywhere}
+[data-finder] .jb-browser .notice-list summary small {line-height:1.5}
+[data-finder] .agency-track {overflow-wrap:anywhere}

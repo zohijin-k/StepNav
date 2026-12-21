@@ -180,3 +180,30 @@ test('a reviewed edition requires both scoped rights and separate approval for e
   assert.doesNotMatch(read('index.html'),/<body[^>]*>\s*<p role="status">/);
   for(const path of outputFiles(dir))assert.doesNotMatch(read(path),/DECOY-OPERATING|stepnav-demo\.invalid|reviewedBy|sourceHash/);
 });
+
+import {project,checkFinder} from '../scripts/finder-release.mjs';
+
+test('finder projects only permitted facts and drops closed or uncertain dated calls',()=>{
+  const normal={id:'gov-123456789012',source:'정부24',owner:'공공기관',title:'교육비 지원',period:'상시',
+    link:'https://example.go.kr/',docs:'문의 010-1234-5678',target:'담당자 홍길동',method:'user@example.org',
+    contact:'010-0000-1234',desk:DECOY,rule:DECOY};
+  const groups=[[normal,{id:'cen-WLF00001234',source:'복지로 중앙',owner:'공공기관',title:normal.title}],
+    [{...normal,id:'yth-123456',source:'온통청년'}],
+    [{...normal,id:'gov-123456789013',period:'2026.5.1 ~ 2026.6.1'}],
+    [{...normal,id:'gov-123456789014',period:'2026년 여름 중 별도 안내'}],
+    [{...normal,id:'gov-123456789015',source:'온통청년'}]];
+  const data=project({asOf:'2026-12-21',groups});
+  assert.deepEqual(data.rows,[[normal.id,normal.title,normal.owner,'','','상시','','','',null,'cen-WLF00001234']]);
+});
+
+test('finder release is pinned independently from the student catalog',()=>{
+  const text=readFileSync(join(repo,'demo/finder.json'),'utf8');
+  const summary=checkFinder(text);
+  assert.ok(summary.policies>0);
+  assert.deepEqual(Object.keys(summary.sources).sort(),['cen','gov','loc']);
+  assert.ok(Object.values(summary.sources).every(n=>n>0));
+  assert.throws(()=>checkFinder(text+' '),/Unapproved finder/);
+  const data=JSON.parse(text);
+  data.rows[0][0]='yth-000000';
+  assert.throws(()=>checkFinder(JSON.stringify(data)),/Invalid or repeated/);
+});

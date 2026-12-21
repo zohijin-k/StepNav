@@ -105,7 +105,7 @@ async function checkDisclosures(t,cwd,records,isFixture){
   const lines=createInterface({input:preview.stdout});
   const [ready]=await once(lines,'line',{signal:AbortSignal.timeout(10000)});
   lines.close();
-  const origin=ready.match(/http:\/\/127\.0\.0\.1:\d+/)[0];
+  const origin=ready.match(/http:\/\/127\.0\.0\.1:\d+/)[0]+'/students.html';
   const browser=await chromium.launch({args:['--disable-background-networking']});
   t.after(()=>browser.close());
   if(!isFixture)await t.test('clicking search with suggestions open keeps the submit button in place',async t=>{
@@ -143,7 +143,7 @@ async function checkDisclosures(t,cwd,records,isFixture){
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',route=>{
-      if(new URL(route.request().url()).origin===origin)return route.continue();
+      if(new URL(route.request().url()).origin===new URL(origin).origin)return route.continue();
       errors.push('external request');return route.abort();
     });
     // Keep the overview populated even after the release's application deadlines.
@@ -186,7 +186,7 @@ async function checkDisclosures(t,cwd,records,isFixture){
       await page.goto('about:blank');
     });
     for(const row of records){
-      await page.goto(origin+'/#/route/'+row.id);
+      await page.goto(origin+'#/route/'+row.id);
       await page.locator('[data-action="route-info"]:visible').first().click();
       const panel=page.locator('#route-info-dialog details').filter({hasText:'공식 자료·확인일'});
       await panel.locator('summary').click();
@@ -211,7 +211,7 @@ async function checkDisclosures(t,cwd,records,isFixture){
       });
       const overview=async time=>{
         await page.clock.setFixedTime(new Date(time+'+09:00'));
-        await page.goto(origin+'/?asOf='+time);
+        await page.goto(origin+'?asOf='+time);
         await page.locator('.welcome-screen').waitFor();
       };
       const scholarship=page.locator('.map-cluster.academic');
@@ -517,7 +517,7 @@ async function checkStudentForm(page,origin,records,width){
   await form.locator('[data-action=close-profile]').click();
   const route=async title=>{
     const row=records.find(r=>r.fields.title===title);
-    await page.goto(origin+'/#/route/'+row.id);
+    await page.goto(origin+'#/route/'+row.id);
     await page.locator('.route-header h1').filter({hasText:title}).waitFor();
     return row;
   };

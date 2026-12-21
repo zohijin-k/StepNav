@@ -23,20 +23,16 @@
 | `.run/ops/admin-token`, `status.json`, `ops.log` | 시작 토큰, 프로세스 상태, 운영 로그 | 제외 |
 | `.run/backups/` | 예약 백업 파일 | 해당 없음 |
 
-## 공개 가상 데모 (Vercel)
+## Vercel 공개판
 
-현재 작업 브랜치의 [발행 전 검토](PUBLIC_DEMO_CANDIDATES.md)에서는 `demo/release.json`으로 데이터 종류를 명시합니다. 아래 표는 현재 선택된 자체 작성판 기준입니다. 공개 출처판은 제도별 출처 근거와 해당 버전의 별도 발행 승인이 모두 있어야 빌드됩니다. 검토 후보는 자동으로 포함되지 않습니다.
+[전국 검색](https://stepnav-public-sources.vercel.app/), [전북 청년](https://stepnav-public-sources.vercel.app/jeonbuk.html), [대학생](https://stepnav-public-sources.vercel.app/students.html)은 `npm run build:vercel`이 생성하는 정적 파일만 제공합니다. 수집기·운영자 콘솔·지역 가이드북은 공개 서버에 올리지 않습니다.
 
-공개 주소(`step-nav.vercel.app`)에는 운영 서비스가 아니라 정적 가상 데모만 올립니다. 운영 Worker·콘솔·수집기와 코드 경로가 따로입니다.
+1. 수집 상태가 정상이고 [이용 범위](DATA_RIGHTS.md)가 확인된 뒤 `node scripts/finder-release.mjs .run/directory.json .run/finder-candidate.json`으로 후보를 만듭니다.
+2. 출처별 건수, 날짜, 민감 정보와 변경 내역을 확인합니다. 승인한 파일만 `demo/finder.json`에 반영하고 `scripts/finder-release.mjs`의 `approved`를 출력된 SHA-256으로 갱신합니다. 수집만으로 공개본이 교체되지 않습니다.
+3. `npm run review:check`로 별도 대학생 자료를 확인합니다. `npm test`, `npm run test:backend`, `STEPNAV_WEBKIT=1 npm run test:e2e`를 실행합니다. `npm run preview:vercel`로 공개 빌드를 확인합니다.
+4. main 반영 후 두 공개 주소에서 `/api/health`의 `finder.asOf`, `finder.policies`, `finder.sources`, `finder.version`과 `/data/finder.json`을 대조합니다. 기존 `programs`, `/api/catalog`는 대학생 화면 전용입니다. 장애 시 이전 정상 배포로 복구하고 데이터와 승인 해시를 함께 되돌립니다.
 
-| 항목 | 값 |
-| --- | --- |
-| Vercel 설정 | `vercel.json`: 빌드 `npm run build:vercel`, 출력 `dist/vercel`, 설치 `npm ci --ignore-scripts`, `/api/*` 읽기 전용 정적 JSON rewrite, 보안 헤더(페이지 CSP와 같아야 빌드 통과), `develop` 브랜치 배포 끔 |
-| 데이터 | `demo/catalog.mjs`의 자체 작성 가상 제도 12건만. `data/` 운영 파일은 읽지 않음 |
-| 빌드가 멈추는 경우 | 카탈로그가 `synthetic`·`demo`가 아니거나 ID가 `synthetic-demo-`가 아님, 링크 호스트가 `stepnav-demo.invalid`가 아님, 산출물 파일 목록이 정해진 28개와 다름, JSON에 운영 데이터셋 표시나 실제 학교명, 코드에 허용 목록 밖 외부 호스트, 엔진·CSS 바이트 변경, `vercel.json` 헤더·빌드 설정 불일치 |
-| 학생 화면 차이 | 상단 "StepNav 공개 시연용 가상 데이터 · 실제 신청 불가" 띠, 학교명 "가상대학 · 시연", `noindex`, 모든 링크 → `/demo-info.html`, 브라우저 저장 키 `stepnav-demo-v1` |
-| 로컬 확인 | `npm run build:vercel && npm run preview:vercel` (Vercel rewrite·헤더를 흉내 내는 로컬 서버) |
-| 자동 확인 | `npm test`의 `tests/public-vercel-demo.mjs`(운영 파일 미끼를 둔 사본에서 빌드, 결함 주입 6가지, 미리보기 응답·헤더), `npm run test:e2e`의 `tests/public-vercel-demo.e2e.mjs`(Chromium 데스크톱·모바일 여정, 외부 요청 0) |
+가상판은 격리된 테스트에서만 선택합니다. 대학생 자료는 `demo/release.json`과 `demo/approvals.json`으로 별도 검증합니다.
 
 이력: 공모전 제출판(`main`, `b3d1a47`)에 있던 빌드를 `develop`(`84fc622`)이 지웠고, 2026-12-15 `portfolio/hardening`에서 현재 화면 코드에 맞춰 되살렸습니다. 카탈로그 설명 문구에서 대회명을 뺐기 때문에 `dataVersion`이 지금 공개 데모와 다릅니다(`2026-12-04.6d54514e6dff` → `2026-12-04.b93875f38b73`). Vercel 대시보드의 Ignored Build Step이 운영(`main`)만 빌드하므로 이 브랜치를 push해도 Preview는 만들어지지 않고, `main`에 병합해야 공개 데모가 새로 빌드됩니다(2026-12-14 설정 조회 기준).
 

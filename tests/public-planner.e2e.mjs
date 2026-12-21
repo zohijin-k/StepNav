@@ -38,7 +38,7 @@ test('saved application planner on a static site',{timeout:120000},async t=>{
       await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{
         writeText:async text=>{window.copiedQuery=text;}
       }}));
-      await page.goto(origin+'/#/route/'+id);
+      await page.goto(origin+'/students.html#/route/'+id);
       const steps=page.locator('.trip-route-list');
       await steps.locator('[data-action="copy-notice"]').click();
       assert.equal(await page.evaluate(()=>window.copiedQuery),[pick.fields.department,pick.fields.title].join(' '));
@@ -99,7 +99,7 @@ test('saved application planner on a static site',{timeout:120000},async t=>{
       await card.waitFor();
       assert.equal(await select.inputValue(),'applied');
       assert.ok(await card.locator('input').first().isChecked());
-      await page.goto(origin+'/#/home');
+      await page.goto(origin+'/students.html#/home');
       const reminderLink=page.locator('.saved-shortcut .agenda-reminder');
       await reminderLink.waitFor();
       assert.equal(await reminderLink.locator('strong').innerText(),'저장한 경로');
@@ -134,7 +134,7 @@ test('saved application planner on a static site',{timeout:120000},async t=>{
       page.once('dialog',dialog=>dialog.accept());
       await page.locator('[data-action="remove-past"]').click();
       await page.locator('.past-applications').waitFor({state:'detached'});
-      await page.goto(origin+'/#/catalog');
+      await page.goto(origin+'/students.html#/catalog');
       await page.locator('.advanced-filters summary').click();
       await page.locator('#due-soon').check();
       // An annual coverage period in the approved CSV must not become a December deadline.

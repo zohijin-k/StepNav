@@ -1,4 +1,5 @@
 // Build the explicitly selected edition only. No operating files or review queues are inputs.
+import {checkFinder} from './finder-release.mjs';
 import {publicCatalog,notice} from './demo-release.mjs';
 import {sources} from '../demo/rights.mjs';
 import {readFileSync,writeFileSync,mkdirSync,rmSync,copyFileSync,readdirSync} from 'node:fs';
@@ -109,7 +110,30 @@ if(authored){
           `+html.slice(end);
 }
 if(/전북대|jbnu/i.test(html))throw Error('Real school name left in the demo page');
-put('index.html',html);
+const finderFiles=[];
+let finder;
+if(authored)put('index.html',html);
+else{
+ const emit=(name,body)=>{finderFiles.push(name);put(name,body);};
+ const data=read('demo/finder.json');
+ finder=checkFinder(data);
+ emit('data/finder.json',data);
+ emit('students.html',replace(html,'<body data-student-demo>','<body data-student-demo data-students>'));
+ for(const file of ['directory-search','directory-quality','directory-browser','finder-ui']){
+   const body=read('scripts/'+file+'.mjs');
+   emit(file+'.js',file==='directory-browser'?replace(body,"'./jeonbuk-ui.js'","'./finder-ui.js'"):body);
+ }
+ emit('jeonbuk-topics.js',read('scripts/jeonbuk-topics.js'));
+ emit('finder.css',['directory','jeonbuk','finder'].map(name=>read('scripts/'+name+'.css')).join('\n'));
+ const page=regional=>replace(replace(replace(replace(html,'<title>StepNav · 지원제도</title>',
+   '<title>StepNav · '+(regional?'전북 청년정책':'전국 복지')+'</title>'),'<body data-student-demo>',
+   '<body data-student-demo data-finder="'+sha256(data)+'"'+(regional?' data-regional':'')+'>'),
+   banner,regional?'전북 청년정책 내비게이션':'전국 복지 내비게이션'),
+   '<script type="module" src="app.js"></script>',
+   '<link rel="stylesheet" href="/finder.css"><script type="module" src="/directory-browser.js"></script><script type="module" src="app.js"></script>');
+ put('index.html',page(false));
+ emit('jeonbuk.html',page(true));
+}
 
 // 4. Pin the selected catalog and keep separate storage. Only fictional links go to demo-info.
 let app=read('app.js');
@@ -136,7 +160,7 @@ if(authored){
  app=app.replace(/href="\$\{esc\(([^}\n]+)\)\}"/g,'href="${esc(demoLink($1))}"');
 }else{
  app=replace(app,'const additionalNotices={};','const additionalNotices='+JSON.stringify(notices)+';');
- app=replace(app,"const storageKey='stepnav-v2';","const storageKey='stepnav-public-sources-v1';");
+ app=replace(app,"const storageKey='stepnav-v2';","const storageKey=document.body.hasAttribute('data-finder')?'stepnav-finder-v1':'stepnav-public-sources-v1';");
  app=replace(app,"open:'접수 가능'","open:'자료상 모집 기간'");
  app=replace(app,"'jbnu'","'national-students'");
  app=replace(app,'const checked=assertCatalog(data);','const checked=assertCatalog(data,{publicDemo:true});');
@@ -148,7 +172,7 @@ put('app.js',app);
 if(authored)put('demo-info.html',read('demo/demo-info.html'));
 json('data/catalog.json',catalog);
 json('data/catalog-changelog.json',changelog);
-json('api-data/health.json',{status:'ok',service:'stepnav',version:serviceVersion(),environment:'public-demo',dataset:catalog.dataset,demo:true,storage:'browser-only',profileStorage:'browser-only',generatedAI:false,programs:catalog.programs.length,schools:catalog.schools.length,dataVersion:catalog.dataVersion,updatedAt:catalog.updatedAt,notice:authored?'공개 시연용 자체 작성 가상 데이터. 실제 신청 불가.':notice});
+json('api-data/health.json',{finder,status:'ok',service:'stepnav',version:serviceVersion(),environment:'public-demo',dataset:catalog.dataset,demo:true,storage:'browser-only',profileStorage:'browser-only',generatedAI:false,programs:catalog.programs.length,schools:catalog.schools.length,dataVersion:catalog.dataVersion,updatedAt:catalog.updatedAt,notice:authored?'공개 시연용 자체 작성 가상 데이터. 실제 신청 불가.':notice});
 json('api-data/schools.json',catalog.schools);
 json('api-data/programs.json',{items:catalog.programs,total:catalog.programs.length});
 for(const p of catalog.programs)json(`api-data/programs/${p.id}.json`,p);
@@ -163,7 +187,7 @@ for(const [k,v] of Object.entries(expected))if(actual[k]!==v)throw Error('Vercel
 // 7. Output check: exactly the expected files, no operating data, only allowed hosts.
 const files=(base='')=>readdirSync(join(out,base),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(base,e.name)):[join(base,e.name)]).sort();
 const names=files();
-const allowed=new Set([...copied,'index.html','app.js',...(authored?['demo-info.html']:[]),'data/catalog.json','data/catalog-changelog.json',
+const allowed=new Set([...copied,...finderFiles,'index.html','app.js',...(authored?['demo-info.html']:[]),'data/catalog.json','data/catalog-changelog.json',
  'api-data/health.json','api-data/schools.json','api-data/programs.json',...catalog.programs.map(p=>`api-data/programs/${p.id}.json`)]);
 const extra=names.filter(n=>!allowed.has(n)),missing=[...allowed].filter(n=>!names.includes(n));
 if(extra.length||missing.length)throw Error('Unexpected demo output: extra '+extra.join(', ')+' missing '+missing.join(', '));
@@ -172,7 +196,7 @@ for(const name of names){
  // Exempt only the exact review table, never arbitrary URLs from these domains.
  const scanned=name==='app.js'&&!authored?text.replace('const additionalNotices='+JSON.stringify(notices)+';',''):text;
  const hosts=[...scanned.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map(m=>m[1].toLowerCase());
- const ok=name.endsWith('.json')?h=>authored?h===DEMO_HOST:['www.data.go.kr','www.korea.kr'].includes(h):name==='demo-info.html'?h=>INFO_HOSTS.has(h):h=>CODE_HOSTS.has(h);
+ const ok=name==='finder-ui.js'?h=>['www.gov.kr','www.bokjiro.go.kr','youth.wanju.go.kr'].includes(h):name.endsWith('.json')?h=>authored?h===DEMO_HOST:['www.data.go.kr','www.korea.kr'].includes(h):name==='demo-info.html'?h=>INFO_HOSTS.has(h):h=>CODE_HOSTS.has(h);
  const bad=hosts.filter(h=>!ok(h));
  if(bad.length)throw Error(`Unapproved host in ${name}: ${[...new Set(bad)].join(', ')}`);
  if(name.endsWith('.json')&&/"dataset":\s*"(operational|staging)"|jbnu|전북대/i.test(text))throw Error('Operating data marker in '+name);

@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {readFileSync} from 'node:fs';
+import {chromium,webkit} from 'playwright';
+
+test('public finder and regional routes use the reviewed release only',{timeout:150000},async t=>{
+  const proc=spawn(process.execPath,['scripts/preview-vercel-demo.mjs'],{env:{...process.env,STEPNAV_WEB_PORT:'0'},stdio:['ignore','pipe','inherit']});
+  const stopped=once(proc,'close');
+  t.after(async()=>{proc.kill('SIGTERM');await stopped;});
+  const [line]=await once(createInterface({input:proc.stdout}),'line',{signal:AbortSignal.timeout(10000)});
+  const origin=line.match(/http:\/\/127\.0\.0\.1:\d+/)[0];
+  const {finder}=JSON.parse(readFileSync('dist/vercel/api-data/health.json'));
+  const engines=process.env.STEPNAV_WEBKIT==='1'?[chromium,webkit]:[chromium];
+  for(const engine of engines){
+    const browser=await engine.launch();
+    t.after(()=>browser.close());
+    for(const width of [1280,390,320])await t.test(engine.name()+' '+width,async t=>{
+      const page=await browser.newPage({viewport:{width,height:width===320?675:844},reducedMotion:'reduce',isMobile:width<600,hasTouch:width<600});
+      t.after(()=>page.close());
+      const errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      page.on('request',req=>{
+        const url=new URL(req.url());
+        if(url.origin!==origin||req.method()!=='GET'||url.pathname.includes('local-directory')||decodeURIComponent(url.search).includes('면접'))errors.push(req.url());
+      });
+      page.setDefaultTimeout(10000);
+      await page.clock.setFixedTime(new Date(finder.asOf+'T12:00:00+09:00'));
+      const click=s=>page.locator(s).first().click();
+      const query=async text=>{
+        await click('#destination-button');
+        await page.fill('#destination-query',text);
+        await click('#destination-submit');
+        await page.waitForSelector('.notice-list');
+      };
+      const check=async count=>{
+        await page.waitForSelector('.jb-tiles button');
+        assert.equal(await page.locator('button.topic-pin:visible').count(),count);
+        assert.equal(await page.locator('.jb-tiles button').count(),count);
+        assert.ok(await page.locator('.jb-browser').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        const sizes=await page.locator('.jb-tiles span').allTextContents();
+        const total=sizes.reduce((n,s)=>n+Number(s.replace(/\D/g,'')),0);
+        assert.equal(await page.locator('.finder-line strong').textContent(),total.toLocaleString('ko-KR')+'건');
+        return total;
+      };
+      await page.goto(origin+'/');
+      assert.equal(await check(6),finder.policies);
+      await query('가정양육수당 지원');
+      const gov=page.locator('.notice-list > details').filter({hasText:'가정양육수당 지원'}).first();
+      await gov.locator('summary').first().click();
+      await gov.locator('a[href="https://www.gov.kr/portal/rcvfvrSvc/dtlEx/134200005012"]').waitFor({state:'attached'});
+      await click('.jb-bar button');
+      await page.selectOption('select[aria-label="시·도"]','전북특별자치도');
+      await page.selectOption('select[aria-label="시·군·구"]','전주시');
+      await query('면접 정장');
+      assert.match(await page.locator('.notice-list').innerText(),/전주시/);
+      assert.doesNotMatch(await page.locator('.notice-list').innerText(),/정읍시|군산시/);
+      await click('a[href="/jeonbuk.html"]');
+      assert.ok(await check(5)>0);
+      await page.selectOption('.jb-bar select','전주시');
+      await query('면접옷');
+      await click('.notice-list > details > summary');
+      await page.locator('a[href*="WLF00004287"]').first().waitFor({state:'attached'});
+      await click('.agency-start');
+      await page.waitForSelector('directory-guide .agency-phase');
+      await click('button[data-view="journeys"]:visible');
+      await page.waitForSelector('directory-saved .agency-track',{state:'attached'});
+      await page.reload();
+      await click('directory-saved > details > summary');
+      await page.waitForSelector('directory-saved .agency-track');
+      assert.match(await page.locator('directory-saved').innerText(),/면접정장/);
+      await page.goto(origin+'/students.html');
+      await page.waitForSelector('.welcome-screen');
+      await click('.welcome-heading a[href="/"]');
+      await page.waitForSelector('.jb-tiles');
+      assert.deepEqual(errors,[]);
+    });
+  }
+});

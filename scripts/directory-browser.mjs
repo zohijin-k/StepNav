@@ -3,11 +3,13 @@ import {todayKST,sourceFreshness,welfareTopic,welfareTopics} from './lib/engine.
 
 import {categoryLabel} from './lib/welfare-map.js';
 
-import {regional,guideInfo,destinations} from './jeonbuk-ui.js';
+import * as edition from './jeonbuk-ui.js';
+const {regional,guideInfo,destinations}=edition;
 
 let listing;
 const pools=new WeakMap();
 async function read(path){
+  if(regional.read)return regional.read(path);
   const response=await fetch('/local-directory/'+path,{cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw Object.assign(Error('directory unavailable'),{status:response.status});
   return response.json();
@@ -59,14 +61,14 @@ function evidence(data,phase,blocked){
     related.append(node('small','행정안전부 민원안내 2025.12 · 제출 필요 여부는 공고 확인'));
     section.append(related);
   }
-  if(phase==='method'&&!blocked)appendOfficialLink(section,data);
+  if(phase==='method'&&!blocked&&!data.asOf)appendOfficialLink(section,data);
   return section.childElementCount?section:null;
 }
 function appendOfficialLink(section,data){
   if(!data.link)return;
   const url=new URL(data.link);
   if(url.protocol==='https:'&&/\.(go|gov)\.kr$/.test(url.hostname)&&!url.username&&!url.password){
-    const link=node('a',(data.source?.startsWith('복지로')?'복지로 상세 안내':url.hostname+(/^(yth|gov)-/.test(data.id)?' 신청 사이트 안내':' 출처 안내'))+' ↗');
+    const link=node('a',(data.asOf&&data.id.startsWith('gov-')?'정부24 상세 안내':data.source?.startsWith('복지로')?'복지로 상세 안내':url.hostname+(/^(yth|gov)-/.test(data.id)?' 신청 사이트 안내':' 출처 안내'))+' ↗');
     link.href=url.href;
     link.target='_blank';
     link.rel='noopener noreferrer';
@@ -112,7 +114,7 @@ function inquiryGuide(content,footer,row,data,contact,source,requested){
   for(const r of group)if(r.contact)inquiry.append(node('p','문의처 · '+r.contact));
   const lines=missing.map(k=>questions[k]);
   for(const line of lines)inquiry.append(node('p',line));
-  if(!available.includes('method'))for(const row of group)appendOfficialLink(inquiry,row);
+  if(!first.asOf&&!available.includes('method'))for(const row of group)appendOfficialLink(inquiry,row);
   stops.push({title:'담당 기관에 문의하기',short:'문의',sources:[inquiry]});
   const text=['안녕하세요. ‘'+first.title+'’에 대해 문의드립니다.',...lines].join('\n');
   const copy=action('문의 내용 복사',async()=>{
@@ -132,7 +134,7 @@ function inquiryGuide(content,footer,row,data,contact,source,requested){
   nav.append(...tabs);
   wrap.append(nav,footer,stage,source);
   content.replaceChildren(wrap);
-  const route={id:row.id,title:first.title,category:first.guide?.topic||welfareTopic(first.title),
+  const route={id:row.id,title:first.title,category:first.guide?.topic||first.field||welfareTopic(first.title),
     steps:stops.map(({title,short})=>({title,short}))};
   function select(index,focus=true){
     const stop=stops[index];
@@ -246,7 +248,8 @@ function track(content,row,data,fromSaved,footer=null,requested=''){
   const inquiry=grade==='C'&&!closed;
   if(first.guide&&inGuide)missingInfo.append(guideInfo(first));
   if(noForm)missingInfo.append(node('p','별도 신청 없이 지원될 수 있어요. 지급 조건은 기관에 확인하세요.'));
-  if(!available.includes('method')&&!blocked&&inGuide&&!inquiry){
+  if(first.asOf)for(const r of group)appendOfficialLink(missingInfo,r);
+  if(!first.asOf&&!available.includes('method')&&!blocked&&inGuide&&!inquiry){
     for(const r of group){
       if(r.contact)missingInfo.append(node('p','문의처 · '+r.contact));
       appendOfficialLink(missingInfo,r);
@@ -265,7 +268,7 @@ function track(content,row,data,fromSaved,footer=null,requested=''){
     });
     missingInfo.append(copy);
   }
-  if(source)missingInfo.append(node('small','출처 · '+source+(first.owner?' · '+first.owner:'')));
+  if(source)missingInfo.append(node('small','출처 · '+source+(first.asOf?' · '+first.asOf+' 수집':'')+(first.owner?' · '+first.owner:'')));
   const follow=node('div',null,'agency-followup');
   function updateFollowup(){
     const old=record();
@@ -339,7 +342,7 @@ function track(content,row,data,fromSaved,footer=null,requested=''){
     // The map follows the open tab. Viewing a stop never marks it complete.
     if(item.isConnected){
       store.guideMap({
-        id:row.id,title:first.title,category:welfareTopic(first.title),
+        id:row.id,title:first.title,category:first.field||welfareTopic(first.title),
         steps:keys.map(k=>({title:phases[k].title,short:phaseNames[k]}))
       },keys.flatMap((k,i)=>controls[k].done?[i]:[]),pending.length?index:-1);
     }
@@ -454,7 +457,7 @@ function track(content,row,data,fromSaved,footer=null,requested=''){
     catch{compare.append(node('p','다른 공고를 확인할 수 없어요. 잠시 후 다시 검색하세요.'));return;}
     if(!compare.isConnected)return;
     const options=alternatives(rows,first,ids,store.profile(),todayKST()).filter(r=>r.recommendable);
-    const topic=welfareTopics.find(t=>t.id===welfareTopic(first.title));
+    const topic=(first.field?regional.topics:welfareTopics).find(t=>t.id===(first.field||welfareTopic(first.title)));
     const browse=action(categoryLabel(topic.name)+' 전체 보기',()=>store.browseTopic(topic.id));
     if(!options.length){
       compare.append(node('p','같은 지역에서 비슷한 공고를 찾지 못했어요.'),browse);
@@ -497,10 +500,14 @@ function result(row,version,fromSaved=false){
   const heading=node('summary');
   const area=[row.province,row.district].filter(Boolean).join(' ');
   const category=welfareTopics.find(topic=>topic.id===welfareTopic(row.title))?.name;
-  const caption=row.topic?[row.area,row.category,row.closedRounds?'지난 '+row.closedRounds+'회 종료 · 새 모집 미확인':'모집 미확인',...row.reasons].join(' · '):[categoryLabel(category),area||row.owner].filter(Boolean).join(' · ');
+  const caption=row.field?[row.owner,regional.name(row.field),...row.notes.filter(n=>/관련|연령/.test(n))].join(' · '):row.topic?[row.area,row.category,row.closedRounds?'지난 '+row.closedRounds+'회 종료 · 새 모집 미확인':'모집 미확인',...row.reasons].join(' · '):[categoryLabel(category),area||row.owner].filter(Boolean).join(' · ');
   heading.append(node('strong',row.title),node('small',fromSaved?localStatus(row)+' · 최신 자료 확인 중…':caption));
   if(row.topic&&row.benefit)heading.append(node('span',row.benefit,'jb-preview'));
-  if(!row.topic&&!fromSaved&&!row.featured){
+  if(row.field&&row.target)heading.append(node('span',row.target,'jb-preview'));
+  if(row.field){
+    const status=row.dates?deadlineInfo(row.dates,todayKST()).label:row.rolling?'자료상 상시 · 접수 확인 필요':'모집 기간 확인 필요';
+    heading.append(node('span',status,'match-reason'));
+  }else if(!row.topic&&!fromSaved&&!row.featured){
     const age=row.notes?.find(note=>note.includes('연령 범위 밖'));
     const info=[age,row.related?'생활비 관련 지원':null,row.check,row.multiple?'회차별 일정':null,
       row.inquiry?(!row.dates&&!row.rolling?'모집 기간 문의':'접수처 문의'):deadlineInfo(row.dates,todayKST()).label].filter(Boolean);
@@ -516,7 +523,7 @@ function result(row,version,fromSaved=false){
       if(!item.isConnected)return;
       if(fromSaved){
         heading.querySelector('strong').textContent=data.group[0].title;
-        item.dataset.topic=data.group[0].guide?.topic||welfareTopic(data.group[0].title);
+        item.dataset.topic=data.group[0].guide?.topic||data.group[0].field||welfareTopic(data.group[0].title);
       }
       track(content,row,data,fromSaved);
     }catch(error){
@@ -832,6 +839,7 @@ function index(){
 // The server sees a preset number or the all-rows bucket. Free text and personal
 // ranking stay on this device. A version/day change invalidates the entire batch.
 async function candidates(meta,topic,term){
+  if(regional.read)return meta.rows;
   const choices=Array.isArray(term)?term:[term];
   const menu=destinationTerms[topic];
   const mask=Array.isArray(menu)&&choices.every(t=>menu.includes(t))?
@@ -926,7 +934,7 @@ class DirectoryResults extends HTMLElement {
     summary.append(node('span','선택'));
     academic.append(summary,campus);
     form.querySelector('.sheet-body').append(academic);
-    form.querySelector('.dialog-intro').textContent=this.regional?
+    form.querySelector('.dialog-intro').textContent=regional.read?'내 상황은 검색 순서에 반영돼요. 입력한 정보는 이 브라우저에만 저장돼요.':this.regional?
       '전북 청년정책을 안내해요. 거주지는 선택 사항이며 이 브라우저에만 저장돼요.':
       '입력한 정보는 이 브라우저에만 저장돼요.';
     form.querySelector('#profile-regional').firstChild.textContent='기본 정보 ';
@@ -940,6 +948,10 @@ class DirectoryResults extends HTMLElement {
       checking=true;
       try{
         const [before,after]=await Promise.all([listing,read('version')]);
+        if(regional.read&&before.version!==after.version){
+          store.toast('새 자료가 있어요. 페이지를 새로고침해 주세요.');
+          return;
+        }
         if(!unavailable&&after.status==='degraded')
           store.toast('최신 수집 상태를 확인 중이에요. 마지막 정상 자료를 표시합니다.');
         unavailable=after.status==='degraded';
@@ -999,19 +1011,19 @@ class DirectoryResults extends HTMLElement {
   }
   static topicFor(term){return this.regional?undefined:destinationTopic(term);}
   static reset(){listing=null;}
-  static regional=document.body.hasAttribute('data-regional')?regional:null;
+  static regional=document.body.matches('[data-regional],[data-finder]')?regional:null;
   static async destinations(){
     const meta=await index();
     return this.regional?destinations(meta,store.profile()):meta.groups;
   }
   async showRegional(options){
-    this.textContent='전북 청년정책을 찾고 있어요…';
+    this.textContent='정책을 찾고 있어요…';
     this.classList.add('jb-browser');
     try{
       const meta=await index();
       if(this.isConnected)regional.show(this,meta,options,store,resultBatch);
     }catch{
-      this.replaceChildren(node('p','전북 청년정책 자료를 불러올 수 없어요.'),action('다시 시도',()=>{listing=null;store.render();}));
+      this.replaceChildren(node('p','정책 자료를 불러올 수 없어요.'),action('다시 시도',()=>{listing=null;store.render();}));
     }
   }
   static async overview(){

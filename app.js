@@ -835,7 +835,7 @@ function agencyRecords(input,limit=100){
   const submitted=s=>validDate(s)&&s<=todayKST();
   const records=new Map();
   for(const raw of Array.isArray(input)?input:[]){
-    if(typeof raw?.id!=='string'||!(localDirectory()?.regional?/^jb26-p\d{3}-\d{2}$/:/^(?:gov|cen|loc|yth)-[a-zA-Z0-9_-]{1,100}$/).test(raw.id)||
+    if(typeof raw?.id!=='string'||!(localDirectory()?.regional&&!document.body.hasAttribute('data-finder')?/^jb26-p\d{3}-\d{2}$/:/^(?:gov|cen|loc|yth)-[a-zA-Z0-9_-]{1,100}$/).test(raw.id)||
       typeof raw.title!=='string'||!Array.isArray(raw.done)||records.has(raw.id))continue;
     const keys=['period','conditions','papers','method'];
     if(!keys.every(k=>typeof raw.steps?.[k]==='string'&&/^[a-f0-9]{20}$/.test(raw.steps[k])))continue;
@@ -900,6 +900,7 @@ function renderWelcome(){
   content.innerHTML=`<div class="page-frame welcome-screen">
     <header class="page-heading welcome-heading">
       <h1>길찾기</h1>
+      ${document.body.hasAttribute('data-students')?'<a class="text-button" href="/">전국 복지</a>':''}
       <button class="text-button browse-all" data-action="all-programs">${localDirectory()?'공고 둘러보기':'전체 복지 보기'} ${icon('chevron')}</button>
       <p class="welcome-lead">${usesPolicyScopes()?'교내·전북·전국 지원제도를 찾아보세요.':'필요한 지원을 찾고 신청 순서를 확인하세요.'}</p>
     </header>
