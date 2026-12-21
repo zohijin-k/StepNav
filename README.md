@@ -57,6 +57,12 @@
 
 전북 가이드북 418건을 쪽수와 함께 검색하는 기능은 별도 로컬판입니다. 원문 PDF, 추출 자료, API 키와 내부 색인은 공개 빌드에 넣지 않습니다. [가이드북 검증 과정](docs/STEPNav_PORTFOLIO.md#가이드북과-기관-공고-대조) · [HTML 크롤링 기록](docs/CRAWLING_EVIDENCE.md) · [데이터 이용 범위](docs/DATA_RIGHTS.md)
 
+## 화면과 배포 코드 위치
+
+[app.js](app.js)에서 사용자 입력과 화면 전환을 처리하고, [정책 표시](lib/ui/program.js), [아이콘](lib/ui/icons.js), [HTML 이스케이프](lib/ui/markup.js)는 별도 모듈에서 관리합니다. 접수 가능 여부는 [판정 엔진](lib/engine.js)이 계산합니다.
+
+브라우저 모듈을 추가할 때는 [공개 파일 목록](scripts/public-files.mjs)과 [배포 산출물 검사](tests/public-vercel-demo.mjs)를 함께 확인합니다. 공개 시연판은 자료상의 모집 기간과 실제 신청 가능 여부를 구분해 표시합니다.
+
 ## 테스트 결과
 
 | 2026년 12월 21일 로컬 검사 | 통과 | 주요 검증 항목 |

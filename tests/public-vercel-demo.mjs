@@ -38,7 +38,11 @@ test('build:vercel publishes only the fictional demo catalog, never the operatin
   const result = build(dir);
   assert.equal(result.status, 0, result.stderr);
   const files = outputFiles(dir);
-  assert.equal(files.length, 29);
+  // Keep the allowlist strict when splitting browser code into modules.
+  assert.equal(files.length, 32);
+  assert.deepEqual(files.filter(file => file.startsWith('lib/ui/')), [
+    'lib/ui/icons.js', 'lib/ui/markup.js', 'lib/ui/program.js',
+  ]);
   assert.ok(files.includes('lib/planner.js'));
   assert.ok(files.every(file => !/^(data\/(manual|research|pipeline)|\.env|backend|pipeline|tests|admin|deploy|submission)/.test(file)), files.join(' '));
   for (const file of files) {
