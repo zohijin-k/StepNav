@@ -64,3 +64,18 @@
 [data-finder] .jb-browser .notice-list summary .jb-preview {word-break:normal;overflow-wrap:anywhere}
 [data-finder] .jb-browser .notice-list summary small {line-height:1.5}
 [data-finder] .agency-track {overflow-wrap:anywhere}
+
+.policy-rating {background:var(--soft);padding:10px 12px 4px;border-radius:14px;margin:10px 0 14px}
+.rating-line,.rating-stars {display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.rating-line {justify-content:space-between;color:var(--muted);font-size:.8rem;letter-spacing:-.02em}
+.rating-line span:first-child {color:var(--ink);font-weight:700}
+.rating-stars button {display:grid;place-items:center;min-height:42px;border:none;background:none;padding:0;border-radius:9px}
+.rating-stars button[hidden] {display:none}
+.rating-stars .rating-star {flex:1;min-width:29px;max-width:44px;color:var(--muted)}
+.rating-stars svg {fill:none;stroke:currentColor;stroke-width:1.45;stroke-linejoin:round}
+.rating-stars .filled svg {color:light-dark(#ae6506,#ffcc56);fill:light-dark(#ffc254,#ffcc56)}
+.rating-stars .rating-clear {margin-left:auto;color:var(--action-hover);font-size:.8125rem;min-width:40px}
+@media(hover:hover){
+  .rating-stars .rating-star:hover svg,.rating-star:has(~ .rating-star:hover) svg {color:#ac650b;fill:#ffc254}
+  .rating-star:hover ~ .rating-star svg {color:var(--muted);fill:none}
+}

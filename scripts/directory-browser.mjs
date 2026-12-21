@@ -531,6 +531,7 @@ function result(row,version,fromSaved=false,existing=null){
         item.dataset.topic=data.group[0].guide?.topic||data.group[0].field||welfareTopic(data.group[0].title);
       }
       track(content,row,data,fromSaved);
+      if(edition.addRating)edition.addRating(content,row.id);
     }catch(error){
       const missing=error.status===404&&fromSaved;
       const text=missing?'최신 목록에 없음 · 마감 여부는 담당 기관에 확인하세요.':
@@ -572,6 +573,7 @@ class DirectoryGuide extends HTMLElement {
       const content=node('div');
       this.replaceChildren(content);
       track(content,saved,data,true,footer,requested);
+      if(edition.addRating)edition.addRating(content,saved.id);
       if(!content.querySelector('.agency-phase'))store.map(groupTopics([data.group[0]]),welfareTopic(data.group[0].title));
     }catch(error){
       if(!this.isConnected)return;

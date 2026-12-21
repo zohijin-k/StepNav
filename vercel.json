@@ -6,6 +6,7 @@
   "installCommand": "npm ci --ignore-scripts --no-audit --no-fund",
   "cleanUrls": false,
   "trailingSlash": false,
+  "functions": {"api/ratings.js": {"regions": ["icn1"]}},
   "rewrites": [
     {
       "source": "/api/health",

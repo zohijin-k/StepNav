@@ -211,6 +211,7 @@ export const regional={
     sections[1].querySelector('p:nth-of-type(2)').textContent='지원 대상과 기간은 담당 기관에서 최종 확인하세요. 경로와 신청 진행 상황은 이 브라우저에만 저장돼요.';
     const text=tag('p','행정안전부 정부24, 한국사회보장정보원 복지로 중앙·지자체, 한국고용정보원 온통청년 자료를 정리했어요. 지역은 소관 기관 기준이며, 지역을 지정하면 지역 미분류 자료는 제외돼요. 전국 청년과 전북 청년은 온통청년 정책과 다른 출처의 청년·대학생·학자금대출 관련 자료를 함께 보여 드려요.');
     sections[2].replaceChildren(tag('h3','자료 범위'),text);
+    content.querySelector('[data-action="confirm-erase"]')?.before(tag('p','정책을 열면 정책 번호로 별점을 조회해요. 평가하면 서버에 정책별 임의 키의 해시와 점수를 저장하고 평균과 참여 건수만 공개해요. 내 기록 지우기와 별개로, 평가한 브라우저에서 별점 옆 취소를 눌러야 해당 점수가 삭제돼요.'));
     if(jb){
       const a=tag('a','전북 청년정책 가이드북 게시처 ↗');
       a.href='https://youth.wanju.go.kr/index.wanju?menuCd=DOM_000000113002000000';
@@ -292,3 +293,88 @@ export const regional={
     if(!home&&document.activeElement===document.body)heading.focus({preventScroll:true});
   }
 };
+
+// A separate random key per policy keeps votes independent of profile and route data.
+export function addRating(content,id){
+  const box=tag('div','','policy-rating');
+  const line=tag('div','','rating-line');
+  const label=tag('span','이 정책의 별점');
+  const status=tag('span','불러오는 중…');
+  status.setAttribute('role','status');
+  const group=tag('div','','rating-stars');
+  group.setAttribute('role','group');
+  group.setAttribute('aria-label','내 별점 선택');
+  const control=(title,score,cls)=>{
+    const b=tag('button',title,cls);
+    b.type='button';
+    b.onclick=()=>update(score);
+    return b;
+  };
+  const stars=[1,2,3,4,5].map(score=>{
+    const b=control('',score,'rating-star');
+    b.setAttribute('aria-label',score+'점');
+    b.innerHTML='<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3.1 6.4 7.1 1-5.1 5 .9 7-6-3.3-6 3.3.9-7-5.1-5 7.1-1Z"/></svg>';
+    return b;
+  });
+  const clear=control('취소',0,'rating-clear');
+  clear.setAttribute('aria-label','내 별점 취소');
+  const retry=control('다시 확인',undefined,'rating-clear');
+  retry.hidden=clear.hidden=true;
+  group.append(...stars,clear,retry);
+  line.append(label,status);
+  box.append(line,group);
+  const card=content.closest('details');
+  if(card)content.querySelector('.agency-control').after(box);
+  else content.append(box);
+  const storageKey='stepnav-vote:'+id;
+  let busy=false;
+  async function update(score){
+    if(busy)return;
+    busy=true;
+    retry.hidden=true;
+    for(const b of [...stars,clear])b.disabled=true;
+    const write=score!==undefined;
+    if(write)status.textContent='저장 중…';
+    let key;
+    try{
+      try{
+        key=localStorage.getItem(storageKey);
+        if(!/^[a-f0-9]{32}$/.test(key))key=null;
+        if(write&&!key){
+          key=crypto.randomUUID().replaceAll('-','');
+          localStorage.setItem(storageKey,key);
+        }
+      }catch{
+        if(write){status.textContent='브라우저 저장을 허용해 주세요';return;}
+      }
+      const headers={};
+      if(key)headers['X-StepNav-Voter']=key;
+      if(write)headers['X-StepNav-Score']=String(score);
+      const res=await fetch('/api/ratings?id='+encodeURIComponent(id),{
+        method:write?'PUT':'GET',headers,cache:'no-store',referrerPolicy:'origin',
+        signal:AbortSignal.timeout(9000)
+      });
+      if(!res.ok)throw Error(String(res.status));
+      const {count,average,mine}=await res.json();
+      if(!Number.isInteger(count)||!Number.isInteger(mine))throw Error();
+      status.textContent=count?'평균 '+average.toFixed(1)+' · '+count.toLocaleString('ko-KR')+'건 참여':'첫 별점을 남겨 보세요';
+      label.textContent=mine?'내 별점 '+mine+'점':'이 정책의 별점';
+      clear.hidden=!mine;
+      if(write&&!mine){
+        try{localStorage.removeItem(storageKey);}catch{}
+      }
+      stars.forEach((b,i)=>{
+        b.classList.toggle('filled',i<mine);
+        b.setAttribute('aria-pressed',String(i+1===mine));
+      });
+    }catch(error){
+      status.textContent=error.message==='429'?'잠시 후 다시 시도해 주세요':write?'저장 여부를 확인해 주세요':'별점 확인 불가';
+      retry.hidden=false;
+    }finally{
+      busy=false;
+      for(const b of [...stars,clear])b.disabled=false;
+    }
+  }
+  if(!card||card.open)update();
+  if(card)card.addEventListener('toggle',()=>{if(card.open)update();});
+}

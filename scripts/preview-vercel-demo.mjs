@@ -56,6 +56,18 @@ if(localPreview)for(const [name,body] of files){
 const exact=new Map(config.rewrites.filter(r=>!r.source.includes(':')).map(r=>[r.source,r.destination]));
 const headers=Object.fromEntries(config.headers[0].headers.map(h=>[h.key,h.value]));
 const port=Number(process.env.STEPNAV_WEB_PORT??(guide?18726:labOnly?18721:18700));
+// The local preview never connects to production storage.
+const ratings=new Map();
+const localRatings=(await import('./ratings.mjs')).ratingsHandler({
+  async read(id){
+    return structuredClone(ratings.get(id)||{votes:{}});
+  },
+  async write(id,votes,etag){
+    if(ratings.get(id)?.etag!==etag)return false;
+    ratings.set(id,{votes,etag:(etag||0)+1});
+    return true;
+  }
+},true);
 const server=createServer(async(req,res)=>{
  if(localPreview&&req.url.length>512){res.writeHead(414);return res.end();}
  if(localPreview && req.headers.host!=='127.0.0.1:'+server.address().port){
@@ -64,6 +76,7 @@ const server=createServer(async(req,res)=>{
  let pathname;
  try { pathname=new URL(req.url,'http://127.0.0.1').pathname; } catch {res.writeHead(400);return res.end();}
 
+ if(!localPreview&&pathname==='/api/ratings'&&files.has('/data/finder.json')&&req.headers.host==='127.0.0.1:'+server.address().port)return localRatings(req,res);
  let path=pathname==='/'?'/index.html':exact.get(pathname)||pathname;
  const detail=pathname.match(/^\/api\/programs\/(synthetic-demo-[a-z0-9-]+|welfare-[a-f0-9]{16})$/);
  if(detail)path='/api-data/programs/'+detail[1]+'.json';

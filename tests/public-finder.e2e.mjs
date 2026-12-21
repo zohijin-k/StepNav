@@ -24,7 +24,7 @@ test('public finder and regional routes use the reviewed release only',{timeout:
       page.on('pageerror',e=>errors.push(e.message));
       page.on('request',req=>{
         const url=new URL(req.url());
-        if(url.origin!==origin||req.method()!=='GET'||url.pathname.includes('local-directory')||decodeURIComponent(url.search).includes('면접'))errors.push(req.url());
+        if(url.origin!==origin||(req.method()!=='GET'&&!(url.pathname==='/api/ratings'&&req.method()==='PUT'))||url.pathname.includes('local-directory')||decodeURIComponent(url.search).includes('면접'))errors.push(req.url());
       });
       page.setDefaultTimeout(10000);
       await page.clock.setFixedTime(new Date(finder.asOf+'T12:00:00+09:00'));
@@ -66,6 +66,21 @@ test('public finder and regional routes use the reviewed release only',{timeout:
       const gov=page.locator('.notice-list > details').filter({hasText:'가정양육수당 지원'}).first();
       await gov.locator('summary').first().click();
       await gov.locator('a[href="https://www.gov.kr/portal/rcvfvrSvc/dtlEx/134200005012"]').waitFor({state:'attached'});
+      const rating=gov.locator('.policy-rating');
+      await rating.getByText('첫 별점을 남겨 보세요').waitFor();
+      assert.ok(await rating.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      const vote=async n=>rating.getByRole('button',{name:n+'점',exact:true}).click();
+      await vote(4);
+      await rating.getByText('평균 4.0 · 1건 참여').waitFor();
+      await vote(5);
+      await rating.getByText('평균 5.0 · 1건 참여').waitFor();
+      const current=await page.request.get(origin+'/api/ratings?id=gov-134200005012');
+      assert.deepEqual(await current.json(),{count:1,average:5,mine:0});
+      await gov.locator('summary').first().click();
+      await gov.locator('summary').first().click();
+      await rating.locator('.filled[aria-pressed="true"]').waitFor();
+      await rating.getByRole('button',{name:'내 별점 취소'}).click();
+      await rating.getByText('첫 별점을 남겨 보세요').waitFor();
       await click('.finder-info button');
       await pick('시·도','전북특별자치도');
       await pick('시·군·구','전주시');
