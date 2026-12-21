@@ -68,7 +68,7 @@ function appendOfficialLink(section,data){
   if(!data.link)return;
   const url=new URL(data.link);
   if(url.protocol==='https:'&&/\.(go|gov)\.kr$/.test(url.hostname)&&!url.username&&!url.password){
-    const link=node('a',(data.asOf&&data.id.startsWith('gov-')?'정부24 상세 안내':data.source?.startsWith('복지로')?'복지로 상세 안내':url.hostname+(/^(yth|gov)-/.test(data.id)?' 신청 사이트 안내':' 출처 안내'))+' ↗');
+    const link=node('a',(data.asOf&&data.id.startsWith('yth-')?'온통청년 상세 안내':data.asOf&&data.id.startsWith('gov-')?'정부24 상세 안내':data.source?.startsWith('복지로')?'복지로 상세 안내':url.hostname+(/^(yth|gov)-/.test(data.id)?' 신청 사이트 안내':' 출처 안내'))+' ↗');
     link.href=url.href;
     link.target='_blank';
     link.rel='noopener noreferrer';
@@ -505,7 +505,7 @@ function result(row,version,fromSaved=false,existing=null){
   }
   const area=[row.province,row.district].filter(Boolean).join(' ');
   const category=welfareTopics.find(topic=>topic.id===welfareTopic(row.title))?.name;
-  const caption=row.field?[row.owner,regional.name(row.field),...row.notes.filter(n=>/관련|연령/.test(n))].join(' · '):row.topic?[row.area,row.category,row.closedRounds?'지난 '+row.closedRounds+'회 종료 · 새 모집 미확인':'모집 미확인',...row.reasons].join(' · '):[categoryLabel(category),area||row.owner].filter(Boolean).join(' · ');
+  const caption=row.field?[row.owner,row.id.startsWith('yth-')?'온통청년':regional.name(row.field),...row.notes.filter(n=>/관련|연령|세/.test(n))].join(' · '):row.topic?[row.area,row.category,row.closedRounds?'지난 '+row.closedRounds+'회 종료 · 새 모집 미확인':'모집 미확인',...row.reasons].join(' · '):[categoryLabel(category),area||row.owner].filter(Boolean).join(' · ');
   heading.append(node('strong',row.title),node('small',fromSaved?localStatus(row)+' · 최신 자료 확인 중…':caption));
   if(row.topic&&row.benefit)heading.append(node('span',row.benefit,'jb-preview'));
   if(row.field&&row.target)heading.append(node('span',row.target,'jb-preview'));

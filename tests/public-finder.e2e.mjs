@@ -29,6 +29,21 @@ test('public finder and regional routes use the reviewed release only',{timeout:
       page.setDefaultTimeout(10000);
       await page.clock.setFixedTime(new Date(finder.asOf+'T12:00:00+09:00'));
       const click=s=>page.locator(s).first().click();
+      const pick=async (label,value)=>{
+        const trigger=page.locator('[data-area="'+label+'"]');
+        await trigger.click();
+        const dialog=page.locator('dialog.area-picker[open]');
+        await dialog.waitFor();
+        assert.equal(await dialog.locator('button[aria-pressed="true"]').count(),1);
+        assert.ok(await dialog.evaluate(el=>{
+          const rect=el.getBoundingClientRect();
+          return rect.left>=0&&rect.right<=innerWidth+1&&rect.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;
+        }));
+        await dialog.locator('button[value="'+value+'"]').click();
+        await dialog.waitFor({state:'detached'});
+        assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
+        if(value)assert.equal(await trigger.innerText(),value);
+      };
       const query=async text=>{
         await click('#destination-button');
         await page.fill('#destination-query',text);
@@ -51,14 +66,44 @@ test('public finder and regional routes use the reviewed release only',{timeout:
       const gov=page.locator('.notice-list > details').filter({hasText:'가정양육수당 지원'}).first();
       await gov.locator('summary').first().click();
       await gov.locator('a[href="https://www.gov.kr/portal/rcvfvrSvc/dtlEx/134200005012"]').waitFor({state:'attached'});
-      await click('.jb-bar button');
-      await page.selectOption('select[aria-label="시·도"]','전북특별자치도');
-      await page.selectOption('select[aria-label="시·군·구"]','전주시');
+      await click('.finder-info button');
+      await pick('시·도','전북특별자치도');
+      await pick('시·군·구','전주시');
       await query('면접 정장');
       assert.match(await page.locator('.notice-list').innerText(),/전주시/);
       assert.doesNotMatch(await page.locator('.notice-list').innerText(),/정읍시|군산시/);
+      await click('a[href="/youth.html"]');
+      assert.equal(await check(6),finder.youth);
+      await click('[data-area="시·도"]');
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await page.evaluate(()=>document.activeElement.value),'서울특별시');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.area-picker',{state:'detached'});
+      assert.equal(await page.locator('[data-area="시·도"]').innerText(),'전국');
+      await pick('시·도','경기도');
+      await pick('시·군·구','수원시');
+      await pick('시·도','전북특별자치도');
+      assert.equal(await page.locator('[data-area="시·군·구"]').innerText(),'시·군·구 전체');
+      assert.equal(await check(6),finder.jeonbuk);
+      await pick('시·군·구','전주시');
+      await query('면접 정장');
+      const yth=page.locator('.notice-list > details').filter({hasText:'온통청년'}).first();
+      await yth.locator('summary').first().click();
+      await yth.locator('a[href="https://www.youthcenter.go.kr/youthPolicy/ythPlcyTotalSearch/ythPlcyDetail/20260428005400212894"]').waitFor({state:'attached'});
+      assert.match(await yth.textContent(),/18~39세/);
+      await yth.locator('.agency-save').click();
+      await yth.locator('.agency-save[data-saved]').waitFor();
+      await click('button[data-view="journeys"]:visible');
+      await page.waitForSelector('directory-saved .agency-track',{state:'attached'});
+      await page.reload();
+      await click('directory-saved > details > summary');
+      await page.waitForSelector('directory-saved .agency-track');
+      assert.match(await page.locator('directory-saved').textContent(),/온통청년/);
+      await click('directory-saved .agency-save');
+      await page.waitForSelector('directory-saved .agency-track',{state:'detached'});
+      await click('button[data-view="home"]:visible');
       await click('a[href="/jeonbuk.html"]');
-      assert.ok(await check(5)>0);
+      assert.equal(await check(5),finder.jeonbuk);
       if(width===320){
         await page.evaluate(()=>{
           for(const el of document.querySelectorAll('.topic-pin strong'))el.style.letterSpacing='3px';
@@ -73,9 +118,9 @@ test('public finder and regional routes use the reviewed release only',{timeout:
         }));
         await page.setViewportSize({width,height:675});
       }
-      await page.selectOption('.jb-bar select','전주시');
+      await pick('시·군·구','전주시');
       await query('면접옷');
-      await click('.notice-list > details > summary');
+      await page.locator('.notice-list > details').filter({hasText:'청년 면접정장 무료대여 지원사업'}).first().locator('summary').first().click();
       await page.locator('a[href*="WLF00004287"]').first().waitFor({state:'attached'});
       await click('.agency-start');
       await page.waitForSelector('directory-guide .agency-phase');

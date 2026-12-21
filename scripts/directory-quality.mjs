@@ -48,6 +48,11 @@ export function applicationRoute(r){
   if(/전화(?:로)?(?:신청|접수)|팩스(?:로)?(?:신청|접수)/.test(method)&&/\d{3,4}-\d{4}/.test(r.method))return true;
   return !!(desk||place.test(method))&&/방문|우편|제출|접수|내방/.test(method);
 }
+export function isYouthPolicy(id,title,target=''){
+  const keywords=/청년|대학생|대학원생|학자금대출/;
+  return id.startsWith('yth-')||!title.includes('고등학생 학자금')&&
+    (keywords.test(title)||keywords.test(target)&&!/(?:청년|대학생|대학원생)(?:은|을|만)?\s*(?:참여\s*제한|제외)/.test(target));
+}
 export function safeLink(value){
   return URL.canParse(value)&&!/(?:\/fileData\.do|\.csv)(?:[?#]|$)/i.test(value)&&/^https:\/\/(?:[a-z0-9-]+\.)+(?:go|gov)\.kr(?:\/[^\s\\]*)?$/i.test(value)&&
     !/token|apiKey|serviceKey|password|redirect|https?%3a|[?&][^=]*=https?:/i.test(value);

@@ -2,7 +2,7 @@
 
 ## 실행 범위
 
-네 출처의 통합 원본은 맥 또는 Linux의 로컬 미리보기에서 사용합니다. 전국 복지와 전북 청년 화면은 [별도 공개본 발행 절차](DEPLOYMENT.md#vercel-공개판)를 따릅니다. 네 기관의 키는 프로젝트의 .env에, 민원 CSV는 .run/inputs/mois-civil-20251231.csv에 둡니다. 키, 색인, 백업과 검토 파일은 Git과 공개 빌드에서 제외합니다. 기존 공개 데모는 demo/release.json과 demo/approvals.json으로 별도 발행합니다.
+네 출처의 통합 원본은 맥 또는 Linux의 로컬 미리보기에서 사용합니다. 전국 복지·전국 청년·전북 청년 화면은 [별도 공개본 발행 절차](DEPLOYMENT.md#vercel-공개판)를 따릅니다. 네 기관의 키는 프로젝트의 .env에, 민원 CSV는 .run/inputs/mois-civil-20251231.csv에 둡니다. 키, 색인, 백업과 검토 파일은 Git과 공개 빌드에서 제외합니다. 기존 공개 데모는 demo/release.json과 demo/approvals.json으로 별도 발행합니다.
 
 | 명령 | 동작 |
 | --- | --- |

@@ -196,11 +196,25 @@ test('finder projects only permitted facts and drops closed or uncertain dated c
   assert.deepEqual(data.rows,[[normal.id,normal.title,normal.owner,'','','상시','','','',null,'cen-WLF00001234']]);
 });
 
+test('youth API facts keep age and region, omit credentials and exclude closed calls',()=>{
+  const source={id:'yth-20261201005400210001',source:'온통청년',title:'전주 면접 지원',owner:'전북특별자치도 전주시 일자리과',
+    age:[18,39],apiKeyNm:DECOY,contact:DECOY,docs:'채용 안내',method:'문의 user@example.org'};
+  const local={id:'loc-WLF00001234',source:'복지로 지역',title:'지원금',owner:'전북특별자치도 전주시',province:'전북특별자치도',district:'전주시'};
+  const groups=[[local],[source],[{...source,id:'yth-20261201005400210002'}],
+    [{...source,id:'yth-20261201005400210003',title:'청년 수당 (접수 마감)'}],
+    [{...source,id:'yth-20261201005400210004',period:'20260201 ~ 20260601'}],
+    [{...source,id:'yth-20261201005400210005',age:[39,18]}]];
+  const {rows}=project({asOf:'2026-12-21',groups});
+  assert.equal(rows.length,2);
+  assert.deepEqual(rows[1],['yth-20261201005400210002',source.title,source.owner,local.province,local.district,'','','',source.docs,null,'',source.age]);
+  assert.ok(!JSON.stringify(rows).includes(DECOY));
+});
+
 test('finder release is pinned independently from the student catalog',()=>{
   const text=readFileSync(join(repo,'demo/finder.json'),'utf8');
   const summary=checkFinder(text);
   assert.ok(summary.policies>0);
-  assert.deepEqual(Object.keys(summary.sources).sort(),['cen','gov','loc']);
+  assert.deepEqual(Object.keys(summary.sources).sort(),['cen','gov','loc','yth']);
   assert.ok(Object.values(summary.sources).every(n=>n>0));
   assert.throws(()=>checkFinder(text+' '),/Unapproved finder/);
   const data=JSON.parse(text);

@@ -125,14 +125,15 @@ else{
  }
  emit('jeonbuk-topics.js',read('scripts/jeonbuk-topics.js'));
  emit('finder.css',['directory','jeonbuk','finder'].map(name=>read('scripts/'+name+'.css')).join('\n'));
- const page=regional=>replace(replace(replace(replace(html,'<title>StepNav · 지원제도</title>',
-   '<title>StepNav · '+(regional?'전북 청년정책':'전국 복지')+'</title>'),'<body data-student-demo>',
-   '<body data-student-demo data-finder="'+sha256(data)+'"'+(regional?' data-regional':'')+'>'),
-   banner,regional?'전북 청년정책 내비게이션':'전국 복지 내비게이션'),
+ const page=(name,mode='')=>replace(replace(replace(replace(html,'<title>StepNav · 지원제도</title>',
+   '<title>StepNav · '+name+'</title>'),'<body data-student-demo>',
+   '<body data-student-demo data-finder="'+sha256(data)+'"'+mode+'>'),
+   banner,name+' 내비게이션'),
    '<script type="module" src="app.js"></script>',
    '<link rel="stylesheet" href="/finder.css"><script type="module" src="/directory-browser.js"></script><script type="module" src="app.js"></script>');
- put('index.html',page(false));
- emit('jeonbuk.html',page(true));
+ put('index.html',page('전국 복지'));
+ emit('youth.html',page('전국 청년정책',' data-youth'));
+ emit('jeonbuk.html',page('전북 청년정책',' data-regional'));
 }
 
 // 4. Pin the selected catalog and keep separate storage. Only fictional links go to demo-info.
@@ -196,7 +197,7 @@ for(const name of names){
  // Exempt only the exact review table, never arbitrary URLs from these domains.
  const scanned=name==='app.js'&&!authored?text.replace('const additionalNotices='+JSON.stringify(notices)+';',''):text;
  const hosts=[...scanned.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map(m=>m[1].toLowerCase());
- const ok=name==='finder-ui.js'?h=>['www.gov.kr','www.bokjiro.go.kr','youth.wanju.go.kr'].includes(h):name.endsWith('.json')?h=>authored?h===DEMO_HOST:['www.data.go.kr','www.korea.kr'].includes(h):name==='demo-info.html'?h=>INFO_HOSTS.has(h):h=>CODE_HOSTS.has(h);
+ const ok=name==='finder-ui.js'?h=>['www.gov.kr','www.bokjiro.go.kr','www.youthcenter.go.kr','youth.wanju.go.kr'].includes(h):name.endsWith('.json')?h=>authored?h===DEMO_HOST:['www.data.go.kr','www.korea.kr'].includes(h):name==='demo-info.html'?h=>INFO_HOSTS.has(h):h=>CODE_HOSTS.has(h);
  const bad=hosts.filter(h=>!ok(h));
  if(bad.length)throw Error(`Unapproved host in ${name}: ${[...new Set(bad)].join(', ')}`);
  if(name.endsWith('.json')&&/"dataset":\s*"(operational|staging)"|jbnu|전북대/i.test(text))throw Error('Operating data marker in '+name);

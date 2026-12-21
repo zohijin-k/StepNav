@@ -25,12 +25,12 @@
 
 ## Vercel 공개판
 
-[전국 검색](https://stepnav-public-sources.vercel.app/), [전북 청년](https://stepnav-public-sources.vercel.app/jeonbuk.html), [대학생](https://stepnav-public-sources.vercel.app/students.html)은 `npm run build:vercel`이 생성하는 정적 파일만 제공합니다. 수집기·운영자 콘솔·지역 가이드북은 공개 서버에 올리지 않습니다.
+[전국 검색](https://stepnav-public-sources.vercel.app/), [전국 청년](https://stepnav-public-sources.vercel.app/youth.html), [전북 청년](https://stepnav-public-sources.vercel.app/jeonbuk.html), [대학생](https://stepnav-public-sources.vercel.app/students.html)은 `npm run build:vercel`이 생성하는 정적 파일만 제공합니다. 수집기·운영자 콘솔·지역 가이드북은 공개 서버에 올리지 않습니다.
 
 1. 수집 상태가 정상이고 [이용 범위](DATA_RIGHTS.md)가 확인된 뒤 `node scripts/finder-release.mjs .run/directory.json .run/finder-candidate.json`으로 후보를 만듭니다.
 2. 출처별 건수, 날짜, 민감 정보와 변경 내역을 확인합니다. 승인한 파일만 `demo/finder.json`에 반영하고 `scripts/finder-release.mjs`의 `approved`를 출력된 SHA-256으로 갱신합니다. 수집만으로 공개본이 교체되지 않습니다.
 3. `npm run review:check`로 별도 대학생 자료를 확인합니다. `npm test`, `npm run test:backend`, `STEPNAV_WEBKIT=1 npm run test:e2e`를 실행합니다. `npm run preview:vercel`로 공개 빌드를 확인합니다.
-4. main 반영 후 두 공개 주소에서 `/api/health`의 `finder.asOf`, `finder.policies`, `finder.sources`, `finder.version`과 `/data/finder.json`을 대조합니다. 기존 `programs`, `/api/catalog`는 대학생 화면 전용입니다. 장애 시 이전 정상 배포로 복구하고 데이터와 승인 해시를 함께 되돌립니다.
+4. main 반영 후 두 공개 주소에서 `/api/health`의 `finder.asOf`, `finder.policies`, `finder.youth`, `finder.jeonbuk`, `finder.sources`, `finder.version`과 `/data/finder.json`을 대조합니다. 기존 `programs`, `/api/catalog`는 대학생 화면 전용입니다. 장애 시 이전 정상 배포로 복구하고 데이터와 승인 해시를 함께 되돌립니다.
 
 가상판은 격리된 테스트에서만 선택합니다. 대학생 자료는 `demo/release.json`과 `demo/approvals.json`으로 별도 검증합니다.
 
