@@ -111,7 +111,7 @@
 [data-regional] .topic-pin[aria-pressed="true"] span svg {color:inherit}
 /* Keep labels readable independently of the zoom level and the sheet typography. */
 [data-regional] .topic-pin.map-marker {
-  width:max-content;min-width:64px;height:66px;
+  width:max-content;min-width:64px;height:66px;justify-content:center;
   --badge-height:32px;
   grid-template-rows:auto var(--badge-height);align-content:center;gap:4px;
 }

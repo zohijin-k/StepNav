@@ -59,6 +59,20 @@ test('public finder and regional routes use the reviewed release only',{timeout:
       assert.doesNotMatch(await page.locator('.notice-list').innerText(),/정읍시|군산시/);
       await click('a[href="/jeonbuk.html"]');
       assert.ok(await check(5)>0);
+      if(width===320){
+        await page.evaluate(()=>{
+          for(const el of document.querySelectorAll('.topic-pin strong'))el.style.letterSpacing='3px';
+        });
+        await page.setViewportSize({width:321,height:675});
+        await page.waitForFunction(()=>document.querySelector('.topic-pin.academic strong')?.style.scale);
+        assert.equal(await page.locator('button.topic-pin:visible').count(),5);
+        assert.ok(await page.locator('.topic-pin strong').evaluateAll(labels=>{
+          const boxes=labels.map(l=>l.getBoundingClientRect());
+          return boxes.every((a,i)=>a.left>=0&&a.right<=innerWidth&&boxes.slice(i+1).every(b=>
+            a.left>=b.right||a.right<=b.left||a.top>=b.bottom||a.bottom<=b.top));
+        }));
+        await page.setViewportSize({width,height:675});
+      }
       await page.selectOption('.jb-bar select','전주시');
       await query('면접옷');
       await click('.notice-list > details > summary');
