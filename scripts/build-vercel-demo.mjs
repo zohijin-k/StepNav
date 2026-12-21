@@ -14,6 +14,29 @@ export const DEMO_HOST='stepnav-demo.invalid';
 // Hostnames that may appear in the copied code. They are comparisons or namespaces, not links the demo shows.
 // demo-info.html links to the host's privacy notice and the project's issue tracker.
 const CODE_HOSTS=new Set(['www.korea.kr','www.work24.go.kr','www.data.go.kr','www.w3.org']);
+// Manually checked links, separate from application URLs. A revised row cannot inherit an old notice.
+const extraNotices={
+  "923e5030c632b126a4f0790cc8fbff2736638a0c6a4623c7c73f8594d54feaf9": {
+    "label": "한국장학재단 캠프 안내",
+    "day": "2026-12-21",
+    "url": "https://portal.kosaf.go.kr/CO/jspAction.do?forwardOnlyFlag=Y&forwardPage=pt%2Fmk%2Fcontents%2FPTMKKsSrvMntoringCamp_01M&ignoreSession=Y&naviParam=MK030200"
+  },
+  "fe6f3fceb721ae7ccd7a94888070e8354c1eb78fd22c12e16f01abaf25f04c80": {
+    "label": "고려대 게시 제19기 선발 공고",
+    "day": "2026-12-21",
+    "url": "https://siae.korea.ac.kr/bbs/cwms/507/274060/artclView.do"
+  },
+  "248864a69706b033b4b67a4107e5aea874ee94fbac9e9eeefb709a4508890308": {
+    "label": "한국장학재단 멘토링 안내",
+    "day": "2026-12-21",
+    "url": "https://portal.kosaf.go.kr/CO/jspAction.do?forwardOnlyFlag=Y&forwardPage=pt%2Fmk%2Fcontents%2FPTMKKsSrvMntoringCult_01M&ignoreSession=Y&naviParam=MK%2C03%2C03%2C01"
+  },
+  "e57a7bc2eb004e53144062fbccc42c2ff92af4ba36017a883289decfcc75ff96": {
+    "label": "영천시 대학생 지원 안내",
+    "day": "2026-12-21",
+    "url": "https://www.yc.go.kr/departsub/job/contents.do?mId=1706000000"
+  }
+};
 const INFO_HOSTS=new Set(['vercel.com','github.com']);
 
 const out=VERCEL_OUT;
@@ -31,6 +54,8 @@ const authored=release.edition==='authored';
 const catalog=authored?(await import('../demo/catalog.mjs')).default:
   publicCatalog(release,JSON.parse(read('demo/approvals.json')));
 assertCatalog(catalog,{publicDemo:!authored});
+const notices=Object.fromEntries(Object.entries(extraNotices).filter(([revision])=>
+  !authored&&catalog.programs.some(p=>p.welfare?.releaseId===revision)));
 if(authored){
  if(Object.keys(release).length!==3||release.basis!=='StepNav 자체 작성 가상 예시'||
     release.sha256!==sha256(JSON.stringify(catalog)))throw Error('Unapproved dataset or URL');
@@ -62,14 +87,6 @@ if(authored){
  html=replace(html,'<body>','<body><p role="status">'+banner+'</p>');
 }else{
  html=replace(html,'<body>','<body data-student-demo>');
- html=replace(html,'<button class="icon-button theme-button"', '<a class="lab-link" href="/data-lab.html">데이터랩</a><button class="icon-button theme-button"');
- // Publish only reviewed simulation results. No operator API, Python or index at build time.
- const sample=read('scripts/lab/sample.json');
- if(sha256(sample)!=='3cc232096ff092d78294af14a93308665d9a9b40e4b8ba66132f8d756164a6df'||
-    !Object.values(JSON.parse(sample)).every(d=>d.example===true))throw Error('Unapproved lab sample');
- const lab=replace(read('scripts/lab/index.html'),'<html lang="ko">','<html lang="ko" data-public>');
- put('data-lab.html',replace(lab,'</head>',()=>'<script type="application/json" id="lab-sample">'+sample.replace(/</g,'\\u003c')+'</script></head>'));
- for(const name of ['lab.css','lab.js'])put(name,read('scripts/lab/'+name));
  html=replace(html,'학교 제도 불러오는 중','지원제도 불러오는 중');
  html=replace(html,'학교는 기본으로 설정돼요. 나머지는 아는 항목만 입력하세요. 이 브라우저에만 저장돼요.',
    '대학 구분, 학기·과정, 계열을 지원 조건과 비교해요. 입력한 내용은 이 브라우저에만 저장돼요.');
@@ -118,6 +135,7 @@ if(authored){
  if(hrefs<5)throw Error('Demo link adaptation found too few links: '+hrefs);
  app=app.replace(/href="\$\{esc\(([^}\n]+)\)\}"/g,'href="${esc(demoLink($1))}"');
 }else{
+ app=replace(app,'const additionalNotices={};','const additionalNotices='+JSON.stringify(notices)+';');
  app=replace(app,"const storageKey='stepnav-v2';","const storageKey='stepnav-public-sources-v1';");
  app=replace(app,"open:'접수 가능'","open:'자료상 모집 기간'");
  app=replace(app,"'jbnu'","'national-students'");
@@ -145,13 +163,15 @@ for(const [k,v] of Object.entries(expected))if(actual[k]!==v)throw Error('Vercel
 // 7. Output check: exactly the expected files, no operating data, only allowed hosts.
 const files=(base='')=>readdirSync(join(out,base),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(base,e.name)):[join(base,e.name)]).sort();
 const names=files();
-const allowed=new Set([...copied,'index.html','app.js',...(authored?['demo-info.html']:['data-lab.html','lab.js','lab.css']),'data/catalog.json','data/catalog-changelog.json',
+const allowed=new Set([...copied,'index.html','app.js',...(authored?['demo-info.html']:[]),'data/catalog.json','data/catalog-changelog.json',
  'api-data/health.json','api-data/schools.json','api-data/programs.json',...catalog.programs.map(p=>`api-data/programs/${p.id}.json`)]);
 const extra=names.filter(n=>!allowed.has(n)),missing=[...allowed].filter(n=>!names.includes(n));
 if(extra.length||missing.length)throw Error('Unexpected demo output: extra '+extra.join(', ')+' missing '+missing.join(', '));
 for(const name of names){
  const text=read(join(out,name));
- const hosts=[...text.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map(m=>m[1].toLowerCase());
+ // Exempt only the exact review table, never arbitrary URLs from these domains.
+ const scanned=name==='app.js'&&!authored?text.replace('const additionalNotices='+JSON.stringify(notices)+';',''):text;
+ const hosts=[...scanned.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map(m=>m[1].toLowerCase());
  const ok=name.endsWith('.json')?h=>authored?h===DEMO_HOST:['www.data.go.kr','www.korea.kr'].includes(h):name==='demo-info.html'?h=>INFO_HOSTS.has(h):h=>CODE_HOSTS.has(h);
  const bad=hosts.filter(h=>!ok(h));
  if(bad.length)throw Error(`Unapproved host in ${name}: ${[...new Set(bad)].join(', ')}`);

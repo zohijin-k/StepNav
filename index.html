@@ -34,6 +34,7 @@
         <header class="panel-header">
           <a class="brand" href="#/home" data-action="home" aria-label="StepNav 홈"><span class="brand-icon" data-icon="route"></span><span>StepNav</span></a>
           <strong class="school-name" id="school-name">전북대학교</strong>
+          <button class="text-button notice-open" id="notice-open" data-action="notice-open" aria-haspopup="dialog" aria-controls="notice-dialog" hidden>관심 공고<span id="notice-count"></span></button>
           <button class="icon-button theme-button" data-action="theme" aria-label="다크 모드로 전환" data-icon="moon"></button>
           <button class="icon-button mobile-about" data-action="about" aria-label="이용 안내·개인정보" data-icon="info"></button>
           <button class="icon-button panel-collapse" data-action="toggle-panel" aria-label="길찾기 패널 접기" aria-controls="main" data-icon="panel"></button>
@@ -180,6 +181,15 @@
       <div class="sheet-body profile-choice-list" id="profile-choice-options"></div>
       <footer class="dialog-actions"><button type="submit" class="button primary">적용하기</button></footer>
     </form>
+  </dialog>
+  <dialog id="notice-dialog" class="sheet" aria-labelledby="notice-title">
+    <header class="dialog-head"><h2 id="notice-title" tabindex="-1">관심 공고</h2><button class="icon-button" data-action="notice-close" aria-label="관심 공고 닫기" data-icon="close"></button></header>
+    <div class="sheet-body">
+      <p class="subtle-copy">제도명·기관·분야 키워드를 등록하면 다시 열 때 새 공고와 변경 사항을 표시해요. 이 브라우저에만 저장돼요.</p>
+      <form id="notice-form"><input id="notice-term" aria-label="관심 키워드" placeholder="예) 장학, 영천, 취업" maxlength="24" autocomplete="off" required><button class="button primary">등록</button></form>
+      <p id="notice-message" role="status"></p>
+      <div id="notice-list"></div>
+    </div>
   </dialog>
   <dialog id="about-dialog" class="sheet about-dialog" aria-labelledby="about-title">
     <header class="dialog-head"><h2 id="about-title" tabindex="-1">이용 안내</h2><button class="icon-button" data-action="close-about" aria-label="이용 안내 닫기" data-icon="close"></button></header>

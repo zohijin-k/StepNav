@@ -24,7 +24,7 @@ const termsByNeed=new Map([
 // Split known compounds before token matching, including when attached to a place name.
 const compounds=new RegExp('('+synonyms.flat().sort((a,b)=>b.length-a.length)
   .map(word=>[...word].join('\\s*')).join('|')+')','g');
-function queryTerms(query){
+export function queryTerms(query){
   const sentence=query.normalize('NFKC').trim()
     .replace(/면접\s*(?:볼\s*때|때|보러)\s*(?:입을|입는)?\s*(정장|옷|복장)/g,'면접$1')
     .replace(/(생활비|장학금|교통비|학자금|월세|생계비)(?:가|이|는|은)(?=\s|$)/g,'$1')

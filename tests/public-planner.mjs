@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {agenda,calendar,documentKind,documentItems,noteFor,restoreNotes,snapshots,pastApplications} from '../lib/planner.js';
+import {noticeFeed,restoreNoticeWatches,noticeTerm,agenda,calendar,documentKind,documentItems,noteFor,restoreNotes,snapshots,pastApplications} from '../lib/planner.js';
 import {releaseHealth,compareCollection,retainPublicIds} from '../pipeline/release-check.mjs';
 import {sources} from '../demo/rights.mjs';
 import {publicCatalog,validateFacts} from '../scripts/demo-release.mjs';
@@ -67,6 +67,30 @@ test('release forecast uses inclusive KST dates and distinguishes unknown dates'
 const release=readJson('demo/release.json');
 const approvals=readJson('demo/approvals.json');
 const catalog=publicCatalog(release,approvals);
+test('notice feed deduplicates, separates new and changed facts, and does not repeat acknowledged events',()=>{
+  const item=catalog.programs.find(p=>p.title==='SOS 장학금');
+  const local={...catalog,programs:[item]};
+  const terms=restoreNoticeWatches([{term:'장 학',seen:{}},{term:'영천',seen:{}},{term:'<invalid>',seen:{}}]);
+  assert.equal(Object.keys(terms).length,2);
+  assert.equal(noticeTerm('  '),'');
+  const feed=noticeFeed(local,terms,now);
+  assert.equal(feed.items.length,1);
+  assert.equal(feed.items[0].change,'새 공고');
+  const saved=restoreNoticeWatches(feed.snapshot);
+  assert.equal(noticeFeed(local,saved,now).count,0);
+  const revision=structuredClone(local);
+  revision.programs[0].checkedAt='2026-12-16';
+  assert.equal(noticeFeed(revision,saved,now).count,0);
+  revision.programs[0].welfare.factVersion='1'.repeat(64);
+  const next=noticeFeed(revision,saved,now);
+  assert.equal(next.items[0].change,'내용 변경');
+  assert.equal(noticeFeed(revision,next.snapshot,now).count,0);
+  const close=new Date('2027-01-01T00:00:00+09:00');
+  const closed=noticeFeed(local,saved,close);
+  assert.equal(closed.items[0].change,'자료상 마감');
+  assert.equal(noticeFeed(local,closed.snapshot,close).items.length,0);
+});
+
 function fixture(){
   const data=release.records.map((r,i)=>({code:r.sourceId,sourceHash:r.sourceHash,number:i+1,
     source:r.rights.url,rights:r.rights,fields:{...r.fields},programId:r.id,collectedAt:r.collectedAt,needsRedaction:false}));
@@ -141,8 +165,14 @@ test('academic and calendar years expire without becoming application deadlines'
   assert.ok(rows.every(r=>!r.urgent && !r.scheduled && r.date===null &&
     r.availability==='unverified' && r.deadline.days===null && !r.stale));
   assert.equal(calendar(rows,when),null);
-  assert.equal(releaseHealth(catalog,when).counts.open,6);
-  assert.equal(releaseHealth(catalog,when).counts.closing,6);
+  const camp=catalog.programs.find(p=>p.title==='대학생 재능봉사 캠프');
+  const localDates=agenda([camp],{},{},when);
+  assert.equal(localDates[0].availability,'unverified');
+  assert.equal(localDates[0].deadline.days,null);
+  assert.match(localDates[0].todo,/소속 대학/);
+  assert.equal(calendar(localDates,when),null);
+  assert.equal(releaseHealth(catalog,when).counts.open,5);
+  assert.equal(releaseHealth(catalog,when).counts.closing,5);
   assert.ok(agenda(reference,{},{},new Date('2027-03-01T00:00:00+09:00')).every(r=>r.availability==='closed'));
 });
 test('a day-30 reminder cannot be exported after the KST freshness boundary',()=>{

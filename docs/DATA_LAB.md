@@ -10,12 +10,11 @@ Node.js 22 이상과 Python 3.11 이상이 있는 macOS 또는 Linux에서 프�
 
 | 용도 | 실행 | 읽는 자료 |
 | --- | --- | --- |
-| 공개 시연 | [데이터랩 열기](https://stepnav-public-sources.vercel.app/data-lab.html) | 사전에 계산한 모의 결과만 표시합니다. |
 | 로컬 시연 | `npm run lab` 후 [데이터랩](http://127.0.0.1:18721/) | 저장소의 가상 HTML과 Python으로 만든 모의 JSON·XML·CSV |
 | 오프라인 시연 | `npm run build:lab` 후 `output/data-lab/StepNav-Data-Lab.html` 열기 | 빌드 시 계산한 모의 분석 결과만 내장합니다. 파일 하나로 네 화면을 다시 볼 수 있습니다. |
-| 비공개 점검 | 기존 기관 색인이 있을 때 `npm run build:vercel` 후 `STEPNAV_WEB_PORT=18720 npm run preview:directory` | [처리 현황과 변경 이력](http://127.0.0.1:18720/data-lab)은 로컬 집계입니다. 크롤링과 정제 화면은 모의 자료를 씁니다. |
+| 비공개 점검 | 기존 기관 색인이 있을 때 `npm run build:vercel` 후 `STEPNAV_WEB_PORT=18720 npm run preview:directory -- --metrics` | [처리 현황과 변경 이력](http://127.0.0.1:18720/data-lab)은 로컬 집계입니다. 크롤링과 정제 화면은 모의 자료를 씁니다. |
 
-공개 정적 빌드는 검토한 모의 결과만 포함합니다. 갱신할 때는 `node scripts/lab/export.mjs --sample`을 실행하고 `scripts/lab/sample.json`의 내용을 확인한 뒤 `scripts/build-vercel-demo.mjs`의 SHA-256 값을 갱신합니다. 로컬 미리보기는 127.0.0.1 전용이며 외부에 노출하지 않습니다. 오프라인 파일은 기술 시연용입니다. 처리 현황의 **집계 저장**은 현재 모드의 숫자와 상태 기록을 JSON으로 저장합니다. 비공개 환경에서 얻은 집계는 로컬에 보관합니다.
+공개 빌드와 일반 기관 검색 화면에서는 데이터랩과 실험 API를 제공하지 않습니다. 로컬 미리보기는 127.0.0.1 전용이며 외부에 노출하지 않습니다. 오프라인 파일은 기술 시연용입니다. 처리 현황의 **집계 저장**은 현재 모드의 숫자와 상태 기록을 JSON으로 저장합니다. 비공개 환경에서 얻은 집계는 로컬에 보관합니다.
 
 ## 3분 시연 순서
 

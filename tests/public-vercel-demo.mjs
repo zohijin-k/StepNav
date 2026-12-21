@@ -144,8 +144,8 @@ test('the public release publishes exactly the approved programs still in scope 
   assert.deepEqual(records.map(r=>r.id).sort(),Object.keys(approvals).sort());
   for(const r of records) assert.ok(r.fields.deadline==='Unknown'||r.fields.deadline>=r.checkedAt,r.id);
   for(const file of outputFiles(dir)) assert.ok(!readFileSync(join(dir,'dist/vercel',file),'utf8').includes(DECOY),file);
-  writeFileSync(join(dir,'scripts/lab/sample.json'),'{"stats":{"example":true}}');
-  assert.match(build(dir).stderr,/Unapproved lab sample/);
+  assert.ok(!outputFiles(dir).some(file=>/lab\.|data-lab/.test(file)));
+  assert.doesNotMatch(readFileSync(join(dir,'dist/vercel/index.html'),'utf8'),/데이터랩|lab-link/);
 });
 
 test('a reviewed edition requires both scoped rights and separate approval for every revision', async t=>{

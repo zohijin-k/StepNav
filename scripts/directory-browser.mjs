@@ -3,6 +3,8 @@ import {todayKST,sourceFreshness,welfareTopic,welfareTopics} from './lib/engine.
 
 import {categoryLabel} from './lib/welfare-map.js';
 
+import {regional,guideInfo,destinations} from './jeonbuk-ui.js';
+
 let listing;
 const pools=new WeakMap();
 async function read(path){
@@ -130,7 +132,7 @@ function inquiryGuide(content,footer,row,data,contact,source,requested){
   nav.append(...tabs);
   wrap.append(nav,footer,stage,source);
   content.replaceChildren(wrap);
-  const route={id:row.id,title:first.title,category:welfareTopic(first.title),
+  const route={id:row.id,title:first.title,category:first.guide?.topic||welfareTopic(first.title),
     steps:stops.map(({title,short})=>({title,short}))};
   function select(index,focus=true){
     const stop=stops[index];
@@ -145,7 +147,7 @@ function inquiryGuide(content,footer,row,data,contact,source,requested){
     if(!last)stage.append(node('p','다음 단계에서 '+contact+'에 물어볼 내용을 확인하세요.','agency-hint'));
     const previous=action('이전 단계',()=>select(index-1),'button subtle');
     previous.disabled=!index;
-    const next=last?copy:action('문의 내용 보기',()=>select(index+1),'button primary');
+    const next=last?copy:action(!first.guide||index===stops.length-2?'문의 내용 보기':'다음 단계',()=>select(index+1),'button primary');
     footer.replaceChildren(...(stops.length>1?[previous,next]:[next]));
     store.guideMap(route,[],index);
     if(focus){title.focus({preventScroll:true});store.scrollToStep();}
@@ -242,6 +244,7 @@ function track(content,row,data,fromSaved,footer=null,requested=''){
   const missingInfo=node('div',null,'agency-contact');
   const source=[...new Set(group.map(r=>r.source).filter(Boolean))].join(' · ');
   const inquiry=grade==='C'&&!closed;
+  if(first.guide&&inGuide)missingInfo.append(guideInfo(first));
   if(noForm)missingInfo.append(node('p','별도 신청 없이 지원될 수 있어요. 지급 조건은 기관에 확인하세요.'));
   if(!available.includes('method')&&!blocked&&inGuide&&!inquiry){
     for(const r of group){
@@ -472,7 +475,8 @@ function track(content,row,data,fromSaved,footer=null,requested=''){
   else if(!fromSaved&&controls.conditions)controls.conditions.item.open=true;
   else if(next)controls[next].item.open=true;
   content.replaceChildren(wrap);
-  if(!blocked||closed)content.append(compare);
+  if(first.guide)head.after(guideInfo(first));
+  else if(!blocked||closed)content.append(compare);
 }
 
 function updateStatus(item,saved,steps,{grade,available,reasons}){
@@ -493,9 +497,10 @@ function result(row,version,fromSaved=false){
   const heading=node('summary');
   const area=[row.province,row.district].filter(Boolean).join(' ');
   const category=welfareTopics.find(topic=>topic.id===welfareTopic(row.title))?.name;
-  const caption=[categoryLabel(category),area||row.owner].filter(Boolean).join(' · ');
+  const caption=row.topic?[row.area,row.category,row.closedRounds?'지난 '+row.closedRounds+'회 종료 · 새 모집 미확인':'모집 미확인',...row.reasons].join(' · '):[categoryLabel(category),area||row.owner].filter(Boolean).join(' · ');
   heading.append(node('strong',row.title),node('small',fromSaved?localStatus(row)+' · 최신 자료 확인 중…':caption));
-  if(!fromSaved&&!row.featured){
+  if(row.topic&&row.benefit)heading.append(node('span',row.benefit,'jb-preview'));
+  if(!row.topic&&!fromSaved&&!row.featured){
     const age=row.notes?.find(note=>note.includes('연령 범위 밖'));
     const info=[age,row.related?'생활비 관련 지원':null,row.check,row.multiple?'회차별 일정':null,
       row.inquiry?(!row.dates&&!row.rolling?'모집 기간 문의':'접수처 문의'):deadlineInfo(row.dates,todayKST()).label].filter(Boolean);
@@ -511,7 +516,7 @@ function result(row,version,fromSaved=false){
       if(!item.isConnected)return;
       if(fromSaved){
         heading.querySelector('strong').textContent=data.group[0].title;
-        item.dataset.topic=welfareTopic(data.group[0].title);
+        item.dataset.topic=data.group[0].guide?.topic||welfareTopic(data.group[0].title);
       }
       track(content,row,data,fromSaved);
     }catch(error){
@@ -791,7 +796,7 @@ class DirectorySaved extends HTMLElement {
       const reorder=()=>orderSaved(this,items,controls);
       for(const item of items)item.reorder=reorder;
       reorder();
-      const groups=groupTopics(items.filter(item=>item.dataset.topic).map(item=>({title:item.querySelector('strong').textContent})));
+      const groups=DirectoryResults.regional?meta.groups.map(g=>({...g,items:items.filter(item=>item.dataset.topic===g.id)})).filter(g=>g.items.length):groupTopics(items.filter(item=>item.dataset.topic).map(item=>({title:item.querySelector('strong').textContent})));
       if(!groups.length)return;
       const label=node('small');
       let selected='', showing=false;
@@ -921,7 +926,9 @@ class DirectoryResults extends HTMLElement {
     summary.append(node('span','선택'));
     academic.append(summary,campus);
     form.querySelector('.sheet-body').append(academic);
-    form.querySelector('.dialog-intro').textContent='입력한 정보는 이 브라우저에만 저장돼요.';
+    form.querySelector('.dialog-intro').textContent=this.regional?
+      '전북 청년정책을 안내해요. 거주지는 선택 사항이며 이 브라우저에만 저장돼요.':
+      '입력한 정보는 이 브라우저에만 저장돼요.';
     form.querySelector('#profile-regional').firstChild.textContent='기본 정보 ';
     form.querySelector('#profile-regional span').textContent='모두 선택 사항';
   }
@@ -990,9 +997,23 @@ class DirectoryResults extends HTMLElement {
       draw();
     }catch{/* A failed refresh must leave the existing saved shortcut available. */}
   }
-  static topicFor=destinationTopic;
+  static topicFor(term){return this.regional?undefined:destinationTopic(term);}
   static reset(){listing=null;}
-  static async destinations(){return (await index()).groups;}
+  static regional=document.body.hasAttribute('data-regional')?regional:null;
+  static async destinations(){
+    const meta=await index();
+    return this.regional?destinations(meta,store.profile()):meta.groups;
+  }
+  async showRegional(options){
+    this.textContent='전북 청년정책을 찾고 있어요…';
+    this.classList.add('jb-browser');
+    try{
+      const meta=await index();
+      if(this.isConnected)regional.show(this,meta,options,store,resultBatch);
+    }catch{
+      this.replaceChildren(node('p','전북 청년정책 자료를 불러올 수 없어요.'),action('다시 시도',()=>{listing=null;store.render();}));
+    }
+  }
   static async overview(){
     const {groups,state,asOf,lastSuccess,retryAt}=await index();
     return {groups:groups.map(g=>({...g,items:{length:g.count}})),state,asOf,lastSuccess,retryAt};

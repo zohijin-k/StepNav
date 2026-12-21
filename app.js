@@ -4,7 +4,7 @@ import {mergeTabRecords, RECORD_VERSION, activateJourney, activeJourneyOf, compl
 import {createWelfareMap,categoryLabel} from './lib/welfare-map.js';
 import {OFFICIAL_NOTICE, STRATEGIES, journeySnapshot, planWelfareRoutes, progressOf, replanWelfareRoute} from './lib/welfare-router.js';
 import {assertChangelog, describeEntry, diffCatalogs, formatPublication, lastPublication, programHistory} from './lib/changelog.js';
-import {agenda,calendar,documentKind,stages,noteFor,restoreNotes,snapshots,pastApplications} from './lib/planner.js';
+import {noticeFeed,noticeTerm,restoreNoticeWatches,agenda,calendar,documentKind,stages,noteFor,restoreNotes,snapshots,pastApplications} from './lib/planner.js';
 const paths={
   store:'<path d="M4 10v11h16V10M3 9l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0ZM9 21v-6h6v6"/>',
   pause:'<circle cx="12" cy="12" r="9"/><path d="M10 9v6m4-6v6"/>',
@@ -27,8 +27,10 @@ function referenceLabel(program, href, index){
 }
 let catalog, storageAvailable=true, toastTimer;
 const studentDemo=document.body.hasAttribute('data-student-demo');
+const additionalNotices={};
 const studentKeys=STUDENT_FIELDS.map(({field})=>field);
-const studentInputs=['schoolId','enrollment',...studentKeys,'province','district','employment'];
+const guideEdition=studentDemo&&document.body.hasAttribute('data-regional');
+const studentInputs=['schoolId','enrollment',...studentKeys,...(guideEdition?['residence']:['province','district']),'employment'];
 let preservedProfile={}, unreadableRecord;
 
 function studentProfile(raw){
@@ -42,6 +44,14 @@ function studentProfile(raw){
     province:provinceName(province,district),
     age,employment,jobSeeking:raw.jobSeeking===true,interests:[]};
   profile.district=profile.province && typeof district==='string' && /^[가-힣 ]{1,24}$/.test(district)?district.trim():'';
+  if(guideEdition){
+    // Convert legacy free-text addresses without assuming an unconfigured visitor lives in Jeonbuk.
+    const city=profile.district.replaceAll(' ','');
+    const local=REGION_OPTIONS.find(([code,name])=>code!=='52000'&&code!=='outside'&&
+      (city===name.slice(0,-1)||city.startsWith(name)));
+    profile.residence=profile.province==='전북특별자치도'?local?.[0]||'52000':
+      (profile.province||raw.residence==='outside'?'outside':'');
+  }
   return profile;
 }
 
@@ -55,12 +65,19 @@ function storedStudentProfile(profile){
 }
 
 function setupStudentForm(form){
+  if(guideEdition&&form.elements.namedItem('province')){
+    form.querySelector('[data-field="province"]').dataset.field='residence';
+    form.elements.namedItem('province').name='residence';
+    form.elements.namedItem('district').closest('label').remove();
+  }
   const options=values=>[['','미선택'],...values].map(([value,label])=>
     `<option value="${esc(value)}">${esc(label)}</option>`).join('');
   const fields=[
     ['enrollment','학적',[['enrolled','재학 중'],['leave','휴학 중'],['graduate','졸업생']]],
     ...STUDENT_FIELDS.map(({field,label,options:values})=>[field,label,values.map(([v])=>[v,v])]),
-    ['province','거주 시·도',provinces.map(v=>[v,v])],['employment','취업 상태',EMPLOYMENT_OPTIONS]];
+    guideEdition?['residence','현재 거주지',REGION_OPTIONS.map(([code,label])=>[code,code==='52000'?'전북 (시·군 미선택)':label])]:
+      ['province','거주 시·도',provinces.map(v=>[v,v])],
+    ['employment','취업 상태',EMPLOYMENT_OPTIONS]];
   for(const [field,label,values] of fields){
     const select=form.elements.namedItem(field);
     select.innerHTML=options(values);
@@ -69,6 +86,7 @@ function setupStudentForm(form){
 }
 
 function updateDistrict(form){
+  if(guideEdition)return;
   const district=form.elements.namedItem('district');
   district.disabled=!form.elements.namedItem('province').value;
   if(district.disabled)district.value='';
@@ -142,13 +160,14 @@ function dateLabel(value){
   return shortDate.format(date)+(timed?' '+shortTime.format(date):'');
 }
 function programSourceLine(p){
-  const scopeName=scopeLabel(p);
+  const scopeName=studentDemo?(fileSource(p.source)?'장학재단 자료':'정책브리핑'):scopeLabel(p);
   return `<p class="program-source"><span class="policy-scope">${esc(scopeName)}</span><span>${esc(p.publisher==='Unknown'?'제공기관 확인 필요':p.publisher)}</span></p>`;
 }
 function applicationAvailability(p,e){
   const upcoming=e.availability==='upcoming';
   const boundary=upcoming?p.opensAt:(e.deadline.days===null?null:p.deadline);
   const label=e.availability==='closed'&&p.retired?'공식 안내 종료'
+    :e.availability==='unverified'&&p.welfare?.periodKind==='campus'?'대학별 모집 일정 확인'
     :e.availability==='unverified'&&p.welfare?.periodKind==='reference'?'연간 자료 · 실제 접수 기간 확인 필요'
     :availabilityLabels[e.availability];
   return `<div class="application-meta" aria-label="접수 일정">
@@ -204,7 +223,8 @@ function profileLabel(profile=state.profile){
   if(studentDemo){
     const academic=[({enrolled:'재학 중',leave:'휴학 중',graduate:'졸업생'})[profile.enrollment],
       ...studentKeys.map(k=>profile[k])];
-    const common=[profile.province,profile.district,profile.age!=null?`만 ${profile.age}세`:'',
+    const place=guideEdition?[profile.residence==='outside'?'전북 외 지역':profile.district||profile.province]:[profile.province,profile.district];
+    const common=[...place,profile.age!=null?`만 ${profile.age}세`:'',
       employmentLabel(profile)];
     return (localDirectory()?[...common,...academic]:[...academic,...common]).filter(Boolean).join(' · ')||'내 위치 미설정';
   }
@@ -219,7 +239,7 @@ function normalizedState(raw){
   if(!catalog.schools.some(s=>s.id===raw.profile.schoolId))raw.profile.schoolId=catalog.schools[0].id;
   return {recordVersion:RECORD_VERSION,...(localDirectory()?{agency:agencyRecords(raw.agency),watches:localDirectory().restoreWatches(raw.watches)}:{}),
     birthDate:raw.birthDate,profile:raw.profile,...navigation,...restoreJourneys(catalog,raw),
-    ...(studentDemo?{notes:restoreNotes(catalog,navigation.saved,raw.notes),archive:pastApplications(catalog,raw)}:{})};
+    ...(studentDemo?{noticeWatches:restoreNoticeWatches(raw.noticeWatches),notes:restoreNotes(catalog,navigation.saved,raw.notes),archive:pastApplications(catalog,raw)}:{})};
 }
 
 function refreshOtherTab(){
@@ -371,10 +391,16 @@ function updateShell(){
   if(!catalog)return;
   // Outdated data is announced once per screen: a route shows its own check date, every other screen the catalog's.
   const age=sourceFreshness(catalog.updatedAt,new Date()), ageNote=$('data-age');
-  const showAge=age.stale&&!content.querySelector('.freshness-note');
+  const showAge=!localDirectory()?.regional&&age.stale&&!content.querySelector('.freshness-note');
   if(ageNote.hidden===showAge){
     ageNote.textContent=showAge?`제도 정보를 마지막으로 확인한 지 ${age.days}일이 지났어요. 신청 전에 공식 안내에서 최신 내용을 꼭 확인해 주세요.`:'';
     ageNote.hidden=!showAge;
+  }
+  if(studentDemo&&!localDirectory()){
+    $('notice-open').hidden=false;
+    const count=Object.keys(state.noticeWatches||{}).length?noticeFeed(catalog,state.noticeWatches).count:0;
+    $('notice-count').textContent=count?' '+count:'';
+    if($('notice-dialog').open)renderNotices();
   }
   $('saved-count').textContent=savedHere().length+(state.agency?.filter(r=>!r.archived).length||0);
   if(!studentDemo)$('school-name').textContent=currentSchool().name;
@@ -401,6 +427,7 @@ function setPanelCollapsed(collapsed){
   $('panel-expand').hidden=!collapsed;
 }
 const map=createWelfareMap({
+  guideLayout:guideEdition,
   element:$('map-surface'), art:$('map-art'), markers:$('map-markers'), icon, escape:esc,
   getFrame(box){
     const mobile=mobileLayout();
@@ -538,7 +565,7 @@ function updateDock(){
   $('situation-query').value=query;
   const entry=historyEntry();
   const topic=localDirectory()&&welfareTopics.find(t=>t.id===entry?.directoryTopic);
-  const field=categoryLabel(topic?.name||catalog.categories.find(c=>c.id===category)?.name);
+  const field=categoryLabel(localDirectory()?.regional?.name(topic?.id)||topic?.name||catalog.categories.find(c=>c.id===category)?.name);
   const term=entry?.directoryTerm;
   const summary=Array.isArray(term)&&term.length>2?term[0]+' 외 '+(term.length-1)+'개':destinationLabel(term);
   const label=destinationQuery||summary||(studentDemo&&query)||
@@ -556,19 +583,29 @@ function updateDock(){
 function showTopicMap(groups,active){
   if(!groups){renderMap();return;}
   $('map-route-key').hidden=true;
-  map.renderTopics(groups,active);
+  const topics=localDirectory()?.regional?.topics;
+  // Missing counts must never remove a region's name from the base map.
+  const fields=topics?topics.map(t=>groups.find(g=>g.id===t.id)??t):groups;
+  map.renderTopics(fields,active,topics&&view==='journeys'?'저장한 경로':undefined);
 }
 function showAgencyRoute(selected,completed,next){
   if(view!=='guide'||historyEntry()?.agencyId!==selected.id)return;
   const initial=!document.querySelector('.nav-waypoint[data-action="agency-step"]');
   $('map-route-key').hidden=true;
   map.render({
-    programs:[selected],categories:welfareTopics,visible:[],alternatives:[],selected,
+    programs:[selected],categories:localDirectory()?.regional?.topics??welfareTopics,visible:[],alternatives:[],selected,
+    category:guideEdition?'all':undefined,
     focusedRoute:true,guiding:true,application:true,completed,next
   });
-  if(initial||document.querySelector('.nav-waypoint.target[hidden]'))map.fit();
+  if(initial&&guideEdition)map.showOverview();
+  else if(initial||document.querySelector('.nav-waypoint.target[hidden]'))map.fit();
 }
 function renderMap(){
+  const regional=localDirectory()?.regional;
+  if(regional){
+    showTopicMap(regional.topics);
+    return;
+  }
   const mode=document.body.dataset.mode;
   // A profile changes ranking only. Browsing without a destination cannot draw a route.
   const comparing=mode==='compare'&&hasSearch();
@@ -657,7 +694,57 @@ function supportCaption(p){
   const provider=p.publisher!=='Unknown'?p.publisher:'';
   return [catOf(p)?.name,area||provider].filter(Boolean).join(' · ');
 }
+function renderNotices(){
+  const entries=Object.entries(state.noticeWatches||{});
+  const {items,count}=noticeFeed(catalog,state.noticeWatches);
+  $('notice-list').innerHTML=`<div class="query-examples">${entries.map(([id,w])=>
+    `<button data-action="notice-remove" data-id="${esc(id)}" aria-label="${esc(w.term)} 키워드 삭제">${esc(w.term)} ×</button>`).join('')}</div>
+    <div class="section-heading"><h3>${entries.length?'관심':'전체'} 공고 ${items.length}건</h3>
+    ${count?`<button class="text-button" data-action="notice-read">변경 ${count}건 확인</button>`:''}</div>
+    ${items.map(({p,period,change})=>`<button class="notice-row" data-action="notice-route" data-id="${esc(p.id)}">
+      <strong>${change?`<span>${esc(change)}</span> `:''}${esc(p.title)}</strong>
+      <small>${esc(noticePeriod(p,{availability:period}))} · ${esc(welfareText(p.publisher))} · ${esc(p.checkedAt)} 확인</small>
+    </button>`).join('')||'<p class="subtle-copy">현재 해당하는 공고가 없어요. 새로 등록되면 여기에 표시돼요.</p>'}`;
+}
+async function updateNotices(action,key){
+  const input=$('notice-term'),message=$('notice-message');
+  const watches={...state.noticeWatches};
+  if(action==='notice-add'){
+    const term=noticeTerm(input.value);
+    if(!term){message.textContent='한글, 영문, 숫자로 두 글자 이상 입력하세요.';return;}
+    key='term-'+searchKey(term);
+    if(Object.hasOwn(watches,key)){message.textContent='이미 등록한 키워드예요.';return;}
+    if(Object.keys(watches).length>=8){message.textContent='최대 8개까지 등록할 수 있어요.';return;}
+    watches[key]=noticeFeed(catalog,{[key]:{term,seen:{}}}).snapshot[key];
+    input.value='';
+  }else if(action==='notice-remove')delete watches[key];
+  state.noticeWatches=action==='notice-read'?noticeFeed(catalog,watches).snapshot:watches;
+  const written=await saveState();
+  message.textContent=written?(action==='notice-add'?'키워드를 등록했어요.':action==='notice-remove'?'키워드를 삭제했어요.':'변경 사항을 확인했어요.'):
+    storageAvailable?'저장된 키워드를 다시 확인하세요.':'브라우저 저장이 차단돼 이번 접속 중에만 유지돼요.';
+}
+function noticePeriod(p,e){
+  if(e.availability==='closed')return '자료상 마감';
+  if(e.availability==='upcoming')return '접수 예정';
+  if(p.welfare?.periodKind==='campus')return '대학별 일정';
+  if(p.welfare?.periodKind==='reference')return '연간 자료';
+  if(e.availability!=='open'||!p.deadline)return '기간 확인 필요';
+  return '자료상 '+p.deadline.slice(5,10).replace('-','.')+' 마감';
+}
+function noticeEvidence(p){
+  if(!studentDemo)return '';
+  const link=additionalNotices[p.welfare.releaseId];
+  const timing=p.welfare.periodKind==='campus'?'소속 대학의 참여 여부와 모집일을 확인하세요.':
+    p.welfare.periodKind==='reference'?'연간 사업 기간과 실제 접수 기간은 다를 수 있어요.':
+    p.welfare.fields.procedure!=='Unknown'?p.welfare.fields.procedure:
+    '신청처는 기관 공고에서 확인하세요.';
+  return `<div class="notice-evidence">
+    <p>자료 확인 ${esc(p.checkedAt)} · ${esc(timing)}</p>
+    ${link?`<a class="source-link" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.label)} ${icon('external')}</a> <small>${esc(link.day)} 확인</small>`:''}
+  </div>`;
+}
 function canRecommend(p){
+  if(studentDemo&&applicationPeriod(p).state!=='open')return false;
   const plan=planFor(p);
   return !plan.gate&&!plan.confirmed&&!recordFor(p).routeChanged;
 }
@@ -667,11 +754,11 @@ function card(p,index){
   const comparing=hasSearch(), active=p.id===selectedId;
   if(studentDemo){
     const primary=comparing&&index===0&&canRecommend(p);
-    const period=e.availability==='closed'?' · 마감':e.availability==='upcoming'?' · 접수 예정':'';
+    const period=noticePeriod(p,e);
     return `<article class="program-card card-top compact-program ${primary?'primary-candidate':''} ${active?'selected':''}" data-program="${esc(p.id)}">
       ${comparing?`<button class="candidate-index" data-action="compare-route" data-id="${esc(p.id)}" aria-label="${esc(p.title)} 지도에서 선택" aria-pressed="${active}">${index+1}</button>`:''}
       <h2><button class="card-title" data-action="${comparing?'resume-route':'route'}" ${primary?'aria-description="추천 경로"':''} data-id="${esc(p.id)}" title="${esc(p.title)}">
-        <span>${esc(p.title)}</span><small>${esc(supportCaption(p))}${period}</small>
+        <span>${esc(p.title)}</span><small>${esc(period)} · ${esc(supportCaption(p))}</small>
       </button></h2>${bookmark(p)}
     </article>`;
   }
@@ -748,7 +835,7 @@ function agencyRecords(input,limit=100){
   const submitted=s=>validDate(s)&&s<=todayKST();
   const records=new Map();
   for(const raw of Array.isArray(input)?input:[]){
-    if(typeof raw?.id!=='string'||!/^(?:gov|cen|loc|yth)-[a-zA-Z0-9_-]{1,100}$/.test(raw.id)||
+    if(typeof raw?.id!=='string'||!(localDirectory()?.regional?/^jb26-p\d{3}-\d{2}$/:/^(?:gov|cen|loc|yth)-[a-zA-Z0-9_-]{1,100}$/).test(raw.id)||
       typeof raw.title!=='string'||!Array.isArray(raw.done)||records.has(raw.id))continue;
     const keys=['period','conditions','papers','method'];
     if(!keys.every(k=>typeof raw.steps?.[k]==='string'&&/^[a-f0-9]{20}$/.test(raw.steps[k])))continue;
@@ -837,6 +924,15 @@ function renderWelcome(){
 }
 const firstVisit=()=>!hasProfile()&&!state.saved.length&&!state.agency?.length&&!state.watches?.length&&!Object.keys(state.navigation).length&&!(state.journeys||[]).length;
 function renderDiscovery(){
+  if(localDirectory()?.regional){
+    const {directoryTopic,directoryTerm,browsing}=historyEntry()||{};
+    content.innerHTML='<div class="page-frame directory-screen"><directory-results></directory-results></div>';
+    content.querySelector('directory-results').showRegional({
+      term:destinationQuery||query||directoryTerm||'',topic:directoryTopic,
+      browse:browsing||view==='catalog',profile:state.profile
+    });
+    return;
+  }
   if(view==='home'&&!historyEntry()?.browsing&&!hasSearch()&&category==='all'){
     renderWelcome();
     if(localDirectory())fillTopics(content.querySelector('.welcome-screen'));
@@ -1110,7 +1206,8 @@ function tripInfo(p,e){
     <div class="sheet-body">
       <section class="info-panel">
         <h2>지원 조건</h2>
-        ${studentDemo?`<p class="subtle-copy">${esc(p.summary)}</p>`:''}
+        ${studentDemo&&p.welfare.periodKind==='campus'?'<p>대학별로 모집합니다. 학기·과정 정보만으로 신청 가능 여부를 판단할 수 없어요.</p>':
+          studentDemo&&p.welfare.fields.target!=='Unknown'?`<p class="subtle-copy">${esc(p.summary)}</p>`:''}
         ${result?.why?`<p class="match-reason">${esc(result.why)}</p>`:''}
         ${result?.ranking?.length?rankGrounds(result.ranking):''}
         <p class="eligibility-title status-text ${({eligible:'matched',unknown:'check',ineligible:'ineligible'})[e.eligibility]}">${eligibilityDetails[e.eligibility]}</p>
@@ -1183,6 +1280,7 @@ function routePlan(p,plan){
     <div class="trip-overview">
       <header class="route-header"><div><h1>${esc(p.title)}</h1>${programSourceLine(p)}${studentDemo?'':`<p>${esc(p.summary)}</p>`}</div>${bookmark(p)}</header>
       ${applicationAvailability(p,plan.evaluation)}
+      ${noticeEvidence(p)}
       ${tripConditions(plan.evaluation)}
       ${blocked||changed?`<p class="subtle-copy route-gate" role="status">${esc(plan.gateLabel||'공식 안내가 변경됐어요. 새 경로의 다음 단계를 확인해 주세요.')}</p>`:''}
       ${staleNote(p)}
@@ -1523,6 +1621,7 @@ function render({focus=false}={}){
   const changedMode=document.body.dataset.mode!==mode||
     (view==='guide')!==(document.body.dataset.view==='guide');
   document.title=program?`${program.title} · StepNav`:`${({home:'길찾기',catalog:'길찾기',guide:'안내',journeys:'나의 경로',plan:'복합 경로'})[view]||'신청 경로'} · StepNav`;
+  if(localDirectory()?.regional)document.title+=' · '+localDirectory().regional.title;
   document.body.dataset.view=view;
   document.body.dataset.guiding=String(guiding);
   document.body.dataset.mode=mode;
@@ -1542,7 +1641,9 @@ function render({focus=false}={}){
   dockMobileAction();
   renderMap();
   if(changedMode){
-    setSheetHeight(view==='guide'&&historyEntry()?.agencyId?65:sheetHeights[mode]);
+    // A regional tab switch keeps the user's map frame, including a manually resized sheet.
+    const height=view==='guide'&&historyEntry()?.agencyId?65:sheetHeights[mode];
+    setSheetHeight(guideEdition?sheetPercent:height);
     if(studentDemo&&['explore','compare','journeys'].includes(mode)&&!hasSearch())map.showOverview();
   }
   layoutMap();
@@ -1642,7 +1743,7 @@ function navigate(name,id,{browseCategory=category,step=null,search=null,guidanc
     render({focus:true});
   }else{
     const next={stepnav:{id:nextEntryId(),hash,...context}};
-    if(activeSheet===$('destination-dialog')){
+    if(activeSheet===$('destination-dialog')||activeSheet===$('notice-dialog')){
       // Back should return to the previous results without reopening the picker.
       closeSheet({takeHistory:false,restoreFocus:false});
       history.replaceState(next,'',hash);
@@ -1697,6 +1798,11 @@ function openSheet(id,trigger){
 function showSheet(dialog){
   activeSheet=dialog;
   if(dialog.id==='destination-dialog')populateDestinations();
+  if(dialog.id==='notice-dialog'){
+    $('notice-message').textContent='';
+    $('notice-term').value='';
+    renderNotices();
+  }
   dialog.showModal();
   document.body.classList.add('sheet-open');
   const heading=$(dialog.getAttribute('aria-labelledby'));
@@ -1869,7 +1975,7 @@ function resetResultFilters(){
 }
 function focusResults(){
   if(mobileLayout()){
-    if(historyEntry()?.directoryTerm&&sheetPercent<50)setSheetHeight(50);
+    if(!guideEdition&&historyEntry()?.directoryTerm&&sheetPercent<50)setSheetHeight(50);
     else if(sheetPercent<24)setSheetHeight(32);
   }
   panelScroll.scrollTop=0;
@@ -1938,10 +2044,10 @@ async function populateDestinations(){
   let groups,notice='';
   if(localDirectory()){
     try{groups=await localDirectory().destinations();}
-    catch{notice='기관 자료를 불러오지 못해 등록된 제도만 표시합니다.';}
+    catch{notice=localDirectory()?.regional?'정책 목록에 연결할 수 없어요. 다시 시도해 주세요.':'기관 자료를 불러오지 못해 등록된 제도만 표시합니다.';}
     if(!loading.isConnected||activeSheet!==$('destination-dialog'))return;
   }
-  if(!groups?.length){
+  if(!groups?.length&&!localDirectory()?.regional){
     const programs=overviewPrograms();
     groups=catalog.categories.map(({id,name,icon})=>{
       const choices=programs.filter(p=>p.category===id);
@@ -2078,8 +2184,9 @@ async function importRecords(file){
     if(agency.length>100){
       toast('기관 경로는 100개까지 보관할 수 있어요.');return;
     }
-    const watches=state.watches;
+    const watches=state.watches,noticeWatches=state.noticeWatches;
     state=merged.state;
+    if(studentDemo)state.noticeWatches=noticeWatches;
     if(localDirectory()){state.agency=agency;state.watches=watches;}
     if(studentDemo){
       const incoming=restoreNotes(catalog,combined.saved.filter(id=>raw.saved.includes(id)),raw.notes);
@@ -2205,7 +2312,7 @@ function eraseRecords(){
   planRouteId=null;
   resetResultFilters();
   selectedId=view==='route'?routeId:null;
-  if(localDirectory()){state.agency=[];state.watches=[];}
+  if(localDirectory()){state.agency=[];state.watches=[];localDirectory().regional?.clear();}
   storeEntry({directoryTopic:'',directoryTerm:'',directoryOrigin:'',reviewedIds:null});
   saveState({erase:true});
   closeSheet();
@@ -2315,6 +2422,11 @@ function handleAction(action,button,event){
       map.fit();
       toast('이 복합 경로로 안내를 전환했어요. 다른 경로의 기록은 그대로 보관돼요.');
       break;
+    case 'notice-open':openSheet('notice-dialog',button);break;
+    case 'notice-close':closeSheet();break;
+    case 'notice-remove':
+    case 'notice-read':updateNotices(action,id);break;
+    case 'notice-route':navigate('route',id);break;
     case 'route-info':
       openSheet('route-info-dialog',button);
       fillProgramHistory(programById($('program-history')?.dataset.program));
@@ -2729,6 +2841,11 @@ document.addEventListener('cancel',event=>{
   }
 },true);
 document.addEventListener('submit',event=>{
+  if(event.target.id==='notice-form'){
+    event.preventDefault();
+    if(studentDemo&&catalog)updateNotices('notice-add');
+    return;
+  }
   if(event.target.id==='profile-choice-form'){
     event.preventDefault();
     const select=$('profile-form').elements.namedItem(choiceTrigger.dataset.field);
@@ -2775,6 +2892,14 @@ document.addEventListener('submit',event=>{
     const jobSeeking=data.has('jobSeeking');
     if(studentDemo){
       const input=Object.fromEntries(data);
+      if(guideEdition){
+        if(input.residence&&input.residence===state.profile.residence){
+          input.province=state.profile.province;
+          input.district=state.profile.district;
+        }else{
+          for(const k of ['province','district','residence'])delete preservedProfile[k];
+        }
+      }
       state.profile=studentProfile({...input,jobSeeking,interests:[],age});
       for(const key of studentInputs)if(state.profile[key]!==''&&state.profile[key]!=null)delete preservedProfile[key];
     }else state.profile={schoolId,jobSeeking,enrollment:String(data.get('enrollment')),year:String(data.get('year')),major:String(data.get('major')),interests:[],...regionalProfile({residence:data.get('residence'),
@@ -2918,6 +3043,7 @@ function renderAbout(){
       <button class="button subtle danger-text" data-action="confirm-erase">내 기록 지우기</button>
       <div id="erase-confirm" class="erase-confirm" hidden><p>내 상황과 저장한 경로, 단계 확인 기록을 모두 지울까요?</p><div><button class="button subtle" data-action="cancel-erase">취소</button><button class="button danger" data-action="erase-data">기록 지우기</button></div></div>
     </section>`;
+  localDirectory()?.regional?.about($('about-content'));
 }
 
 function showLoading(){
@@ -2938,6 +3064,7 @@ async function fetchCatalog(url){
   const localReview=data?.dataset==='staging'&&location.hostname==='127.0.0.1'&&response.headers.get('X-StepNav-Review')==='1';
   if(data?.dataset!=='operational'&&!localReview)throw new Error('Catalog is unavailable for this environment');
   const checked=assertCatalog(data);
+  if(localDirectory()?.regional)return {...checked,programs:[]};
   if(!studentDemo)return checked;
   // Display-only names. Keep the release, welfare fields and version untouched.
   return {...checked,programs:checked.programs.map(p=>p.title==='장학생'&&p.publisher!=='Unknown'?
@@ -3100,7 +3227,7 @@ async function loadService(){
     watches:()=>state.watches||[], watch:records=>{state.watches=records;return saveState();},
     journeys:()=>navigate('journeys'),
     reveal:item=>{
-      if(mobileLayout()&&sheetPercent<60)setSheetHeight(60);
+      if(!guideEdition&&mobileLayout()&&sheetPercent<60)setSheetHeight(60);
       item.scrollIntoView({block:'start',behavior:'instant'});
     },
     toast, render:()=>{if(!activeSheet)render();},

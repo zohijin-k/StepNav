@@ -127,6 +127,36 @@ async function checkDisclosures(t,cwd,records,isFixture){
     if(!isFixture)await t.test('the overview fits without vertical scrolling',async()=>{
       await checkOverview(page,width);
     });
+    if(!isFixture)await t.test('interest notices stay on this device and open the corresponding program',async()=>{
+      await page.goto(origin);
+      await page.locator('#notice-open').click();
+      await page.locator('#notice-term').fill('영천');
+      await page.locator('#notice-form button').click();
+      await page.getByText('키워드를 등록했어요.').waitFor();
+      assert.equal(await page.locator('.notice-row').count(),1);
+      assert.match(await page.locator('.notice-row').innerText(),/SOS 장학금/);
+      await page.locator('.notice-row').click();
+      await page.locator('.route-header h1').filter({hasText:'SOS 장학금'}).waitFor();
+      await page.goto(origin);
+      await page.evaluate(()=>{
+        const key='stepnav-public-sources-v1';
+        const state=JSON.parse(localStorage.getItem(key));
+        Object.values(state.noticeWatches)[0].seen={};
+        localStorage.setItem(key,JSON.stringify(state));
+      });
+      await page.reload();
+      await page.locator('#notice-open').click();
+      assert.equal((await page.locator('#notice-count').innerText()).trim(),'1');
+      await page.getByRole('button',{name:'변경 1건 확인'}).click();
+      await page.getByText('변경 사항을 확인했어요.').waitFor();
+      assert.equal(await page.locator('#notice-count').innerText(),'');
+      assert.equal(await page.locator('.notice-row').count(),1);
+      await page.getByRole('button',{name:'영천 키워드 삭제'}).click();
+      await page.getByText('키워드를 삭제했어요.').waitFor();
+      assert.ok(await page.locator('.notice-row').count()>1);
+      await page.locator('[data-action=notice-close]').click();
+      await page.goto('about:blank');
+    });
     for(const row of records){
       await page.goto(origin+'/#/route/'+row.id);
       await page.locator('[data-action="route-info"]:visible').first().click();
@@ -464,7 +494,11 @@ async function checkStudentForm(page,origin,records,width){
     return row;
   };
   await route('대학생 재능봉사 캠프');
-  assert.match(await page.locator('.trip-condition').innerText(),/입력 조건과 맞아요/);
+  assert.match(await page.locator('.trip-condition').innerText(),/추가 확인 필요/);
+  assert.match(await page.locator('.application-meta').innerText(),/대학별/);
+  assert.match(await page.locator('.notice-evidence a').getAttribute('href'),/^https:\/\/portal\.kosaf\.go\.kr\//);
+  assert.match(await page.locator('.notice-evidence').innerText(),/소속 대학/);
+  assert.doesNotMatch(await page.locator('.application-meta').innerText(),/12. 31/);
   await route('장학생');
   assert.equal(await page.locator('.route-header h1').innerText(),'박신양FUN장학회 장학생');
   const row=await route('도내 대학 해외교환 장학생');
@@ -478,5 +512,5 @@ async function checkStudentForm(page,origin,records,width){
   await page.locator('.trip-origin').click();
   await choose('semester','박사과정');
   await save();
-  assert.match(await page.locator('.trip-condition').innerText(),/조건이 맞지 않아요/);
+  assert.match(await page.locator('.trip-condition').innerText(),/추가 확인 필요/);
 }

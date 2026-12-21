@@ -66,7 +66,8 @@ await withState(root, async state=>{
     if (!p.closing && !p.stale && !['closed','unverified'].includes(p.period) && (!check||check.state==='unchanged')) continue;
     const flag=p.period==='closed'?' · 종료':p.stale?' · 재검토 필요':'';
     const status=check && check.state!=='unchanged' ? ' · '+check.state+' '+(check.changed||[]).join(', ') : '';
-    lines.push('- '+(p.deadline || '기간 미확인')+' · '+p.publisher+' · '+p.title+flag+status);
+    const period=p.period==='unverified'?'접수 기간 확인 필요':p.deadline||'기간 미확인';
+    lines.push('- '+period+' · '+p.publisher+' · '+p.title+flag+status);
   }
   if(batch?.additional.length){
     lines.push('', '## 신규 후보 및 추가 회차','');

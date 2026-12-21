@@ -59,7 +59,7 @@ const camp=demo.programs.find(p=>p.title==='대학생 재능봉사 캠프');
 const busan={schoolId:'national-students',university:'4년제',semester:'3학기',discipline:'공학',province:'부산광역시'};
 function verdict(target,profile=busan,eligibility='Unknown'){
   const fields={...camp.welfare.fields,target,eligibility};
-  return evaluate({...camp,eligibility,welfare:{...camp.welfare,fields}},profile,now);
+  return evaluate({...camp,eligibility,welfare:{...camp.welfare,periodKind:undefined,fields}},profile,now);
 }
 
 // Expected outcomes are hand-picked from the CSV vocabulary, independent of the parser.
@@ -114,21 +114,29 @@ test('published profiles, college year ambiguity, article and non-demo isolation
   const seoul={...busan,province:'서울특별시',university:'전문대',semester:'대학 신입생',discipline:'인문'};
   for(const profile of [{...busan,province:'경상남도'},seoul]){
     const results=demo.programs.map(p=>evaluate(p,profile,now).eligibility);
-    assert.deepEqual(results,['unknown','unknown','unknown','unknown','unknown','eligible','unknown',
-      'unknown','unknown','unknown','unknown','unknown','unknown']);
-    assert.deepEqual(recommend(demo,{profile,now,onlyMatched:true}).map(p=>p.id),[camp.id]);
+    assert.ok(results.every(result=>result==='unknown'));
+    assert.deepEqual(recommend(demo,{profile,now,onlyMatched:true}),[]);
+    assert.equal(evaluate(camp,profile,now).conditions[0].code,'campus_review');
   }
+  const local=recommend(demo,{profile:busan,destination:'영천시장학회',now});
+  assert.equal(local[0].title,'SOS 장학금');
+  const matches=recommend(demo,{profile:busan,destination:'장학금',now});
+  const open=matches.findIndex(p=>p.eligibilityResult.availability==='open');
+  assert.ok(open>=0);
+  assert.ok(matches.slice(0,open).every(p=>p.score>matches[open].score));
   const old=searchProfile(demo,{schoolId:camp.schoolId,year:'3',major:'cs'},'3학년 컴공');
   assert.equal(evaluate(camp,old,now).eligibility,'unknown');
   assert.equal(evaluate({...camp,schoolId:'other'},busan,now).eligibility,'unknown');
   assert.equal(evaluate(demo.programs.at(-1),{...busan,age:65,employment:'employed'},now).eligibility,'unknown');
   const grad={...busan,university:'일반대학원',semester:'박사과정'};
-  assert.equal(evaluate(camp,grad,now).eligibility,'ineligible');
+  assert.equal(evaluate(camp,grad,now).eligibility,'unknown');
   assert.equal(evaluate(demo.programs.find(p=>p.title.includes('멘토링장학금')),grad,now).eligibility,'unknown');
 });
 
 test('a saved public route re-evaluates a changed semester after reload',()=>{
-  const options={profile:busan,goal:{targets:[camp.id]},now};
+  // Use a programme whose published eligibility actually distinguishes doctoral students.
+  const work=demo.programs.find(p=>p.title==='국가근로장학금');
+  const options={profile:busan,goal:{targets:[work.id]},now};
   const plan=planWelfareRoutes(demo,options);
   const saved=sanitizeJourney(demo,journeySnapshot(demo,plan,plan.routes[0],busan));
   assert.equal(saved.profile.semester,'3학기');

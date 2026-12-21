@@ -13,7 +13,7 @@ async function server(t,flag){
   t.after(()=>rmSync(root,{recursive:true,force:true}));
   const groups=['gov','yth','loc','cen'].map(k=>[{title:'PRIVATE_ANNOUNCEMENT',id:k+'-1',owner:'PRIVATE_ORG',source:k,period:'상시'}]);
   writeFileSync(join(root,'directory.json'),JSON.stringify({asOf:todayKST(),groups}));
-  const child=spawn(process.execPath,['scripts/preview-vercel-demo.mjs',flag],{env:{
+  const child=spawn(process.execPath,['scripts/preview-vercel-demo.mjs',...flag.split(' ')],{env:{
     PATH:process.env.PATH,STEPNAV_WEB_PORT:'0',STEPNAV_DIRECTORY_ROOT:root}});
   t.after(()=>child.kill());
   return (await once(child.stdout,'data',{signal:AbortSignal.timeout(15000)}))[0].toString().match(/http:\/\/127.0.0.1:\d+/)[0];
@@ -54,32 +54,18 @@ test('portable data lab uses fixtures even with an available index and no extern
   assert.equal((await fetch(origin+'/local-directory/index')).status,404);
 });
 test('metrics are local only, exclude individual records and reconnect without losing the display',async t=>{
-  const origin=await server(t,'--directory');
-  const plain=await server(t,'');
-  assert.equal((await fetch(plain+'/data-lab')).status,404);
-  assert.equal((await fetch(plain+'/lab-api/stats')).status,404);
+  const origin=await server(t,'--directory --metrics');
+  for(const flag of ['','--directory']){
+    const url=await server(t,flag);
+    assert.doesNotMatch(await (await fetch(url)).text(),/데이터랩|lab-link/);
+    for(const path of ['/data-lab','/data-lab.html','/lab.js','/lab.css','/lab-api/stats'])
+      assert.equal((await fetch(url+path)).status,404);
+  }
   assert.equal((await fetch(origin+'/lab-api/stats')).status,403);
   const browser=await chromium.launch();
   t.after(()=>browser.close());
   const page=await browser.newPage();
-  await page.goto(plain+'/');
-  const requests=[];
-  page.on('request',req=>{if(req.url().includes('/lab-api/'))requests.push(req.url());});
-  await page.locator('.lab-link').click();
-  await page.locator('.matrix').waitFor();
-  assert.equal(await page.locator('#mode').innerText(),'모의 데이터');
-  assert.equal(await page.locator('.kpis strong').first().innerText(),'15');
-  assert.doesNotMatch(await page.content(),/PRIVATE|jbnu|data-local/i);
-  for(const name of ['크롤링 실험','정제 과정','변경 이력']){
-    await page.locator('nav').getByText(name).click();
-    await page.locator('#body[aria-busy=false]').waitFor();
-    assert.equal(await page.locator('#message').innerText(),'');
-  }
-  assert.deepEqual(requests,[]);
-  await page.locator('.back').click();
-  await page.locator('.lab-link').waitFor();
-  await page.goto(origin+'/');
-  await page.locator('.lab-link').click();
+  await page.goto(origin+'/data-lab');
   await page.locator('.matrix').waitFor();
   assert.equal(await page.locator('.kpis strong').first().innerText(),'4');
   assert.equal(await page.locator('#mode').innerText(),'로컬 색인');

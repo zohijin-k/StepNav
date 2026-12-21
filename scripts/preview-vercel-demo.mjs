@@ -16,9 +16,12 @@ function walk(dir=''){
 const labOnly=process.argv.includes('--lab');
 if(!labOnly)walk();
 // Optional reference search is confined to this server. Nothing here is copied to dist.
-const directory=!labOnly&&process.argv.includes('--directory');
-const lab=labOnly||directory;
-const lookup=directory?(await import('./directory-index.mjs')).openDirectory(process.env.STEPNAV_DIRECTORY_ROOT):null;
+const guide=!labOnly&&process.argv.includes('--jeonbuk')?
+  (await import('./jeonbuk-guide.mjs')).openGuide(process.env.STEPNAV_GUIDE_ROOT,process.env.STEPNAV_DIRECTORY_ROOT):null;
+const directory=!labOnly&&(!!guide||process.argv.includes('--directory'));
+const lab=labOnly||!guide&&directory&&process.argv.includes('--metrics');
+const localPreview=lab||directory;
+const lookup=guide?guide.lookup:directory?(await import('./directory-index.mjs')).openDirectory(process.env.STEPNAV_DIRECTORY_ROOT):null;
 const labRequest=lab?(await import('./lab/server.mjs')).labHandler(lookup,process.env.STEPNAV_DIRECTORY_ROOT):null;
 if(lab){
  for(const name of ['index.html','lab.css','lab.js'])files.set(name==='index.html'?'/data-lab':'/'+name,readFileSync(new URL('./lab/'+name,import.meta.url)));
@@ -27,24 +30,34 @@ if(lab){
  else files.set('/data-lab',Buffer.from(files.get('/data-lab').toString().replace('<html lang="ko">','<html lang="ko" data-local>')));
 }
 if(directory){
- for(const name of ['directory-browser','directory-search'])files.set('/'+name+'.js',readFileSync('scripts/'+name+'.mjs'));
+ for(const name of ['directory-browser','directory-search','jeonbuk-ui'])files.set('/'+name+'.js',readFileSync('scripts/'+name+'.mjs'));
+ files.set('/jeonbuk-topics.js',readFileSync('scripts/jeonbuk-topics.js'));
+ if(guide){
+   files.set('/index.html',Buffer.from(files.get('/index.html').toString()
+     .replace('<body data-student-demo>', '<body data-student-demo data-regional>')
+     .replace('StepNav · 지원제도','StepNav · 전북 청년정책 내비게이션')
+     .replaceAll('내 위치','내 상황')
+     .replace('검색어로 직접 찾기" autocomplete','예) 전주 월세, 면접 정장" autocomplete')));
+   files.set('/app.js',Buffer.from(files.get('/app.js').toString().replace('stepnav-public-sources-v1','stepnav-regional-2026-v1')
+     .replaceAll('내 위치','내 상황')));
+   files.set('/jeonbuk.css',readFileSync('scripts/jeonbuk.css'));
+ }
  files.set('/directory.css',readFileSync('scripts/directory.css'));
  files.set('/index.html',Buffer.from(files.get('/index.html').toString()
-   .replace('href="/data-lab.html"','href="/data-lab"')
    .replace('<script type="module" src="app.js"></script>',
-   '<link rel="stylesheet" href="/directory.css"><script type="module" src="/directory-browser.js"></script><script type="module" src="app.js"></script>')));
+   (guide?'<link rel="stylesheet" href="/jeonbuk.css">':'')+'<link rel="stylesheet" href="/directory.css"><script type="module" src="/directory-browser.js"></script><script type="module" src="app.js"></script>')));
 }
 // Compress the allowlisted static assets once per process, outside the request path.
 const compressedFiles=new Map();
-if(lab)for(const [name,body] of files){
+if(localPreview)for(const [name,body] of files){
   if(body.length>1024&&/\.(?:js|css|html|svg|json)$/.test(name))compressedFiles.set(name,gzipSync(body,{level:6}));
 }
 const exact=new Map(config.rewrites.filter(r=>!r.source.includes(':')).map(r=>[r.source,r.destination]));
 const headers=Object.fromEntries(config.headers[0].headers.map(h=>[h.key,h.value]));
-const port=Number(process.env.STEPNAV_WEB_PORT??(labOnly?18721:18700));
+const port=Number(process.env.STEPNAV_WEB_PORT??(guide?18726:labOnly?18721:18700));
 const server=createServer(async(req,res)=>{
- if(lab&&req.url.length>512){res.writeHead(414);return res.end();}
- if(lab && req.headers.host!=='127.0.0.1:'+server.address().port){
+ if(localPreview&&req.url.length>512){res.writeHead(414);return res.end();}
+ if(localPreview && req.headers.host!=='127.0.0.1:'+server.address().port){
    res.writeHead(403);return res.end();
  }
  let pathname;
@@ -62,6 +75,11 @@ const server=createServer(async(req,res)=>{
    res.writeHead(403);return res.end();
  }
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{...headers,Allow:'GET, HEAD'});return res.end();}
+ if(guide&&path==='/local-directory/guide.pdf'){
+   res.writeHead(200,{...headers,'Content-Type':'application/pdf','Content-Length':guide.pdf.length,
+     'Cache-Control':'private, no-store','Cross-Origin-Resource-Policy':'same-origin'});
+   return res.end(req.method==='HEAD'?undefined:guide.pdf);
+ }
  if(stats||local||directory&&path==='/api/directory-health'){
    const key=local?path.slice('/local-directory/'.length):'health';
    let code,body;

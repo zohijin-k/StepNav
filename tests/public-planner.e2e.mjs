@@ -141,7 +141,9 @@ test('saved application planner on a static site',{timeout:120000},async t=>{
       const annual=records.find(r=>r.fields.opensAt==='2026-01-01'&&r.fields.deadline==='2026-12-31');
       assert.ok(annual);
       assert.equal(await page.locator('#program-grid [data-program="'+annual.id+'"]').count(),0);
-      const expected=records.filter(({fields:f})=>f!==annual.fields&&Date.parse(f.opensAt)<=+start&&
+      const campus=records.find(r=>r.fields.title==='대학생 재능봉사 캠프');
+      assert.equal(await page.locator('#program-grid [data-program="'+campus.id+'"]').count(),0);
+      const expected=records.filter(({fields:f})=>f!==annual.fields&&f!==campus.fields&&Date.parse(f.opensAt)<=+start&&
         Date.parse(f.deadline)>=+start&&Date.parse(f.deadline)<=+start+14*86400000);
       assert.equal(await page.locator('#program-grid .program-card').count(),expected.length);
       await page.locator('#include-closed').check();
