@@ -67,8 +67,17 @@ test('public finder and regional routes use the reviewed release only',{timeout:
       await page.waitForSelector('directory-guide .agency-phase');
       await click('button[data-view="journeys"]:visible');
       await page.waitForSelector('directory-saved .agency-track',{state:'attached'});
-      await page.reload();
-      await click('directory-saved > details > summary');
+      // A user can open the local card before the fresh index has arrived.
+      const gate=Promise.withResolvers();
+      await page.route('**/data/finder.json',async route=>{
+        await gate.promise;
+        await route.continue();
+      },{times:1});
+      try{
+        await page.reload({waitUntil:'domcontentloaded'});
+        await click('directory-saved > details > summary');
+        await page.waitForSelector('directory-saved > details[open]',{state:'attached'});
+      }finally{gate.resolve();}
       await page.waitForSelector('directory-saved .agency-track');
       assert.match(await page.locator('directory-saved').innerText(),/면접정장/);
       await page.goto(origin+'/students.html');

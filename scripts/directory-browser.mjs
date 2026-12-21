@@ -495,9 +495,14 @@ function updateStatus(item,saved,steps,{grade,available,reasons}){
   else if(grade==='보류'&&!status.length)status.push('최신 공고 확인');
   item.querySelector('summary small').textContent=status.join(' · ');
 }
-function result(row,version,fromSaved=false){
-  const item=node('details');
-  const heading=node('summary');
+function result(row,version,fromSaved=false,existing=null){
+  // Keep the live disclosure and its focus if it was opened during the fetch.
+  const item=existing||node('details');
+  const heading=existing?.firstElementChild||node('summary');
+  if(existing){
+    for(const p of existing.querySelectorAll(':scope > p'))p.remove();
+    heading.replaceChildren();
+  }
   const area=[row.province,row.district].filter(Boolean).join(' ');
   const category=welfareTopics.find(topic=>topic.id===welfareTopic(row.title))?.name;
   const caption=row.field?[row.owner,regional.name(row.field),...row.notes.filter(n=>/관련|연령/.test(n))].join(' · '):row.topic?[row.area,row.category,row.closedRounds?'지난 '+row.closedRounds+'회 종료 · 새 모집 미확인':'모집 미확인',...row.reasons].join(' · '):[categoryLabel(category),area||row.owner].filter(Boolean).join(' · ');
@@ -513,7 +518,7 @@ function result(row,version,fromSaved=false){
       row.inquiry?(!row.dates&&!row.rolling?'모집 기간 문의':'접수처 문의'):deadlineInfo(row.dates,todayKST()).label].filter(Boolean);
     if(info.length)heading.append(node('span',info.join(' · '),'match-reason'));
   }
-  item.append(heading);
+  if(!existing)item.append(heading);
   let loading;
   async function load(){
     const content=node('div','기관 정보 확인 중…');
@@ -790,13 +795,12 @@ class DirectorySaved extends HTMLElement {
           if(this.isConnected)this.append(node('p','새 공고 알림을 불러오지 못했어요.'),action('알림 다시 불러오기',retry));
         });
       }
-      local.forEach(el=>el.remove());
       if(!list.length)return;
-      this.append(node('h2','신청 준비 순서 · '+list.length));
-      if(sourceFreshness(asOf).days>=3)this.append(node('small','공고가 바뀌었을 수 있어요. 신청 전 최신 조건을 확인하세요.'));
-      const items=list.map(row=>result(row,version,true));
+      local[0].before(node('h2','신청 준비 순서 · '+list.length));
+      if(sourceFreshness(asOf).days>=3)local[0].before(node('small','공고가 바뀌었을 수 있어요. 신청 전 최신 조건을 확인하세요.'));
+      const items=list.map((row,i)=>result(row,version,true,local[i]));
       const controls=node('div',null,'agency-map-controls');
-      this.append(controls,...items);
+      local[0].before(controls);
       // Bound parallel reads and stop when the user leaves the screen.
       for(let i=0;i<items.length&&this.isConnected;i+=4)await Promise.all(items.slice(i,i+4).map(item=>item.load()));
       if(!this.isConnected)return;
