@@ -2947,8 +2947,11 @@ document.addEventListener('keydown',event=>{
 });
 document.addEventListener('focusin',event=>{
   if(event.target.id==='destination-query')showDestinationSuggestions();
-  // Keep the submit button under the pointer until its click has fired.
-  else if(!event.target.closest('#destination-keyword,#destination-submit'))$('destination-suggestions').hidden=true;
+  // WebKit focuses the dialog itself between pointerdown and click on a button.
+  // Collapsing suggestions there moves the button out from under the pointer.
+  else if(event.target!==$('destination-dialog')&&!event.target.closest('#destination-keyword,#destination-submit')){
+    $('destination-suggestions').hidden=true;
+  }
 });
 document.addEventListener('change',event=>{
   const target=event.target;

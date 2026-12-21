@@ -4,7 +4,7 @@ import {execFileSync,spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 import test from 'node:test';
-import {chromium} from 'playwright';
+import {chromium,webkit} from 'playwright';
 import {cpSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -108,6 +108,34 @@ async function checkDisclosures(t,cwd,records,isFixture){
   const origin=ready.match(/http:\/\/127\.0\.0\.1:\d+/)[0];
   const browser=await chromium.launch({args:['--disable-background-networking']});
   t.after(()=>browser.close());
+  if(!isFixture)await t.test('clicking search with suggestions open keeps the submit button in place',async t=>{
+    const engines=[browser];
+    if(process.env.STEPNAV_WEBKIT==='1'){
+      const safari=await webkit.launch();
+      t.after(()=>safari.close());
+      engines.push(safari);
+    }
+    for(const engine of engines){
+      const page=await engine.newPage({viewport:{width:1350,height:860},timezoneId:'Asia/Seoul'});
+      try{
+        page.setDefaultTimeout(5500);
+        await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+09:00'));
+        await page.goto(origin);
+        await page.locator('#destination-button').click();
+        await page.locator('#destination-query').fill('장학금');
+        await page.locator('#destination-suggestions button').first().waitFor();
+        const submit=page.locator('#destination-submit');
+        const before=await submit.boundingBox();
+        // Exercise the WebKit focus sequence even on Chromium-only CI runners.
+        await page.locator('#destination-dialog').focus();
+        assert.deepEqual(await submit.boundingBox(),before);
+        await page.locator('#destination-query').focus();
+        await submit.click();
+        await page.locator('.program-card').first().waitFor();
+        assert.equal(await page.locator('#destination-dialog').isVisible(),false);
+      }finally{await page.close();}
+    }
+  });
   for(const width of [1440,390])await t.test(String(width),async t=>{
     const page=await browser.newPage({viewport:{width,height:850},isMobile:width===390,timezoneId:'Asia/Seoul'});
     t.after(()=>page.close());
