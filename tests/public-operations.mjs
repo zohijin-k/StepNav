@@ -6,7 +6,7 @@
 // Servers listen on 127.0.0.1 inside 8200–8299 only; the global fetch refuses every other address.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {CHANGELOG_SCHEMA_VERSION} from '../lib/changelog.js';
@@ -174,4 +174,76 @@ test('9 logs: the console process records start, ticks and stop; health and logs
   const written = ['ops.log', 'status.json'].map(name => readFileSync(join(opsDir, name), 'utf8')).join('\n') + readFileSync(join(project.root, 'scheduler.log'), 'utf8');
   assert.equal(written.includes(ops.token), false, 'the start token is only in its own file');
   assert.equal(readFileSync(join(opsDir, 'admin-token'), 'utf8').trim(), ops.token);
+});
+
+
+test('staging restarts with an abandoned lock and keeps the management API private', async t=>{
+  const project=syntheticProject(t);
+  const opsDir=project.path('.run/ops');
+  const lock=join(project.root,'lock');
+  mkdirSync(lock,{recursive:true});
+  writeFileSync(join(lock,'pid'),String(process.pid));
+  const options={environment:'staging',registryEnvironment:'staging',service:false,scheduler:false,adminPort:8242,
+    archive:project.root,opsDir,collector:project.collector(),now:project.now,publicRoot:null};
+  for(let run=0;run<2;run++){
+    const consoleServer=await startOperations(options);
+    try{
+      assert.equal(existsSync(lock),false);
+      assert.equal((await fetch(consoleServer.adminUrl+'/api/overview')).status,401);
+      const tick=await consoleServer.tickNow({trigger:'manual',force:true});
+      assert.equal(tick.status,'success');
+      assert.equal(project.state().runs.length,run+1);
+    }finally{await consoleServer.stop();}
+  }
+  assert.equal(lines(join(opsDir,'ops.log')).filter(r=>r.event==='lock-cleared').length,1);
+});
+
+test('systemd services separate production paths, startup and read-only restrictions',()=>{
+  for(const role of ['web','ops']){
+    const unit=readFileSync('deploy/systemd/stepnav-'+role+'.service','utf8');
+    assert.ok(!unit.includes('\\n'));
+    assert.match(unit,/^ExecStart=.*--host 127\.0\.0\.1 --role /m);
+    assert.match(unit,/^ProtectSystem=strict$/m);
+    if(role==='web'){
+      assert.match(unit,/^ReadOnlyPaths=\/srv\/stepnav$/m);
+      assert.match(unit,/^InaccessiblePaths=.*directory\.json$/m);
+      assert.doesNotMatch(unit,/^EnvironmentFile=/m);
+    }else{
+      assert.match(unit,/^EnvironmentFile=\/etc\/stepnav\/ops\.env$/m);
+      assert.match(unit,/^ReadWritePaths=\/srv\/stepnav$/m);
+      assert.match(unit,/^ExecStartPre=\/usr\/bin\/node .*workspace\.mjs$/m);
+    }
+  }
+});
+
+import {prepareWorkspace} from '../scripts/workspace.mjs';
+import {probe,transition} from '../scripts/monitor.mjs';
+
+test('missing operating inputs do not partially populate a host',t=>{
+  const seed=scratch(t),dir=scratch(t);
+  mkdirSync(join(seed,'data/pipeline'),{recursive:true});
+  writeFileSync(join(seed,'data/pipeline/sources.json'),'{}');
+  assert.throws(()=>prepareWorkspace({seed,dir}),/catalog.json.*catalog-changelog.json.*reviewed.json/);
+  assert.deepEqual(readdirSync(dir),[]);
+});
+
+test('local monitor reports outages, stale workers and recovery without echoing bodies',async()=>{
+  const check=(data,kind='directory')=>probe(kind,18720,async(url,init)=>{
+    assert.equal(new URL(url).hostname,'127.0.0.1');
+    assert.equal(init.redirect,'error');
+    return Response.json(data);
+  });
+  const ok={status:'ok',state:'ready',scheduler:'due'};
+  assert.equal(await check(ok),'ok');
+  assert.equal(await check({...ok,scheduler:'unknown'}),'scheduler-unconfirmed');
+  assert.equal(await check({ok:true},'ops'),'ok');
+  assert.equal(await check(ok,'web'),'wrong-edition');
+  const web={...ok,service:'stepnav',environment:'production',dataset:'operational',programs:1,storage:'catalog-store'};
+  assert.equal(await check(web,'web'),'ok');
+  assert.equal(await check({...web,catalogStoreError:'private'},'web'),'store-unavailable');
+  const status=await probe('directory',18720,async()=>{throw Error('private');});
+  assert.equal(status,'unreachable');
+  assert.doesNotMatch(JSON.stringify(transition('directory','ok',status)),/private/);
+  assert.equal(transition('directory',status,status),null);
+  assert.equal(transition('directory',status,'ok').event,'recovery');
 });

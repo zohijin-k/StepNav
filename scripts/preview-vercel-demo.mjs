@@ -1,4 +1,5 @@
 // Local equivalent of the Vercel static routes; only the generated allowlisted build is served.
+import {gzip,gzipSync} from 'node:zlib';
 import {createServer} from 'node:http';
 import {readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
@@ -12,21 +13,38 @@ function walk(dir=''){
   if(entry.isDirectory())walk(file);else files.set('/'+file,readFileSync(join(root,file)));
  }
 }
-walk();
+const labOnly=process.argv.includes('--lab');
+if(!labOnly)walk();
 // Optional reference search is confined to this server. Nothing here is copied to dist.
-const directory=process.argv.includes('--directory');
-const lookup=directory?(await import('./directory-index.mjs')).openDirectory():null;
+const directory=!labOnly&&process.argv.includes('--directory');
+const lab=labOnly||directory;
+const lookup=directory?(await import('./directory-index.mjs')).openDirectory(process.env.STEPNAV_DIRECTORY_ROOT):null;
+const labRequest=lab?(await import('./lab/server.mjs')).labHandler(lookup,process.env.STEPNAV_DIRECTORY_ROOT):null;
+if(lab){
+ for(const name of ['index.html','lab.css','lab.js'])files.set(name==='index.html'?'/data-lab':'/'+name,readFileSync(new URL('./lab/'+name,import.meta.url)));
+ files.set('/favicon.svg',readFileSync(new URL('../favicon.svg',import.meta.url)));
+ if(labOnly)files.set('/index.html',files.get('/data-lab'));
+ else files.set('/data-lab',Buffer.from(files.get('/data-lab').toString().replace('<html lang="ko">','<html lang="ko" data-local>')));
+}
 if(directory){
  for(const name of ['directory-browser','directory-search'])files.set('/'+name+'.js',readFileSync('scripts/'+name+'.mjs'));
  files.set('/directory.css',readFileSync('scripts/directory.css'));
- files.set('/index.html',Buffer.from(files.get('/index.html').toString().replace('<script type="module" src="app.js"></script>',
+ files.set('/index.html',Buffer.from(files.get('/index.html').toString()
+   .replace('href="/data-lab.html"','href="/data-lab"')
+   .replace('<script type="module" src="app.js"></script>',
    '<link rel="stylesheet" href="/directory.css"><script type="module" src="/directory-browser.js"></script><script type="module" src="app.js"></script>')));
+}
+// Compress the allowlisted static assets once per process, outside the request path.
+const compressedFiles=new Map();
+if(lab)for(const [name,body] of files){
+  if(body.length>1024&&/\.(?:js|css|html|svg|json)$/.test(name))compressedFiles.set(name,gzipSync(body,{level:6}));
 }
 const exact=new Map(config.rewrites.filter(r=>!r.source.includes(':')).map(r=>[r.source,r.destination]));
 const headers=Object.fromEntries(config.headers[0].headers.map(h=>[h.key,h.value]));
-const port=Number(process.env.STEPNAV_WEB_PORT??18700);
-const server=createServer((req,res)=>{
- if(directory && req.headers.host!=='127.0.0.1:'+server.address().port){
+const port=Number(process.env.STEPNAV_WEB_PORT??(labOnly?18721:18700));
+const server=createServer(async(req,res)=>{
+ if(lab&&req.url.length>512){res.writeHead(414);return res.end();}
+ if(lab && req.headers.host!=='127.0.0.1:'+server.address().port){
    res.writeHead(403);return res.end();
  }
  let pathname;
@@ -35,20 +53,38 @@ const server=createServer((req,res)=>{
  let path=pathname==='/'?'/index.html':exact.get(pathname)||pathname;
  const detail=pathname.match(/^\/api\/programs\/(synthetic-demo-[a-z0-9-]+|welfare-[a-f0-9]{16})$/);
  if(detail)path='/api-data/programs/'+detail[1]+'.json';
+ const acceptsGzip=(req.headers['accept-encoding']||'').split(',').some(entry=>
+   /^\s*gzip\s*(?:;\s*q=(?:1(?:\.0{1,3})?|0?\.\d{1,3}))?\s*$/i.test(entry)&&
+   !/=\s*0?(?:\.0*)?\s*$/.test(entry));
  const local=directory&&path.startsWith('/local-directory/');
- if(local && req.headers['sec-fetch-site']!=='same-origin'){
+ const stats=lab&&path.startsWith('/lab-api/');
+ if((local||stats) && req.headers['sec-fetch-site']!=='same-origin'){
    res.writeHead(403);return res.end();
  }
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{...headers,Allow:'GET, HEAD'});return res.end();}
- if(local||directory&&path==='/api/directory-health'){
+ if(stats||local||directory&&path==='/api/directory-health'){
    const key=local?path.slice('/local-directory/'.length):'health';
-   const [code,body]=lookup(key,new URL(req.url,'http://127.0.0.1').searchParams.get('v'));
-   res.writeHead(code,{...headers,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+   let code,body;
+   if(key==='metrics'){res.writeHead(404,headers);return res.end();}
+   try{
+     if(stats)[code,body]=await labRequest(path);
+     else [code,body]=lookup(key==='index'?'summary':key,new URL(req.url,'http://127.0.0.1').searchParams.get('v'));}
+   catch{code=503;body='{"status":"degraded"}';}
+   const json={...headers,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',Vary:'Accept-Encoding'};
+   if(req.method==='GET'&&body.length>1024&&acceptsGzip){
+     return gzip(body,{level:3},(error,compressed)=>{
+       res.writeHead(code,error?json:{...json,'Content-Encoding':'gzip'});
+       res.end(error?body:compressed);
+     });
+   }
+   res.writeHead(code,json);
    return res.end(req.method==='HEAD'?undefined:body);
  }
  const body=files.get(path);
  if(!body){res.writeHead(404,headers);return res.end('Not found');}
- res.writeHead(200,{...headers,'Content-Type':contentType(path),...(pathname.startsWith('/api/')?{'Cache-Control':'no-store'}:{})});
- res.end(req.method==='HEAD'?undefined:body);
+ const compressed=compressedFiles.has(path)&&acceptsGzip;
+ res.writeHead(200,{...headers,...(compressedFiles.has(path)?{Vary:'Accept-Encoding'}:{}),
+   ...(compressed?{'Content-Encoding':'gzip'}:{}),'Content-Type':contentType(path==='/data-lab'?'index.html':path),...(pathname.startsWith('/api/')?{'Cache-Control':'no-store'}:{})});
+ res.end(req.method==='HEAD'?undefined:compressed?compressedFiles.get(path):body);
 });
 server.listen(port,'127.0.0.1',()=>console.log(`StepNav demo preview: http://127.0.0.1:${server.address().port}`));

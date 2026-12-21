@@ -43,6 +43,25 @@ class DirectoryTests(unittest.TestCase):
         row = normalize('gov', {'서비스ID':'A1','서비스명':'생계비','구비서류':'① 원본\r\n② 사본'}, {})
         self.assertEqual(row['docs'], '① 원본\n② 사본')
 
+    def test_contact_is_not_application_and_rounds_do_not_merge(self):
+        row = normalize('gov', {'서비스ID':'A1','서비스명':'교육','소관기관명':'전주시','문의처':'상담실',
+                                '온라인신청사이트URL':'https://a.go.kr/list.csv','신청기한':'상반기'}, {})
+        self.assertEqual(row['contact'], '상담실')
+        self.assertNotIn('link', row)
+        self.assertEqual(len(list(group_records([row,dict(row,id='loc-B',period='하반기')]))), 2)
+
+    def test_youth_inclusion_exclusion_and_contact_stay_separate(self):
+        youth = normalize('yth', {'plcyNo':'sample', 'plcyNm':'청년',
+            'addAplyQlfcCndCn':'만 19세 이상', 'ptcpPrpTrgtCn':'자영업자 신청 불가',
+            'plcyAplyMthdCn':'고용센터 방문 접수'}, {})
+        self.assertEqual(youth['target'], '만 19세 이상')
+        self.assertIn('참여 제한 사항 자영업자 신청 불가', youth['rule'])
+        self.assertEqual(youth['method'], '고용센터 방문 접수')
+        self.assertNotIn('contact', youth)
+        contact = normalize('gov', {'서비스ID':'test', '서비스명':'안내', '전화문의':'대표전화'}, {})
+        self.assertEqual(contact['contact'], '대표전화')
+        self.assertNotIn('method', contact)
+
     def test_invalid_age_range_omitted(self):
         row = normalize('yth',{'plcyNo':'abc','plcyNm':'청년','sprtTrgtMinAge':35,'sprtTrgtMaxAge':19},{})
         self.assertNotIn('age',row)
@@ -150,7 +169,7 @@ class DirectoryUpdates(unittest.TestCase):
             self.assertFalse(run(args,self.store))
             self.assertEqual(json.loads((self.store.root/'heartbeat.json').read_bytes())['mode'],'due')
             refresh.assert_not_called()
-            with patch('scripts.directory.now',return_value=now()+timedelta(days=1)):
+            with patch('scripts.directory.now',return_value=now()+timedelta(minutes=31)):
                 self.assertTrue(run(args,self.store))
                 refresh.assert_called_once()
                 self.store.review.write_text('{"version":"test"}')

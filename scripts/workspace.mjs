@@ -25,6 +25,17 @@ export function prepareWorkspace({seed = fileURLToPath(new URL('../', import.met
   seed = resolve(seed); dir = resolve(dir);
   if (seed === dir) return {skipped:'the working directory is the code directory (one-machine mode); nothing to prepare'};
   if (!existsSync(join(seed, 'data/pipeline/sources.json'))) throw Error('No seed data next to the code: ' + seed);
+  // Check the entire input set before copying anything into persistent storage.
+  const missing=[];
+  for(const name of [...PUBLISHED_FILES,registryPath]){
+    const target=join(dir,name);
+    const path=PUBLISHED_FILES.includes(name)&&existsSync(target)?target:join(seed,name);
+    try{
+      const value=JSON.parse(readFileSync(path,'utf8'));
+      if(!value||typeof value!=='object'||Array.isArray(value))missing.push(name);
+    }catch{missing.push(name);}
+  }
+  if(missing.length)throw Error('Missing or invalid operating data: '+missing.join(', '));
   const hash = createHash('sha256'), copied = [], kept = [];
   for (const name of files(join(seed, 'data')).map(name => 'data/' + name)) {
     const published = PUBLISHED_FILES.includes(name), target = join(dir, name);

@@ -51,6 +51,10 @@ test('the youth API requires a key, paginates through all records and strips the
     assert.equal(records[0].details.rules[0].field,'enrollment');
     const program = {policy:records[0].details.policy,rules:records[0].details.rules};
     assert.equal(evaluate(program,{residence:'52110',age:30,employment:'employed',enrollment:'enrolled'}).eligibility,'ineligible');
+    const seeking={residence:'52110',age:30,enrollment:'enrolled',jobSeeking:true};
+    assert.equal(evaluate(program,seeking).eligibility,'unknown');
+    assert.equal(evaluate(program,{...seeking,employment:'employed'}).eligibility,'ineligible');
+    assert.equal(evaluate(program,{...seeking,employment:'unemployed'}).eligibility,'eligible');
     assert.equal(evaluate(program,{residence:'52110',age:40,employment:'unemployed',enrollment:'enrolled'}).eligibility,'ineligible');
     assert.equal(evaluate(program,{residence:'52110',age:30,employment:'unemployed',enrollment:'enrolled'}).eligibility,'eligible');
     assert.equal(evaluate(program,{residence:'52110',age:30,employment:'unemployed'}).eligibility,'unknown');

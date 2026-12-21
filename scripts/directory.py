@@ -58,6 +58,10 @@ def fetch_page(source, page, size):
             raise ValueError('response limit')
     finally:
         conn.close()
+    return parse_response(source, data)
+
+
+def parse_response(source, data):
     if source == 'gov':
         obj = json.loads(data)
         return int(obj['totalCount']), obj['data']
@@ -99,7 +103,7 @@ def norm(text):
 def period(value):
     # One explicit, valid range only. Never infer a deadline from a single date.
     def parse(text):
-        compact = re.sub(r'\s+', '', text)
+        compact = re.sub(r'\([월화수목금토일]\)$', '', re.sub(r'\s+', '', text))
         if re.fullmatch(r'\d{8}', compact):
             return date.fromisoformat(compact)
         parsed = re.fullmatch(r'(\d{4})[./-](\d{1,2})[./-](\d{1,2})\.?', compact)
@@ -117,6 +121,8 @@ def period(value):
 
 
 def trusted(url):
+    if re.search(r'(?i)(?:/fileData\.do|\.csv)(?:[?#]|$)', url):
+        return ''
     if not re.fullmatch(r'https://[a-zA-Z0-9.-]+/[^\s\\]*|https://[a-zA-Z0-9.-]+', url):
         return ''
     host = urlsplit(url).hostname
@@ -140,9 +146,10 @@ def normalize(source, raw, civil):
     if source == 'gov':
         row.update(owner=get('소관기관명'), target=get('지원대상'), rule=get('선정기준'),
                    period=get('신청기한'), method=get('신청방법'), desk=get('접수기관명'),
-                   docs=get('구비서류'), link=trusted(get('온라인신청사이트URL')))
+                   docs=get('구비서류'), contact=get('문의처') or get('전화문의'), link=trusted(get('온라인신청사이트URL')))
     elif source == 'yth':
         row.update(owner=get('sprvsnInstCdNm'), period=get('aplyYmd'), docs=get('sbmsnDcmntCn'),
+                   target=get('addAplyQlfcCndCn'), rule=get('ptcpPrpTrgtCn') and '참여 제한 사항 ' + get('ptcpPrpTrgtCn'),
                    method=get('plcyAplyMthdCn'), link=trusted(get('aplyUrlAddr')))
         lo, hi = get('sprtTrgtMinAge'), get('sprtTrgtMaxAge')
         if lo.isdecimal() and hi.isdecimal() and 0 < int(lo) <= int(hi) < 100:
@@ -150,7 +157,7 @@ def normalize(source, raw, civil):
     else:
         owner = get('jurMnofNm') or ' '.join(filter(None, [get('ctpvNm'), get('sggNm')]))
         link = trusted(get('servDtlLink'))
-        row.update(owner=owner, province=get('ctpvNm'), district=get('sggNm'), method=get('aplyMtdNm'),
+        row.update(owner=owner, province=get('ctpvNm'), district=get('sggNm'), method=get('aplyMtdNm'), contact=get('rprsCtadr'),
                    link=link if urlsplit(link).hostname == 'www.bokjiro.go.kr' and parse_qs(urlsplit(link).query).get('wlfareInfoId') == [key] else '')
     if source in ('gov', 'yth'):
         # Agency location is a sorting hint only.
@@ -175,7 +182,7 @@ def group_records(rows):
     for (_, owner), group in groups.items():
         sources = {r['id'].split('-')[0] for r in group}
         compatible = all(len({str(r[field]) for r in group if r.get(field)}) <= 1
-                         for field in ('dates','age','province','district'))
+                         for field in ('dates','age','province','district','period'))
         if compatible and owner and len(group) == 2 and sources in ({'gov','loc'}, {'gov','cen'}):
             yield sorted(group, key=lambda r: not r['id'].startswith('gov-'))
         else:
@@ -185,6 +192,8 @@ def group_records(rows):
 
 def refresh(store, snapshot=None, as_of=None):
     source = 'civil'
+    attempts = {}
+    started = time.monotonic()
     try:
         with (ROOT/'inputs/mois-civil-20251231.csv').open(encoding='cp949',newline='') as f:
             civil = {r['분류번호']: [clean(r['사무명']),clean(r['접수방법'])] for r in csv.DictReader(f)}
@@ -192,19 +201,25 @@ def refresh(store, snapshot=None, as_of=None):
             raise ValueError('unexpected civil file')
         rows = []
         for source in PROVIDERS:
+            attempts[source] = False
             data = json.loads((snapshot/(source+'.json')).read_text()) if snapshot else collect(source)
             if not data:
                 raise ValueError('empty source')
             rows.extend(normalize(source, r, civil) for r in data)
+            attempts[source] = True
             print(source, len(data), flush=True)
         source = 'index'
         groups = sorted(group_records(rows), key=lambda group:group[0]['id'])
-        report = store.activate(dict(asOf=str(as_of or now().date()), groups=groups))
+        report = store.activate(dict(asOf=str(as_of or now().date()), groups=groups),
+                                run=dict(mode='snapshot' if snapshot else 'api', attempts=attempts,
+                                         elapsedMs=round(1000 * (time.monotonic() - started))))
         print('groups',len(groups),'version',report['version'],'warnings',report['warnings'],flush=True)
         return not report['warnings']
     except Exception as exc:
         # Never include credentials, response payloads or query strings in health/logs.
-        store.mark('failed', source=source, error=type(exc).__name__)
+        store.mark('failed', source=source, error=type(exc).__name__,
+                   run=dict(mode='snapshot' if snapshot else 'api', attempts=attempts,
+                            elapsedMs=round(1000 * (time.monotonic() - started))))
         print(source, type(exc).__name__, 'refresh failed', flush=True)
         return False
 
@@ -232,7 +247,9 @@ def run(args, store):
                 elapsed = now() - datetime.fromisoformat(status['at'])
                 if elapsed < timedelta(0):
                     raise ValueError('future refresh time')
-                if elapsed < timedelta(hours=24):
+                retry = status.get('retryAt')
+                fallback = timedelta(minutes=30) if status['state'] == 'failed' else timedelta(days=1)
+                if (now() < datetime.fromisoformat(retry) if retry else elapsed < fallback):
                     return status['state'] == 'ready'
             elif store.active.exists() and now().timestamp()-store.active.stat().st_mtime < 86400:
                 return True

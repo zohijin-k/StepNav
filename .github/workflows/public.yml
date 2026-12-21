@@ -32,6 +32,7 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install --only-binary=:all: -r backend/requirements.lock
       - run: npm run review:check
+      - run: systemd-analyze verify deploy/systemd/*.service
       - run: npm test
       - run: npm run test:backend
       - run: npx --no-install playwright install --with-deps chromium

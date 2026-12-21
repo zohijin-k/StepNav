@@ -59,6 +59,7 @@ test('the public Vercel demo supports the student journey on fictional data only
       await page.locator('#profile-choice-dialog [value="enrolled"]').check();
       await page.locator('#profile-choice-dialog [type="submit"]').click();
       await page.locator('#profile-dialog [type="submit"]').click();
+      await page.locator('#destination-button').click();
       const search = page.locator('#destination-query');
       await search.fill('장학금');
       await search.press('Enter');
@@ -136,6 +137,10 @@ async function checkDisclosures(t,cwd,records,isFixture){
       for(const fact of [row.fields.title,row.rights.name,row.rights.license,'수집일 '+collected,'자료 확인일 '+row.checkedAt,'신청처 확인 필요'])
         assert.ok(text.includes(fact),text);
       assert.deepEqual(await panel.locator('a').evaluateAll(as=>as.map(a=>a.href)),[row.rights.terms,row.rights.url]);
+      if(/\/fileData\.do/.test(row.rights.url)){
+        assert.match(text,/자료 출처 · 공공데이터 CSV/);
+        assert.equal(await page.locator('a[href*="fileData.do"]:not(.source-link)').count(),0);
+      }
       const body=await page.locator('body').innerText();
       assert.match(body,/추가 확인/);
       if(isFixture&&row.sourceId==='S01')assert.match(body,/마감/);
@@ -202,8 +207,9 @@ async function checkOverview(page,width){
   }));
   const initialLabels=await districtCenters();
   assert.equal(initialLabels.length,6);
-  for(const tab of ['catalog','journeys','home']){
+  for(const tab of ['guide','journeys','home']){
     await page.locator('[data-view='+tab+']:visible').first().click();
+    if(tab==='guide')await page.locator('.guide-empty').waitFor();
     assert.equal(await camera(),initialCamera,tab+' changed the overview camera');
     assert.equal(await panelWidth(),initialWidth);
     assert.deepEqual(await districtCenters(),initialLabels,tab+' moved district names');
@@ -213,7 +219,7 @@ async function checkOverview(page,width){
     nodes.map(node=>{const box=node.getBoundingClientRect();return box.top+box.height/2;}));
   assert.ok(centers.length>=3 && Math.max(...centers)-Math.min(...centers)<=1);
   assert.equal(await page.locator('#map-background .district').count(),6);
-  assert.deepEqual(await page.locator('.district-label .map-label.is-placed').allTextContents(),['생활·경제','건강·돌봄','일자리·창업','문화·여가','교육·장학','주거·교통']);
+  assert.deepEqual(await page.locator('.district-label .map-label.is-placed').allTextContents(),['생활·경제','건강·돌봄','일자리·창업','문화·여가','교육·장학','주거·교통'].map(name=>name.replace('·','\u202f·\u202f')));
   const counts=page.locator('.map-cluster .map-number:visible');
   assert.deepEqual(await counts.allTextContents(),['2','0','1','0','10','0']);
   assert.equal(await page.locator('button.map-cluster').count(),3);
@@ -236,7 +242,7 @@ async function checkOverview(page,width){
     nodes.every(n=>getComputedStyle(n.parentElement).backgroundColor==='rgb(255, 255, 255)')));
   const steps=page.locator('.first-steps');
   assert.equal(await steps.locator('li').count(),3);
-  assert.equal(await steps.locator('li').first().innerText(),'내 위치 설정');
+  assert.deepEqual(await steps.locator('li').allInnerTexts(),['목적지 선택','경로 탐색','안내 시작']);
   assert.equal(await page.locator('#profile-summary').innerText(),'내 위치 설정');
   assert.ok(await steps.evaluate(el=>el.scrollWidth<=el.clientWidth&&parseFloat(getComputedStyle(el).letterSpacing)>0));
   const lights=page.locator('.building-lights');
@@ -257,7 +263,7 @@ async function checkOverview(page,width){
   assert.equal(await page.locator('#profile-title').innerText(),'내 위치 설정');
   await fits('#profile-dialog .sheet-body');
   await page.locator('[data-action=close-profile]').click();
-  await page.locator('[data-view=catalog]:visible').click();
+  await page.locator('.browse-all').click();
   const rows=page.locator('#program-grid .program-card');
   await rows.first().waitFor();
   const total=await rows.count();
@@ -307,6 +313,31 @@ async function checkOverview(page,width){
   await fits();
   assert.equal(await panelWidth(),initialWidth);
   await page.locator('[data-action=back]').click();
+  await page.locator('#destination-button').click();
+  const groups=page.locator('[data-action=destination-group]');
+  const multi=groups.filter({has:page.locator('small',{hasText:/^([3-9]|[1-9]\d+)건$/})}).first();
+  if(await multi.count()){
+    await multi.click();
+    const options=page.locator('[data-action=destination-choice]');
+    const titles=await options.locator('span').allTextContents();
+    await options.nth(1).click();
+    await options.nth(3).click();
+    await page.click('#destination-submit');
+    await rows.first().waitFor();
+    assert.equal(await rows.count(),2);
+    assert.deepEqual((await rows.locator('.card-title > span').allTextContents()).sort(),[titles[1],titles[3]].sort());
+    await page.click('#destination-button');
+    await multi.click();
+    assert.equal(await page.locator('#destination-options [aria-pressed=true]').count(),2);
+    await options.first().click();
+    await page.click('#destination-back');
+  }
+  await groups.first().click();
+  await page.locator('[data-action=destination-choice][data-index="1"]').click();
+  await page.locator('#destination-submit').click();
+  await page.locator('.trip-plan').waitFor();
+  await page.locator('[data-action=back]').click();
+  await page.locator('#destination-button').click();
   const destination=page.locator('#destination-query');
   const clearSearch=page.locator('#destination-form .clear-query');
   assert.ok(await clearSearch.isHidden());
@@ -320,10 +351,11 @@ async function checkOverview(page,width){
   await page.locator('.empty-state').waitFor();
   assert.equal(await panelWidth(),initialWidth);
   assert.equal(await page.locator('#panel-scroll [data-action=clear-search]').count(),0);
-  await clearSearch.click();
-  await visibleRows.first().waitFor();
+  await page.locator('#clear-destination').click();
+  await page.locator('.welcome-screen').waitFor();
   assert.equal(await destination.inputValue(),'');
   assert.ok(await page.locator('#destination-suggestions').isHidden());
+  await page.locator('#destination-button').click();
   await destination.fill('없는경로XYZ');
   await destination.press('Enter');
   await page.locator('.empty-state').waitFor();
@@ -371,13 +403,13 @@ async function checkStudentForm(page,origin,records,width){
   assert.equal(await form.locator('[name=age]').count(),0);
   assert.equal(await value('semester'),'미선택');
   assert.equal(await value('discipline'),'미선택');
-  assert.ok(await form.locator('[value=aid]').isChecked());
+  assert.equal(await form.locator('[name=interests]').count(),0);
   await save();
   const old=await stored();
   assert.deepEqual([old.year,old.major,old.semester,old.discipline],['3','cs','lost','무효']);
   assert.equal(old.age,24);
   await open();
-  for(const invalid of ['20010229','20261216','200201']){
+  for(const invalid of ['20010229','20261216','200201','200112123']){
     await birth.fill(invalid);
     await form.locator('[type=submit]').click();
     assert.ok(await birth.evaluate(input=>input.validity.customError));

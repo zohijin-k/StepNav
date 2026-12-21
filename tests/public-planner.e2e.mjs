@@ -100,9 +100,18 @@ test('saved application planner on a static site',{timeout:120000},async t=>{
       assert.equal(await select.inputValue(),'applied');
       assert.ok(await card.locator('input').first().isChecked());
       await page.goto(origin+'/#/home');
-      await page.locator('.agenda-reminder').waitFor();
+      const reminderLink=page.locator('.saved-shortcut .agenda-reminder');
+      await reminderLink.waitFor();
+      assert.equal(await reminderLink.locator('strong').innerText(),'저장한 경로');
+      assert.ok((await reminderLink.innerText()).includes(pick.fields.title));
+      assert.equal(await reminderLink.locator('.saved-status').innerText(),'결과 대기 중');
+      assert.ok(await page.locator('.saved-shortcut').evaluate(el=>{
+        const css=getComputedStyle(el);
+        return parseFloat(css.borderTopWidth)>=1&&parseFloat(css.paddingTop)>=12&&
+          parseFloat(css.marginTop)>=12&&el.scrollWidth<=el.clientWidth+1;
+      }));
       await shot('welcome');
-      await page.locator('.agenda-reminder').click();
+      await reminderLink.click();
       await card.waitFor();
       page.once('dialog',dialog=>dialog.dismiss());
       await page.locator('.journey-card [data-action="save"]').first().click();
@@ -151,6 +160,27 @@ test('saved application planner on a static site',{timeout:120000},async t=>{
       await page.locator('#catalog-refresh button').click();
       await page.locator('#due-soon').waitFor();
       assert.ok(await page.locator('#due-soon').isChecked());
+      if(width===390){
+        // WebKit used to restore the separator without deleting the month digit.
+        await page.locator('#departure-button').click();
+        const birth=page.locator('#profile-form [name=birthDate]');
+        await birth.pressSequentially('2002');
+        assert.equal(await birth.inputValue(),'2002.');
+        await birth.pressSequentially('12');
+        assert.equal(await birth.inputValue(),'2002.12.');
+        await birth.press('Backspace');
+        assert.equal(await birth.inputValue(),'2002.1');
+        await birth.pressSequentially('216');
+        assert.equal(await birth.inputValue(),'2002.12.16');
+        await birth.evaluate(el=>el.setSelectionRange(5,7));
+        await birth.pressSequentially('09');
+        assert.equal(await birth.inputValue(),'2002.09.16');
+        assert.equal(await birth.evaluate(el=>el.selectionStart),8);
+        await birth.press('Delete');
+        assert.equal(await birth.inputValue(),'2002.09.6');
+        await birth.fill('2000/02/29');
+        assert.equal(await birth.inputValue(),'2000.02.29');
+      }
       assert.deepEqual(errors,[]);
     });
   }

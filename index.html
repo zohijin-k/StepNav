@@ -40,22 +40,23 @@
         </header>
         <nav class="panel-nav" aria-label="주 메뉴">
           <button data-view="home"><span data-icon="route"></span>길찾기</button>
-          <button data-view="catalog"><span data-icon="compass"></span>복지 탐색</button>
+          <button data-view="guide"><span data-icon="compass"></span>안내</button>
           <button data-view="journeys"><span data-icon="bookmark"></span>나의 경로<span id="saved-count" class="nav-count">0</span></button>
         </nav>
         <div class="route-inputs" id="route-inputs">
-          <button class="route-field departure-field profile-link" id="departure-button" data-action="profile">
+          <button class="route-field departure-field profile-link" id="departure-button" data-action="profile" aria-haspopup="dialog" aria-controls="profile-dialog" disabled>
             <span class="route-field-label"><i class="route-field-origin"></i>출발지</span>
-            <span id="profile-summary">내 위치 설정</span>
+            <span id="profile-summary" class="is-placeholder">내 위치 설정</span>
             <span class="field-chevron" data-icon="chevron"></span>
           </button>
-          <form id="destination-form" class="route-field">
-            <label for="destination-query" class="route-field-label"><span data-icon="pin"></span><span>목적지</span></label>
-            <input id="destination-query" name="destination" type="search" maxlength="180" placeholder="장학금, 주거, 취업" autocomplete="off" enterkeyhint="search" disabled>
-            <button type="button" class="clear-query" data-action="clear-search" aria-controls="destination-query" aria-label="검색 지우기" data-icon="close" disabled></button>
-            <button type="submit" class="find-button" disabled>경로 찾기</button>
-          </form>
-          <div class="destination-suggestions" id="destination-suggestions" role="group" aria-label="목적지 추천 검색어" hidden></div>
+          <div class="destination-row">
+            <button class="route-field" id="destination-button" data-action="destination" aria-haspopup="dialog" aria-controls="destination-dialog" disabled>
+              <span class="route-field-label"><span data-icon="pin"></span>목적지</span>
+              <span id="destination-summary" class="is-placeholder">필요한 지원 선택</span>
+              <span class="field-chevron" data-icon="chevron"></span>
+            </button>
+            <button class="clear-query" id="clear-destination" data-action="clear-search" aria-controls="destination-summary" aria-label="목적지 지우기" data-icon="close" hidden></button>
+          </div>
         </div>
         <div class="situation-search" id="situation-search">
           <form id="search-form" class="route-field">
@@ -88,7 +89,7 @@
     </main>
     <nav class="mobile-nav" aria-label="모바일 주 메뉴">
       <button data-view="home"><span data-icon="route"></span>길찾기</button>
-      <button data-view="catalog"><span data-icon="compass"></span>복지 탐색</button>
+      <button data-view="guide"><span data-icon="compass"></span>안내</button>
       <button data-view="journeys"><span data-icon="bookmark"></span>나의 경로</button>
       <button data-action="profile"><span data-icon="user"></span>내 위치</button>
     </nav>
@@ -107,12 +108,35 @@
           <button class="icon-button" data-action="zoom-in" aria-label="지도 확대" data-icon="plus"></button>
           <button class="icon-button" data-action="zoom-out" aria-label="지도 축소" data-icon="minus"></button>
         </div>
-        <button class="icon-button" data-action="fit-map" aria-label="복지 지도 전체 보기" data-icon="layers"></button>
+        <button class="icon-button map-reset" data-action="fit-map" title="전체 지도" aria-label="전체 지도" data-icon="fit"></button>
         <button class="icon-button map-recenter" data-action="recenter" aria-label="현재 신청 단계로 돌아가기" data-icon="locate"></button>
       </div>
       <p class="map-key map-route-key" id="map-route-key" hidden><span><i></i>선택 경로</span><span><i></i>비교 경로</span></p>
     </section>
   </div>
+  <dialog id="destination-dialog" class="sheet" aria-labelledby="destination-title">
+    <header class="dialog-head">
+      <button class="icon-button" id="destination-back" data-icon="back" data-action="destination-back" aria-label="분야 선택으로 돌아가기" hidden></button>
+      <h2 id="destination-title" tabindex="-1">목적지 선택</h2>
+      <button class="icon-button" data-icon="close" data-action="close-destination" aria-label="목적지 선택 닫기"></button>
+    </header>
+    <div class="sheet-body">
+      <div id="destination-options"></div>
+      <div id="destination-keyword">
+        <form id="destination-form" class="route-field">
+          <label for="destination-query" class="sr-only">검색어로 직접 찾기</label>
+          <input id="destination-query" name="destination" type="search" maxlength="180" placeholder="검색어로 직접 찾기" autocomplete="off" enterkeyhint="search" disabled>
+          <button type="button" class="clear-query" data-action="clear-draft" aria-controls="destination-query" aria-label="검색 지우기" data-icon="close" disabled></button>
+
+        </form>
+        <div class="destination-suggestions" id="destination-suggestions" role="group" aria-label="목적지 추천 검색어" hidden></div>
+      </div>
+    </div>
+    <footer class="dialog-actions">
+      <button class="button subtle" type="button" id="destination-reset" data-action="destination-reset" aria-controls="destination-options" hidden disabled>전체 해제</button>
+      <button class="button primary" type="submit" form="destination-form" id="destination-submit" disabled><span data-icon="route"></span>경로 탐색</button>
+    </footer>
+  </dialog>
   <dialog id="profile-dialog" class="sheet profile-dialog" aria-labelledby="profile-title">
     <form id="profile-form">
       <header class="dialog-head">
@@ -136,17 +160,16 @@
           <h3 class="profile-group-title" id="profile-regional">거주·활동 조건 <span>선택</span></h3>
           <button type="button" data-action="profile-choice" data-field="residence"><span class="profile-field-label">거주 지역</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
           <select name="residence" hidden></select>
-          <label class="profile-age"><span>생년월일</span><input name="birthDate" type="text" inputmode="numeric" autocomplete="bday" placeholder="예) 2003.03.01"></label>
-          <button type="button" data-action="profile-choice" data-field="employment"><span class="profile-field-label">취업 상태</span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
+          <label class="profile-age"><span>생년월일</span><input name="birthDate" type="text" inputmode="numeric" autocomplete="bday" placeholder="YYYY.MM.DD" aria-describedby="birth-hint"></label>
+          <span class="sr-only" id="birth-hint">연도 네 자리와 월, 일 두 자리씩 숫자만 입력하세요. 점은 자동으로 들어갑니다.</span>
+          <button type="button" data-action="profile-choice" data-field="employment"><span class="employment-title"><span class="profile-field-label">취업 상태</span><small id="employment-intent" hidden></small></span><span class="profile-field-value"></span><span data-icon="chevron"></span></button>
           <select name="employment" hidden></select>
+          <input type="checkbox" name="jobSeeking" hidden>
         </div>
-        <fieldset class="interests-field">
-          <legend>관심 분야 <span>여러 개 선택 가능</span></legend>
-          <div id="interest-options" class="interest-options"></div>
-        </fieldset>
       </div>
       <footer class="dialog-actions">
-        <button type="button" class="button subtle" data-action="reset-profile">선택 비우기</button>
+        <p id="profile-reset-note" role="status" hidden>저장하면 초기화돼요. 취소하려면 창을 닫으세요.</p>
+        <button type="button" class="button subtle" data-action="reset-profile" disabled><span data-icon="reset"></span>입력값 초기화</button>
         <button type="submit" class="button primary">내 위치 저장</button>
       </footer>
     </form>
@@ -155,7 +178,7 @@
     <form id="profile-choice-form">
       <header class="dialog-head"><h2 id="profile-choice-title" tabindex="-1"></h2><button type="button" class="icon-button" data-action="close-profile-choice" aria-label="선택 창 닫기" data-icon="close"></button></header>
       <div class="sheet-body profile-choice-list" id="profile-choice-options"></div>
-      <footer class="dialog-actions"><button type="submit" class="button primary">선택 적용</button></footer>
+      <footer class="dialog-actions"><button type="submit" class="button primary">적용하기</button></footer>
     </form>
   </dialog>
   <dialog id="about-dialog" class="sheet about-dialog" aria-labelledby="about-title">

@@ -12,7 +12,7 @@ import tempfile
 
 KST = timezone(timedelta(hours=9))
 SOURCES = {'gov', 'loc', 'cen', 'yth'}
-FIELDS = ('owner', 'period', 'method', 'target', 'docs', 'age', 'link', 'dates', 'province', 'desk', 'rule', 'related', 'source')
+FIELDS = ('owner', 'period', 'method', 'target', 'docs', 'age', 'link', 'dates', 'province', 'district', 'contact', 'desk', 'rule', 'related', 'source')
 
 
 def now():
@@ -95,10 +95,36 @@ class DirectoryStore:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             yield
 
-    def mark(self, state, **fields):
-        atomic(self.status, encode(dict(state=state, at=now().isoformat(), **fields)))
+    def mark(self, state, *, run=None, **fields):
+        at = now()
+        try:
+            prior = json.loads(self.status.read_bytes())
+        except (OSError, ValueError):
+            prior = {}
+        last = prior.get('lastSuccess') or (prior.get('at') if prior.get('state') == 'ready' else None)
+        if state == 'ready':
+            last = at.isoformat()
+        failures = prior.get('failures', 0) + 1 if state == 'failed' else 0
+        delay = min(360, 30 * 2 ** min(4, failures - 1)) if failures else 1440
+        retry = (at + timedelta(minutes=delay)).isoformat() if state != 'review' else None
+        atomic(self.status, encode(dict(state=state, at=at.isoformat(), lastSuccess=last,
+                                        failures=failures, retryAt=retry, **fields)))
 
-    def activate(self, index, *, approve=None, rollback=False, original=None):
+        # Diagnostics are bounded, contain no payloads, and cannot turn a successful swap into a failure.
+        path = self.root/'runs.json'
+        try:
+            history = json.loads(path.read_bytes())
+            if not isinstance(history, list):
+                history = []
+        except (OSError, ValueError):
+            history = []
+        event = dict(at=at.isoformat(), state=state, source=fields.get('source'), **(run or {}))
+        try:
+            atomic(path, encode([event, *history[:49]]))
+        except OSError:
+            print('directory history unavailable', flush=True)
+
+    def activate(self, index, *, approve=None, rollback=False, original=None, run=None):
         day = date.fromisoformat(index['asOf'])
         prior = self.active.read_bytes() if self.active.exists() else None
         try:
@@ -122,14 +148,16 @@ class DirectoryStore:
         if report['warnings'] and not (approve or rollback):
             atomic(self.root/'candidate.json', body)
             atomic(self.review, encode(report))
-            self.mark('review', candidate=version, warnings=report['warnings'])
+            self.mark('review', run=run, candidate=version, warnings=report['warnings'])
             return report
         if prior and prior != body:
             atomic(self.root/('backup-'+digest(prior)+'.json'), prior)
         atomic(self.root/('diff-'+version+'.json'), encode(report))
         if prior != body:
             atomic(self.active, body)
-        self.mark('rolled-back' if rollback else 'ready', version=version, asOf=index['asOf'])
+        self.mark('rolled-back' if rollback else 'ready',
+                  run=run or dict(mode='rollback' if rollback else 'approval' if approve else 'local'),
+                  version=version, asOf=index['asOf'])
         self.review.unlink(missing_ok=True)
         (self.root/'candidate.json').unlink(missing_ok=True)
         for pattern in ('backup-*.json','diff-*.json'):

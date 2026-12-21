@@ -2,6 +2,7 @@
 // The expected numbers below are computed from the rules in docs/ARCHITECTURE.md ("탐색과 우선순위",
 // "후보 풀과 6개 평가 요인", "순서, 기한, 완료 불가능 감지"), not copied from a run. Fictional catalog only.
 import test from 'node:test';
+import {diagramRoute} from '../lib/welfare-map.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {evaluate, recommend} from '../lib/engine.js';
@@ -97,4 +98,39 @@ test('5 cycles: Tarjan SCC finds self-loops and longer cycles, ignores acyclic c
   assert.deepEqual(cycles([requires('a', 'b'), requires('b', 'a'), requires('x', 'y'), requires('y', 'x')]), [['a', 'b'], ['x', 'y']]);
   const mixed = [requires('a', 'b'), requires('b', 'a', 'unknown')];
   assert.deepEqual([dependencyCycles({relations:mixed}), dependencyCycles({relations:mixed}, {onlyConfirmed:true})], [[['a', 'b']], []]);
+});
+
+test('the dashed route to the eastern scholarship pin ends at the junction without a return spur',()=>{
+  const end={x:1071,y:803};
+  const {road,sections}=diagramRoute({x:876,y:534},end,0);
+  assert.equal(sections.length,1);
+  assert.deepEqual(road.at(-1),end);
+  assert.equal(Math.max(...road.map(point=>point.x)),end.x);
+  assert.match(sections[0],/L1071\.00 803\.00$/);
+});
+
+test('map takes the shorter approach and keeps checkpoints evenly spaced on the rounded line',()=>{
+  const start={x:876,y:534},end={x:1210,y:390};
+  const {road,checkpoints,sections}=diagramRoute(start,end,3);
+  assert.deepEqual(road,[start,{x:966,y:534},{x:1020,y:493},{x:1054,y:452},
+    {x:1054,y:390},{x:1121,y:390},end]);
+  assert.deepEqual(diagramRoute(end,start,3).road,road.slice().reverse());
+  const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
+  const length=line=>line.slice(1).reduce((sum,p,i)=>sum+distance(line[i],p),0);
+  assert.ok(length(road)<length([start,{x:876,y:487},{x:984,y:487},...road.slice(2)]));
+  assert.equal(checkpoints.length,3);
+  assert.equal(sections.length,4);
+  const stops=[start,...checkpoints,end];
+  const lengths=sections.map((path,i)=>{
+    const line=path.slice(1).split('L').map(pair=>{
+      const [x,y]=pair.split(' ').map(Number);
+      return {x,y};
+    });
+    assert.ok(distance(line[0],stops[i])<.01);
+    assert.ok(distance(line.at(-1),stops[i+1])<.01);
+    return length(line);
+  });
+  assert.ok(Math.max(...lengths)-Math.min(...lengths)<.1);
+  const west=diagramRoute(start,{x:350,y:382},2);
+  assert.ok(west.road.every(p=>p.x>=350));
 });

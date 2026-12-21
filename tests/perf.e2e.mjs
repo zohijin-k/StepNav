@@ -151,7 +151,7 @@ async function measureInteractions(browser, base, profile) {
   const timed = (name, done) => page.evaluate(async ([action, doneSelector]) => {
     const actions = {
       search() { const form = document.getElementById('destination-form'); form.elements.namedItem('destination').value = '장학금'; form.requestSubmit(); },
-      catalog() { document.querySelector('button[data-view="catalog"]').click(); },
+      catalog() { document.querySelector('button[data-action="all-programs"]').click(); },
       zoom() { document.querySelector('[data-action="zoom-in"]').click(); },
       fit() { document.querySelector('[data-action="fit-map"]').click(); },
       route() { document.querySelector('.card-title[data-id="personal-counseling"]').click(); },
@@ -179,6 +179,7 @@ async function measureInteractions(browser, base, profile) {
   await repeat('openRouteDetailMs', async () => { await page.goto(base + '/#/catalog'); await page.locator('.program-card').first().waitFor(); }, 'route', '.trip-plan');
   await repeat('compositePlanMs', async () => {
     await page.goto(base + '/#/home');
+    await page.locator('#destination-button').click();
     await page.locator('#destination-query').fill('장학금');
     await page.locator('#destination-query').press('Enter');
     await page.locator('.journey-suggestion').waitFor();

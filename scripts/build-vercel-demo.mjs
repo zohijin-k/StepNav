@@ -62,6 +62,14 @@ if(authored){
  html=replace(html,'<body>','<body><p role="status">'+banner+'</p>');
 }else{
  html=replace(html,'<body>','<body data-student-demo>');
+ html=replace(html,'<button class="icon-button theme-button"', '<a class="lab-link" href="/data-lab.html">데이터랩</a><button class="icon-button theme-button"');
+ // Publish only reviewed simulation results. No operator API, Python or index at build time.
+ const sample=read('scripts/lab/sample.json');
+ if(sha256(sample)!=='3cc232096ff092d78294af14a93308665d9a9b40e4b8ba66132f8d756164a6df'||
+    !Object.values(JSON.parse(sample)).every(d=>d.example===true))throw Error('Unapproved lab sample');
+ const lab=replace(read('scripts/lab/index.html'),'<html lang="ko">','<html lang="ko" data-public>');
+ put('data-lab.html',replace(lab,'</head>',()=>'<script type="application/json" id="lab-sample">'+sample.replace(/</g,'\\u003c')+'</script></head>'));
+ for(const name of ['lab.css','lab.js'])put(name,read('scripts/lab/'+name));
  html=replace(html,'학교 제도 불러오는 중','지원제도 불러오는 중');
  html=replace(html,'학교는 기본으로 설정돼요. 나머지는 아는 항목만 입력하세요. 이 브라우저에만 저장돼요.',
    '대학 구분, 학기·과정, 계열을 지원 조건과 비교해요. 입력한 내용은 이 브라우저에만 저장돼요.');
@@ -137,7 +145,7 @@ for(const [k,v] of Object.entries(expected))if(actual[k]!==v)throw Error('Vercel
 // 7. Output check: exactly the expected files, no operating data, only allowed hosts.
 const files=(base='')=>readdirSync(join(out,base),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(base,e.name)):[join(base,e.name)]).sort();
 const names=files();
-const allowed=new Set([...copied,'index.html','app.js',...(authored?['demo-info.html']:[]),'data/catalog.json','data/catalog-changelog.json',
+const allowed=new Set([...copied,'index.html','app.js',...(authored?['demo-info.html']:['data-lab.html','lab.js','lab.css']),'data/catalog.json','data/catalog-changelog.json',
  'api-data/health.json','api-data/schools.json','api-data/programs.json',...catalog.programs.map(p=>`api-data/programs/${p.id}.json`)]);
 const extra=names.filter(n=>!allowed.has(n)),missing=[...allowed].filter(n=>!names.includes(n));
 if(extra.length||missing.length)throw Error('Unexpected demo output: extra '+extra.join(', ')+' missing '+missing.join(', '));

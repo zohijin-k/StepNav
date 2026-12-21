@@ -65,6 +65,7 @@ test('the synthetic Worker supports the student journey in Chromium', {timeout:6
       await page.locator('#profile-choice-dialog [value="enrolled"]').check();
       await page.locator('#profile-choice-dialog [type="submit"]').click();
       await page.locator('#profile-dialog [type="submit"]').click();
+      await page.locator('#destination-button').click();
       const search = page.locator('#destination-query');
       await search.fill('지원금');
       await search.press('Enter');

@@ -79,16 +79,19 @@ const screens = [
     await page.locator('#profile-dialog[open]').waitFor();
   }},
   {name:'03-results', seed:{profile}, hash:'#/home', ready:'.welcome-screen', prepare:async page=>{
+    await page.locator('#destination-button').click();
     await page.locator('#destination-query').fill('장학금');
     await page.locator('#destination-query').press('Enter');
     await page.locator('.program-card').first().waitFor();
   }},
   {name:'04-no-results', seed:{profile}, hash:'#/home', ready:'.welcome-screen', prepare:async page=>{
+    await page.locator('#destination-button').click();
     await page.locator('#destination-query').fill('zzqq없는목적지');
     await page.locator('#destination-query').press('Enter');
     await page.locator('.empty-state').waitFor();
   }},
   {name:'05-plan', seed:{profile}, hash:'#/home', ready:'.welcome-screen', prepare:async page=>{
+    await page.locator('#destination-button').click();
     await page.locator('#destination-query').fill('장학금');
     await page.locator('#destination-query').press('Enter');
     await page.locator('[data-action="plan-journey"]:visible').first().click();
@@ -112,11 +115,13 @@ const screens = [
   {name:'12-catalog', seed:{profile}, hash:'#/catalog', ready:'.program-card'},
   {name:'14-journey-list', seed:{recordVersion:3, profile, ...savedJourneys}, hash:'#/journeys', ready:'.composite-card'},
   {name:'15-closed-only', seed:{profile}, hash:'#/home', ready:'.welcome-screen', prepare:async page=>{
+    await page.locator('#destination-button').click();
     await page.locator('#destination-query').fill('I유형');
     await page.locator('#destination-query').press('Enter');
     await page.locator('.empty-state').waitFor();
   }},
   {name:'16-rank-grounds', seed:{profile}, hash:'#/catalog', ready:'.program-card', prepare:async page=>{
+    await page.locator('#destination-button').click();
     await page.locator('#destination-query').fill('장학금');
     await page.locator('#destination-query').press('Enter');
     await page.locator('.rank-grounds summary').first().click();

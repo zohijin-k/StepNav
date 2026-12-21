@@ -17,6 +17,7 @@ async function journey(page) {
   await page.locator('#profile-choice-dialog [value="enrolled"]').check();
   await page.locator('#profile-choice-dialog [type="submit"]').click();
   await page.locator('#profile-dialog [type="submit"]').click();
+  await page.locator('#destination-button').click();
   const search = page.locator('#destination-query');
   await search.fill('지원금');
   await search.press('Enter');
@@ -85,6 +86,7 @@ test('progress storage survives a damaged value and a full storage in Chromium',
     await page.locator('#toast.visible').waitFor();
     assert.match(await page.locator('#toast').textContent(), /브라우저 저장을 사용할 수 없어 이번 접속 중에만 기록이 유지돼요/);
     // The session goes on in memory: search and the guidance still work, nothing was written, no script error.
+    await page.locator('#destination-button').click();
     const search = page.locator('#destination-query');
     await search.fill('지원금');
     await search.press('Enter');

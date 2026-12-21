@@ -1,0 +1,23 @@
+[Unit]
+Description=StepNav web
+After=network-online.target
+
+[Service]
+Type=simple
+User=stepnav
+WorkingDirectory=/srv/stepnav
+Environment=STEPNAV_ENV=production STEPNAV_PUBLIC_STORE=/srv/stepnav/.run/public STEPNAV_AUTO_PUBLISH=0
+ReadOnlyPaths=/srv/stepnav
+InaccessiblePaths=-/srv/stepnav/.run/backups -/srv/stepnav/.run/welfare -/srv/stepnav/.run/directory-store -/srv/stepnav/.run/directory.json
+ExecStart=/usr/bin/node /opt/stepnav/scripts/ops.mjs --host 127.0.0.1 --role service --edition public
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=120
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

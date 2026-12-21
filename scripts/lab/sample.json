@@ -1,0 +1,441 @@
+{
+  "stats": {
+    "groups": {
+      "count": 13,
+      "active": 12,
+      "closed": 1,
+      "open": 3,
+      "future": 1,
+      "rolling": 2,
+      "unknown": 6,
+      "grades": {
+        "A": 4,
+        "B": 3,
+        "C": 5,
+        "보류": 0
+      },
+      "coverage": {
+        "period": 6,
+        "conditions": 8,
+        "papers": 5,
+        "method": 5,
+        "link": 0,
+        "contact": 0,
+        "related": 1
+      },
+      "auto": 0
+    },
+    "sources": {
+      "gov": {
+        "count": 6,
+        "active": 5,
+        "closed": 1,
+        "open": 1,
+        "future": 1,
+        "rolling": 2,
+        "unknown": 1,
+        "grades": {
+          "A": 4,
+          "B": 1,
+          "C": 0,
+          "보류": 0
+        },
+        "coverage": {
+          "period": 4,
+          "conditions": 5,
+          "papers": 5,
+          "method": 5,
+          "link": 0,
+          "contact": 0,
+          "related": 1
+        },
+        "auto": 0
+      },
+      "loc": {
+        "count": 4,
+        "active": 4,
+        "closed": 0,
+        "open": 0,
+        "future": 0,
+        "rolling": 0,
+        "unknown": 4,
+        "grades": {
+          "A": 0,
+          "B": 0,
+          "C": 4,
+          "보류": 0
+        },
+        "coverage": {
+          "period": 0,
+          "conditions": 0,
+          "papers": 0,
+          "method": 0,
+          "link": 0,
+          "contact": 0,
+          "related": 0
+        },
+        "auto": 0
+      },
+      "yth": {
+        "count": 3,
+        "active": 3,
+        "closed": 0,
+        "open": 2,
+        "future": 0,
+        "rolling": 0,
+        "unknown": 1,
+        "grades": {
+          "A": 0,
+          "B": 2,
+          "C": 1,
+          "보류": 0
+        },
+        "coverage": {
+          "period": 2,
+          "conditions": 3,
+          "papers": 0,
+          "method": 0,
+          "link": 0,
+          "contact": 0,
+          "related": 0
+        },
+        "auto": 0
+      },
+      "cen": {
+        "count": 2,
+        "active": 2,
+        "closed": 0,
+        "open": 0,
+        "future": 0,
+        "rolling": 0,
+        "unknown": 2,
+        "grades": {
+          "A": 0,
+          "B": 0,
+          "C": 2,
+          "보류": 0
+        },
+        "coverage": {
+          "period": 0,
+          "conditions": 0,
+          "papers": 0,
+          "method": 0,
+          "link": 0,
+          "contact": 0,
+          "related": 0
+        },
+        "auto": 0
+      }
+    },
+    "pairs": 2,
+    "raw": 15,
+    "example": true,
+    "day": "2026-12-21",
+    "asOf": "2026-12-21",
+    "state": "ready",
+    "scheduler": "example",
+    "lastSuccess": "2026-12-21T13:31:03.716058+09:00",
+    "runs": [
+      {
+        "at": "2026-12-21T04:31:03.716Z",
+        "state": "ready",
+        "source": null,
+        "mode": "demo",
+        "elapsedMs": null,
+        "attempts": {
+          "gov": null,
+          "loc": null,
+          "yth": null,
+          "cen": null
+        }
+      },
+      {
+        "at": "2026-12-21T04:31:03.714Z",
+        "state": "rolled-back",
+        "source": null,
+        "mode": "rollback",
+        "elapsedMs": null,
+        "attempts": {
+          "gov": null,
+          "loc": null,
+          "yth": null,
+          "cen": null
+        }
+      },
+      {
+        "at": "2026-12-21T04:31:03.712Z",
+        "state": "rolled-back",
+        "source": null,
+        "mode": "rollback",
+        "elapsedMs": null,
+        "attempts": {
+          "gov": null,
+          "loc": null,
+          "yth": null,
+          "cen": null
+        }
+      },
+      {
+        "at": "2026-12-21T04:31:03.710Z",
+        "state": "ready",
+        "source": null,
+        "mode": "demo",
+        "elapsedMs": null,
+        "attempts": {
+          "gov": true,
+          "loc": true,
+          "yth": true,
+          "cen": true
+        }
+      },
+      {
+        "at": "2026-12-21T04:31:03.707Z",
+        "state": "rejected",
+        "source": null,
+        "mode": null,
+        "elapsedMs": null,
+        "attempts": {
+          "gov": null,
+          "loc": null,
+          "yth": null,
+          "cen": null
+        }
+      },
+      {
+        "at": "2026-12-21T04:31:03.704Z",
+        "state": "review",
+        "source": null,
+        "mode": "demo",
+        "elapsedMs": null,
+        "attempts": {
+          "gov": true,
+          "loc": true,
+          "yth": true,
+          "cen": true
+        }
+      },
+      {
+        "at": "2026-12-21T04:31:03.702Z",
+        "state": "failed",
+        "source": "cen",
+        "mode": "demo",
+        "elapsedMs": null,
+        "attempts": {
+          "gov": true,
+          "loc": null,
+          "yth": true,
+          "cen": false
+        }
+      },
+      {
+        "at": "2026-12-21T04:31:03.701Z",
+        "state": "ready",
+        "source": null,
+        "mode": "demo",
+        "elapsedMs": null,
+        "attempts": {
+          "gov": true,
+          "loc": true,
+          "yth": true,
+          "cen": true
+        }
+      }
+    ],
+    "backups": 2,
+    "trace": {
+      "gov": {
+        "서비스ID": "0",
+        "서비스명": "모의 교통비",
+        "소관기관명": "가상시",
+        "신청기한": "2026-12-16 ~ 2026-12-28",
+        "신청방법": "주민센터 방문 신청",
+        "지원대상": "청년",
+        "구비서류": "주민등록등본"
+      },
+      "loc": "<servId>0</servId><servNm>모의 교통비</servNm><jurMnofNm>가상시</jurMnofNm>",
+      "civil": [
+        "모의 주민등록표 발급",
+        "방문 신청"
+      ],
+      "group": [
+        {
+          "id": "gov-0",
+          "title": "모의 교통비",
+          "source": "정부24",
+          "owner": "가상시",
+          "target": "청년",
+          "period": "2026-12-16 ~ 2026-12-28",
+          "method": "주민센터 방문 신청",
+          "docs": "주민등록등본",
+          "dates": [
+            "2026-12-16",
+            "2026-12-28"
+          ],
+          "related": [
+            [
+              "모의 주민등록표 발급",
+              "방문 신청"
+            ]
+          ]
+        },
+        {
+          "id": "loc-0",
+          "title": "모의 교통비",
+          "source": "복지로 지역",
+          "owner": "가상시"
+        }
+      ]
+    },
+    "history": [
+      {
+        "current": true,
+        "changes": {
+          "gov": {
+            "added": 0,
+            "missing": 0,
+            "changed": 1,
+            "fields": {
+              "docs": 1
+            }
+          },
+          "loc": {
+            "added": 0,
+            "missing": 0,
+            "changed": 0,
+            "fields": {}
+          },
+          "yth": {
+            "added": 0,
+            "missing": 0,
+            "changed": 0,
+            "fields": {}
+          },
+          "cen": {
+            "added": 0,
+            "missing": 0,
+            "changed": 0,
+            "fields": {}
+          }
+        },
+        "at": "2026-12-21T13:31:03.710775+09:00"
+      }
+    ]
+  },
+  "crawl/deadline": {
+    "example": true,
+    "scenario": "deadline",
+    "links": 5,
+    "distinct": 4,
+    "before": {
+      "fields": {
+        "title": "새빛 생활비 장학금",
+        "target": "학부 재학생",
+        "eligibility": "직전 학기 12학점 이상 이수한 재학생",
+        "period": "2026. 12. 10.(목) 09:00 ~ 2026. 12. 24.(목) 18:00",
+        "benefit": "학기 중 생활비 지원",
+        "documents": "장학금 신청서, 재학증명서",
+        "procedure": "통합정보시스템에서 장학금 신청서 작성 · 재학증명서 첨부 · 학생지원과 접수 확인",
+        "department": "학생지원과",
+        "opensAt": "2026-12-10T09:00:00+09:00",
+        "deadline": "2026-12-24T18:00:00+09:00"
+      },
+      "labels": {
+        "title": "제도명",
+        "target": "지원대상",
+        "eligibility": "지원자격",
+        "period": "신청기간",
+        "benefit": "지원내용",
+        "documents": "제출서류",
+        "procedure": "신청방법",
+        "department": "담당부서"
+      },
+      "html": "<tr><th>제도명</th><td>새빛 생활비 장학금</td></tr>\n<tr><th>지원대상</th><td>학부 재학생</td></tr>\n<tr><th>지원자격</th><td>직전 학기 12학점 이상 이수한 재학생</td></tr>\n<tr><th>신청기간</th><td>2026. 12. 10.(목) 09:00 ~ 2026. 12. 24.(목) 18:00</td></tr>\n<tr><th>지원내용</th><td>학기 중 생활비 지원</td></tr>\n<tr><th>지원금액</th><td>1인당 500,000원</td></tr>\n<tr><th>제출서류</th><td>장학금 신청서, 재학증명서</td></tr>\n<tr><th>선행조건</th><td>국가장학금 신청 완료</td></tr>\n<tr><th>신청방법</th><td><ol><li>통합정보시스템에서 장학금 신청서 작성</li><li>재학증명서 첨부</li><li>학생지원과 접수 확인</li></ol></td></tr>\n<tr><th>담당부서</th><td>학생지원과</td></tr>"
+    },
+    "after": {
+      "fields": {
+        "title": "새빛 생활비 장학금",
+        "target": "학부 재학생",
+        "eligibility": "직전 학기 12학점 이상 이수한 재학생",
+        "period": "2026. 12. 10.(목) 09:00 ~ 2026. 12. 31.(목) 18:00",
+        "benefit": "학기 중 생활비 지원",
+        "documents": "장학금 신청서, 재학증명서",
+        "procedure": "통합정보시스템에서 장학금 신청서 작성 · 재학증명서 첨부 · 학생지원과 접수 확인",
+        "department": "학생지원과",
+        "opensAt": "2026-12-10T09:00:00+09:00",
+        "deadline": "2026-12-31T18:00:00+09:00"
+      },
+      "labels": {
+        "title": "제도명",
+        "target": "지원대상",
+        "eligibility": "지원자격",
+        "period": "신청기간",
+        "benefit": "지원내용",
+        "documents": "제출서류",
+        "procedure": "신청방법",
+        "department": "담당부서"
+      },
+      "html": "<tr><th>제도명</th><td>새빛 생활비 장학금</td></tr>\n<tr><th>지원대상</th><td>학부 재학생</td></tr>\n<tr><th>지원자격</th><td>직전 학기 12학점 이상 이수한 재학생</td></tr>\n<tr><th>신청기간</th><td>2026. 12. 10.(목) 09:00 ~ 2026. 12. 31.(목) 18:00</td></tr>\n<tr><th>지원내용</th><td>학기 중 생활비 지원</td></tr>\n<tr><th>지원금액</th><td>1인당 500,000원</td></tr>\n<tr><th>제출서류</th><td>장학금 신청서, 재학증명서</td></tr>\n<tr><th>선행조건</th><td>국가장학금 신청 완료</td></tr>\n<tr><th>신청방법</th><td><ol><li>통합정보시스템에서 장학금 신청서 작성</li><li>재학증명서 첨부</li><li>학생지원과 접수 확인</li></ol></td></tr>\n<tr><th>담당부서</th><td>학생지원과</td></tr>"
+    },
+    "deltas": {
+      "period": {
+        "before": "2026. 12. 10.(목) 09:00 ~ 2026. 12. 24.(목) 18:00",
+        "after": "2026. 12. 10.(목) 09:00 ~ 2026. 12. 31.(목) 18:00"
+      },
+      "deadline": {
+        "before": "2026-12-24T18:00:00+09:00",
+        "after": "2026-12-31T18:00:00+09:00"
+      }
+    },
+    "requests": 4,
+    "detailRequests": 2
+  },
+  "crawl/unknown": {
+    "example": true,
+    "scenario": "unknown",
+    "links": 5,
+    "distinct": 4,
+    "after": {
+      "fields": {
+        "title": "캠퍼스 문제해결 아이디어 공모전 참가자 모집",
+        "target": "학부 재학생 (개인 또는 팀)",
+        "eligibility": "Unknown",
+        "period": "추후 공지",
+        "benefit": "소정의 상금",
+        "documents": "Unknown",
+        "procedure": "참가 신청서 작성 → 아이디어 제안서 제출 → 접수 확인",
+        "department": "교육혁신본부",
+        "opensAt": "Unknown",
+        "deadline": "Unknown"
+      },
+      "labels": {
+        "title": "제목",
+        "target": "참여대상",
+        "period": "접수기간",
+        "benefit": "혜택",
+        "procedure": "신청방법",
+        "department": "담당부서"
+      },
+      "html": "<p>참여대상: 학부 재학생 (개인 또는 팀)</p>\n<p>접수기간: 추후 공지</p>\n<p>혜택: 소정의 상금</p>\n<p>신청방법: 참가 신청서 작성 → 아이디어 제안서 제출 → 접수 확인</p>\n<p>담당부서: 교육혁신본부</p>"
+    },
+    "requests": 4,
+    "detailRequests": 1
+  },
+  "crawl/denied": {
+    "example": true,
+    "scenario": "denied",
+    "links": 5,
+    "distinct": 4,
+    "block": "robots",
+    "requests": 2,
+    "detailRequests": 0
+  },
+  "crawl/outage": {
+    "example": true,
+    "scenario": "outage",
+    "links": 5,
+    "distinct": 4,
+    "block": "503",
+    "requests": 3,
+    "detailRequests": 1
+  }
+}

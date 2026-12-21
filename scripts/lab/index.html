@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>StepNav 데이터랩</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/lab.css">
+  <script type="module" src="/lab.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header><div class="frame bar">
+  <a class="brand" href="#overview"><img alt="" width="32" height="32" src="/favicon.svg">StepNav <b>데이터랩</b></a>
+  <nav aria-label="데이터랩"><a href="#overview">처리 현황</a><a href="#changes">변경 이력</a><a href="#crawl">크롤링 실험</a><a href="#merge">정제 과정</a></nav>
+  <a class="back" href="/" hidden>복지 검색 <span aria-hidden="true">↗</span></a>
+</div></header>
+<main class="frame" id="main">
+  <div class="top">
+    <div><div class="eyebrow"><span id="mode">로컬 전용</span><span id="stamp"></span></div>
+      <h1>공공데이터 처리 현황</h1></div>
+    <div class="tools">
+      <button id="reload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-.7 6M20 4v6h-6"/></svg>새로고침</button>
+      <button id="download" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>집계 저장</button>
+    </div>
+  </div>
+  <div id="message" role="status"></div>
+  <div id="body" aria-busy="true"><p>집계를 준비하고 있습니다.</p></div>
+  <footer><span>StepNav 데이터랩</span><span>한국 시간 기준 · 외부 요청 없음</span></footer>
+</main>
+</body></html>
