@@ -32,7 +32,15 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install --only-binary=:all: -r backend/requirements.lock
       - run: npm run review:check
-      - run: systemd-analyze verify deploy/systemd/*.service
+      - name: Verify systemd units with the runner's Node executable
+        run: |
+          node_bin="$(command -v node)"
+          test -x "$node_bin"
+          units="$(mktemp -d)"
+          for unit in deploy/systemd/*.service; do
+            sed -E "s@^(ExecStart(Pre)?=)/usr/bin/node @\\1$node_bin @" "$unit" > "$units/$(basename "$unit")"
+          done
+          systemd-analyze verify "$units"/*.service
       - run: npm test
       - run: npm run test:backend
       - run: npx --no-install playwright install --with-deps chromium
