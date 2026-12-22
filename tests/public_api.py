@@ -85,3 +85,58 @@ class ExternalHealthTests(unittest.TestCase):
                 self.assertEqual(snapshot('local')['status'], 'ok')
             with patch('scripts.source_health.time.time', return_value=100+INTERVAL+300):
                 self.assertEqual(snapshot('local')['status'], 'down')
+
+
+class SourceRefreshTests(unittest.TestCase):
+    def test_wake_and_concurrent_refresh_charge_once(self):
+        from scripts import source_health as h
+        from concurrent.futures import ThreadPoolExecutor
+        with patch.dict(h.latest, {'central': (100, True, 2)}), patch.dict(h.reasons), \
+                patch.object(h.time, 'time', return_value=7500), \
+                patch.object(h.Path, 'read_text', return_value='STEPNAV_CENTRAL_WELFARE_SERVICE_KEY=demo'), \
+                patch.object(h, 'probe', return_value=True) as call:
+            self.assertEqual(h.snapshot('central')['reason'], 'STALE')
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                self.assertEqual(sum(pool.map(h.refresh_due, ['central'] * 4)), 1)
+            self.assertEqual(call.call_count, 1)
+            self.assertEqual(h.snapshot('central')['status'], 'ok')
+            self.assertFalse(h.refresh_due('central'))
+
+    def test_local_refresh_is_explicit_and_does_not_echo_errors(self):
+        from scripts import source_health as h
+        from http.client import HTTPConnection
+        from threading import Thread
+        with h.HTTPServer(('127.0.0.1', 0), h.Handler) as server, \
+                patch.dict(h.latest, clear=True), patch.dict(h.reasons, clear=True), \
+                patch.dict(h.os.environ, STEPNAV_LOCAL_RECHECK='0'), \
+                patch.object(h.Path, 'read_text', return_value='STEPNAV_YOUTH_API_KEY=demo'), \
+                patch.object(h, 'probe', side_effect=OSError('sensitive')) as call:
+            server.source = 'youth'
+            Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                def request(method, path, *headers):
+                    conn = HTTPConnection('127.0.0.1', server.server_port, timeout=2)
+                    try:
+                        conn.request(method, path, headers=dict(headers))
+                        r = conn.getresponse()
+                        return r.status, r.read()
+                    finally:
+                        conn.close()
+                header = ('X-Local-Recheck', '1')
+                path = '/internal/recheck'
+                self.assertEqual(request('POST', path, header)[0], 403)
+                h.os.environ['STEPNAV_LOCAL_RECHECK'] = '1'
+                self.assertEqual(request('GET', '/api/health')[0], 200)
+                self.assertEqual(request('POST', path)[0], 403)
+                self.assertEqual(request('POST', path, header, ('Origin', 'http://localhost'))[0], 403)
+                self.assertEqual(request('POST', path + '?extra', header)[0], 403)
+                call.assert_not_called()
+                code, body = request('POST', path, header)
+                self.assertEqual(code, 200)
+                self.assertNotIn(b'sensitive', body)
+                self.assertEqual(json.loads(body)['reason'], 'NETWORK')
+                self.assertTrue(json.loads(body)['refreshed'])
+                self.assertFalse(json.loads(request('POST', path, header)[1])['refreshed'])
+                self.assertEqual(call.call_count, 1)
+            finally:
+                server.shutdown()
