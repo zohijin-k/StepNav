@@ -12,7 +12,7 @@
     "test:portfolio": "npm run build:portfolio && node --test tests/portfolio.mjs",
     "test:portfolio:e2e": "npm run build:portfolio && node --test tests/portfolio.e2e.mjs",
     "build:vercel": "node scripts/build-vercel-demo.mjs",
-    "test": "npm run build:fixture && node --test tests/public-fixture.mjs tests/public-build.mjs tests/regional-policy.test.mjs tests/public-planner.mjs tests/public-directory.mjs tests/public-jeonbuk.mjs tests/public-pipeline.mjs tests/public-crawler.mjs tests/public-lab.mjs tests/public-operations.mjs tests/public-algorithms.mjs tests/public-progress.mjs tests/public-manual-programs.mjs tests/public-national-review.mjs tests/public-vercel-demo.mjs tests/ratings.test.mjs",
+    "test": "npm run build:fixture && node --test tests/public-fixture.mjs tests/public-build.mjs tests/regional-policy.test.mjs tests/public-planner.mjs tests/public-search-profile.mjs tests/public-directory.mjs tests/public-jeonbuk.mjs tests/public-pipeline.mjs tests/public-crawler.mjs tests/public-lab.mjs tests/public-operations.mjs tests/public-algorithms.mjs tests/public-progress.mjs tests/public-manual-programs.mjs tests/public-national-review.mjs tests/public-vercel-demo.mjs tests/ratings.test.mjs",
     "test:backend": ".venv/bin/python -m unittest discover -s tests -p 'public_*.py'",
     "test:e2e": "npm run build:fixture && npm run build:vercel && node --test --test-concurrency=1 tests/public-browser.e2e.mjs tests/public-storage.e2e.mjs tests/public-vercel-demo.e2e.mjs tests/public-finder.e2e.mjs tests/public-planner.e2e.mjs tests/public-directory.e2e.mjs tests/public-lab.e2e.mjs",
     "welfare": "node --env-file-if-exists=.env pipeline/cli.mjs",
