@@ -61,9 +61,15 @@
 
 [app.js](app.js)에서 사용자 입력과 화면 전환을 처리하고, [정책 표시](lib/ui/program.js), [아이콘](lib/ui/icons.js), [HTML 이스케이프](lib/ui/markup.js)는 별도 모듈에서 관리합니다. 접수 가능 여부는 [판정 엔진](lib/engine.js)이 계산합니다.
 
+- [검색 결과 필터](lib/discovery.js)는 선택한 정책과 마감 임박 조건을 적용합니다. [신청 경로 화면](lib/ui/route-plan.js)은 추천 이유와 다음 행동을 표시합니다.
+- [학생 정보 변환](lib/student-profile.js)과 [입력 폼](lib/ui/student-form.js)을 분리했습니다. [기관 기록 복원](lib/agency-records.js)은 지역·전국 식별자를 구분하고 중복과 미래 제출일을 걸러냅니다.
+- 위 동작은 `node --test tests/public-search-profile.mjs`로 확인합니다.
+
 브라우저 모듈을 추가할 때는 [공개 파일 목록](scripts/public-files.mjs)과 [배포 산출물 검사](tests/public-vercel-demo.mjs)를 함께 확인합니다. 공개 시연판은 자료상의 모집 기간과 실제 신청 가능 여부를 구분해 표시합니다.
 
 ## 테스트 결과
+
+2026년 12월 23일 모듈 분리 후 일반 검사 172개와 Chromium 브라우저 검사 43개가 통과했습니다. 아래 표는 WebKit과 백엔드를 포함해 별도로 실행한 이전 기록입니다.
 
 | 2026년 12월 21일 로컬 검사 | 통과 | 주요 검증 항목 |
 | --- | ---: | --- |

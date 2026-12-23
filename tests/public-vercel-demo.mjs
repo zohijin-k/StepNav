@@ -39,11 +39,11 @@ test('build:vercel publishes only the fictional demo catalog, never the operatin
   assert.equal(result.status, 0, result.stderr);
   const files = outputFiles(dir);
   // Keep the allowlist strict when splitting browser code into modules.
-  assert.equal(files.length, 32);
+  assert.equal(files.length, 37);
   assert.deepEqual(files.filter(file => file.startsWith('lib/ui/')), [
-    'lib/ui/icons.js', 'lib/ui/markup.js', 'lib/ui/program.js',
+    'lib/ui/icons.js', 'lib/ui/markup.js', 'lib/ui/program.js', 'lib/ui/route-plan.js', 'lib/ui/student-form.js',
   ]);
-  assert.ok(files.includes('lib/planner.js'));
+  for (const name of ['planner','student-profile','agency-records','discovery']) assert.ok(files.includes('lib/'+name+'.js'));
   assert.ok(files.every(file => !/^(data\/(manual|research|pipeline)|\.env|backend|pipeline|tests|admin|deploy|submission)/.test(file)), files.join(' '));
   for (const file of files) {
     const text = readFileSync(join(dir, 'dist/vercel', file), 'utf8');

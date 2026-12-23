@@ -123,17 +123,27 @@ test('public finder and regional routes use the reviewed release only',{timeout:
       await click('a[href="/jeonbuk.html"]');
       assert.equal(await check(5),finder.jeonbuk);
       if(width===320){
-        await page.evaluate(()=>{
-          for(const el of document.querySelectorAll('.topic-pin strong'))el.style.letterSpacing='3px';
-        });
-        await page.setViewportSize({width:321,height:675});
-        await page.waitForFunction(()=>document.querySelector('.topic-pin.academic strong')?.style.scale);
-        assert.equal(await page.locator('button.topic-pin:visible').count(),5);
-        assert.ok(await page.locator('.topic-pin strong').evaluateAll(labels=>{
+        const fits=()=>{
+          const labels=[...document.querySelectorAll('.topic-pin strong')];
           const boxes=labels.map(l=>l.getBoundingClientRect());
-          return boxes.every((a,i)=>a.left>=0&&a.right<=innerWidth&&boxes.slice(i+1).every(b=>
-            a.left>=b.right||a.right<=b.left||a.top>=b.bottom||a.bottom<=b.top));
-        }));
+          return labels.length===5 && boxes.every((a,i)=>a.width>0 && a.left>=0 && a.right<=innerWidth &&
+            boxes.slice(i+1).every(b=>a.left>=b.right||a.right<=b.left||a.top>=b.bottom||a.bottom<=b.top));
+        };
+        await page.evaluate(async()=>{
+          await document.fonts.ready;
+          for(const el of document.querySelectorAll('.topic-pin strong')){
+            el.style.fontSize='20px';
+            el.style.letterSpacing='3px';
+          }
+        });
+        // A previous font may already have a scale. Wait for the actual geometry instead.
+        await page.waitForFunction(fits);
+        assert.equal(await page.locator('button.topic-pin:visible').count(),5);
+        assert.ok(await page.locator('.topic-pin.academic strong').evaluate(el=>Boolean(el.style.scale)));
+        await page.setViewportSize({width:321,height:675});
+        await page.waitForFunction(fits);
+        assert.equal(await page.locator('button.topic-pin:visible').count(),5);
+        assert.ok(await page.evaluate(fits));
         await page.setViewportSize({width,height:675});
       }
       await pick('시·군·구','전주시');

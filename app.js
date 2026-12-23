@@ -1,8 +1,13 @@
-import {provinces, provinceName, STUDENT_FIELDS, studentFacts, REGION_OPTIONS, EMPLOYMENT_OPTIONS, POLICY_SCOPES, policyScope, programInSchool, regionalProfile, analyzeSituation, applicationPeriod, buildRoute, capturePurpose, evaluate, findDestination, nextStep, recommend, reroute, restorePurpose, searchKey, searchProfile, sourceFreshness, STALE_AFTER_DAYS, todayKST, ageFromBirthDate, welfareTopics} from './lib/engine.js';
+import {studentProfile, storedStudentProfile, formatBirthday} from './lib/student-profile.js';
+import {setupStudentForm, updateDistrict} from './lib/ui/student-form.js';
+import {restoreAgencyRecords} from './lib/agency-records.js';
+import {reviewedMatches, closingSoon, closedCount, availableExamples} from './lib/discovery.js';
+import {focusOptions, focusDescription, planStop, routeCards, certaintyBadge, replanBanner} from './lib/ui/route-plan.js';
+import {STUDENT_FIELDS, REGION_OPTIONS, EMPLOYMENT_OPTIONS, POLICY_SCOPES, policyScope, programInSchool, regionalProfile, analyzeSituation, applicationPeriod, buildRoute, capturePurpose, evaluate, findDestination, nextStep, recommend, reroute, restorePurpose, searchKey, searchProfile, sourceFreshness, STALE_AFTER_DAYS, todayKST, ageFromBirthDate, welfareTopics} from './lib/engine.js';
 import {assertCatalog} from './lib/catalog.js';
 import {mergeTabRecords, RECORD_VERSION, activateJourney, activeJourneyOf, completedIndexes, localJourneyFields, localNavigationFields, mergeJourneys, mergeNavigation, navigationRecord, portableJourneys, portableNavigation, removeJourney, restoreJourneys, restoreNavigation, saveJourney, transitionNavigation} from './lib/navigation.js';
 import {createWelfareMap,categoryLabel} from './lib/welfare-map.js';
-import {OFFICIAL_NOTICE, STRATEGIES, journeySnapshot, planWelfareRoutes, progressOf, replanWelfareRoute} from './lib/welfare-router.js';
+import {OFFICIAL_NOTICE, journeySnapshot, planWelfareRoutes, progressOf, replanWelfareRoute} from './lib/welfare-router.js';
 import {assertChangelog, describeEntry, diffCatalogs, formatPublication, lastPublication, programHistory} from './lib/changelog.js';
 import {noticeFeed,noticeTerm,restoreNoticeWatches,agenda,calendar,documentKind,stages,noteFor,restoreNotes,snapshots,pastApplications} from './lib/planner.js';
 import {icon} from './lib/ui/icons.js';
@@ -20,65 +25,6 @@ const studentKeys=STUDENT_FIELDS.map(({field})=>field);
 const guideEdition=studentDemo&&document.body.hasAttribute('data-regional');
 const studentInputs=['schoolId','enrollment',...studentKeys,...(guideEdition?['residence']:['province','district']),'employment'];
 let preservedProfile={}, unreadableRecord;
-
-function studentProfile(raw){
-  // Only legacy Jeonbuk codes identify a province. "outside" cannot identify one.
-  const oldRegion=REGION_OPTIONS.find(([code])=>code===raw.residence && code!=='outside');
-  const province=Object.hasOwn(raw,'province')?raw.province:oldRegion?'전북특별자치도':'';
-  const district=Object.hasOwn(raw,'province')?raw.district:oldRegion&&raw.residence!=='52000'?oldRegion[1]:'';
-  const {age,employment}=regionalProfile(raw);
-  const profile={schoolId:'national-students',...studentFacts(raw),
-    enrollment:['enrolled','leave','graduate'].includes(raw.enrollment)?raw.enrollment:'',
-    province:provinceName(province,district),
-    age,employment,jobSeeking:raw.jobSeeking===true,interests:[]};
-  profile.district=profile.province && typeof district==='string' && /^[가-힣 ]{1,24}$/.test(district)?district.trim():'';
-  if(guideEdition){
-    // Convert legacy free-text addresses without assuming an unconfigured visitor lives in Jeonbuk.
-    const city=profile.district.replaceAll(' ','');
-    const local=REGION_OPTIONS.find(([code,name])=>code!=='52000'&&code!=='outside'&&
-      (city===name.slice(0,-1)||city.startsWith(name)));
-    profile.residence=profile.province==='전북특별자치도'?local?.[0]||'52000':
-      (profile.province||raw.residence==='outside'?'outside':'');
-  }
-  return profile;
-}
-
-// Keep unmappable values out of the active profile but preserve them on unrelated saves.
-function storedStudentProfile(profile){
-  const stored={...profile};
-  for(const key of Object.keys(preservedProfile)){
-    if(!Object.hasOwn(profile,key)||profile[key]===''||profile[key]==null)stored[key]=preservedProfile[key];
-  }
-  return stored;
-}
-
-function setupStudentForm(form){
-  if(guideEdition&&form.elements.namedItem('province')){
-    form.querySelector('[data-field="province"]').dataset.field='residence';
-    form.elements.namedItem('province').name='residence';
-    form.elements.namedItem('district').closest('label').remove();
-  }
-  const options=values=>[['','미선택'],...values].map(([value,label])=>
-    `<option value="${esc(value)}">${esc(label)}</option>`).join('');
-  const fields=[
-    ['enrollment','학적',[['enrolled','재학 중'],['leave','휴학 중'],['graduate','졸업생']]],
-    ...STUDENT_FIELDS.map(({field,label,options:values})=>[field,label,values.map(([v])=>[v,v])]),
-    guideEdition?['residence','현재 거주지',REGION_OPTIONS.map(([code,label])=>[code,code==='52000'?'전북 (시·군 미선택)':label])]:
-      ['province','거주 시·도',provinces.map(v=>[v,v])],
-    ['employment','취업 상태',EMPLOYMENT_OPTIONS]];
-  for(const [field,label,values] of fields){
-    const select=form.elements.namedItem(field);
-    select.innerHTML=options(values);
-    form.querySelector(`[data-field="${field}"] .profile-field-label`).textContent=label;
-  }
-}
-
-function updateDistrict(form){
-  if(guideEdition)return;
-  const district=form.elements.namedItem('district');
-  district.disabled=!form.elements.namedItem('province').value;
-  if(district.disabled)district.value='';
-}
 
 let baseline, diskText, generation, pendingWrites=0, discardBefore=0;
 let state=readLocalState(storageKey);
@@ -103,7 +49,7 @@ function readLocalState(key){
     if(studentDemo && raw && typeof raw==='object' && !Array.isArray(raw)){
       unreadableRecord=raw.unreadableRecord;
       const original=raw.profile??{};
-      const profile=studentProfile(original);
+      const profile=studentProfile(original, guideEdition);
       preservedProfile=Object.fromEntries(Object.entries(original).filter(([k,v])=>!Object.hasOwn(profile,k)||
         (v!=='' && v!=null && (profile[k]===''||profile[k]==null))));
       return {...initial,...raw,profile};
@@ -296,7 +242,7 @@ function saveState({erase=false,importing=false}={}){
       generation??=crypto.randomUUID?.()??String(Date.now());
       const record={...value,generation,...localNavigationFields(catalog,value.navigation),...localJourneyFields(value)};
       if(studentDemo){
-        record.profile=storedStudentProfile(value.profile);
+        record.profile=storedStudentProfile(value.profile, preservedProfile);
         record.snapshots=snapshots(catalog,value);
         record.unreadableRecord=unreadableRecord;
       }
@@ -481,24 +427,17 @@ function currentReroute(){
   return recordFor(origin).routeChanged&&result.reason==='requested'
     ?{...result,label:'공식 안내가 변경돼 대안 경로를 다시 찾고 있어요.'}:result;
 }
-function reviewedMatches(options){
-  const entries=recommend(catalog,options);
-  const ids=historyEntry()?.reviewedIds;
-  return ids?.length?entries.filter(item=>ids.includes(item.id)):entries;
+function discoveryOptions(){
+  return {profile:state.profile,query,destination:destinationQuery,category,scope,onlyMatched,now:new Date()};
 }
 function discoveryItems(){
-  const items=currentReroute()?.candidates ?? reviewedMatches({
-    profile:state.profile,query,destination:destinationQuery,category,scope,includeClosed,onlyMatched,now:new Date()
-  });
-  if(!studentDemo||!dueSoon||rerouting)return items;
-  return items.filter(({eligibilityResult:e})=>e.eligibility!=='ineligible'&&e.availability==='open'&&e.deadline.days!==null&&e.deadline.days<=14)
-    .sort((a,b)=>a.eligibilityResult.deadline.days-b.eligibilityResult.deadline.days);
+  const alternate=currentReroute()?.candidates;
+  if(alternate)return alternate;
+  const matches=reviewedMatches(catalog,{...discoveryOptions(),includeClosed},historyEntry()?.reviewedIds);
+  return studentDemo&&dueSoon&&!rerouting?closingSoon(matches):matches;
 }
-// Programs hidden only because their official period is over (shown on request, never silently).
 function closedMatches(){
-  if(includeClosed||rerouting)return 0;
-  const options={profile:state.profile,query,destination:destinationQuery,category,scope,onlyMatched,now:new Date()};
-  return reviewedMatches({...options,includeClosed:true}).length-reviewedMatches(options).length;
+  return includeClosed||rerouting?0:closedCount(catalog,discoveryOptions(),historyEntry()?.reviewedIds);
 }
 function displayedItems(items=discoveryItems()){
   if(studentDemo&&(hasSearch()||category!=='all'))return items;
@@ -782,32 +721,10 @@ function resumeBanner(){
   const plan=planFor(p);
   return `<section class="resume-banner">${icon('bookmark')}<div><strong>${esc(p.title)}</strong><small>${plan.confirmed?'모든 단계 확인 완료':plan.gate?esc(plan.gateLabel):`다음 단계 · ${esc(plan.current.title)}`}</small></div><button class="text-button" data-action="resume-route" data-id="${esc(p.id)}">${plan.confirmed||plan.gate?'경로 보기':'이어가기'}</button></section>`;
 }
-function availableExamples(exclude=''){
-  return ['장학금','일경험','멘토링','대출','생계','장학생'].filter(term=>
-    searchKey(term)!==searchKey(exclude) && recommend(catalog,{profile:state.profile,destination:term}).length
-  ).slice(0,3);
-}
 const localDirectory=()=>studentDemo&&customElements.get('directory-results');
-function agencyRecords(input,limit=100){
-  const validDate=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
-  const round=dates=>Array.isArray(dates)&&dates.length===2&&dates.every(validDate)&&dates[0]<=dates[1]?{round:dates}:{};
-  const submitted=s=>validDate(s)&&s<=todayKST();
-  const records=new Map();
-  for(const raw of Array.isArray(input)?input:[]){
-    if(typeof raw?.id!=='string'||!(localDirectory()?.regional&&!document.body.hasAttribute('data-finder')?/^jb26-p\d{3}-\d{2}$/:/^(?:gov|cen|loc|yth)-[a-zA-Z0-9_-]{1,100}$/).test(raw.id)||
-      typeof raw.title!=='string'||!Array.isArray(raw.done)||records.has(raw.id))continue;
-    const keys=['period','conditions','papers','method'];
-    if(!keys.every(k=>typeof raw.steps?.[k]==='string'&&/^[a-f0-9]{20}$/.test(raw.steps[k])))continue;
-    records.set(raw.id,{id:raw.id,grade:['A','B','C','보류'].includes(raw.grade)?raw.grade:undefined,title:raw.title.slice(0,160),steps:Object.fromEntries(keys.map(k=>[k,raw.steps[k]])),
-      ...round(raw.round),...(raw.archived===true?{archived:true}:{}),
-      ...(Array.isArray(raw.history)?{history:raw.history.filter(h=>submitted(h?.submittedAt)).map(h=>({
-        submittedAt:h.submittedAt,result:h.result===true,...round(h.round)}))}:{}),
-      ...(submitted(raw.submittedAt)?{submittedAt:raw.submittedAt,...(raw.followup==='result'?{followup:'result'}:{})}:
-        ['waiting','preparing'].includes(raw.followup)?{followup:raw.followup}:{}),
-      done:keys.filter(k=>raw.done.includes(k))});
-    if(records.size===limit)break;
-  }
-  return [...records.values()];
+function agencyRecords(input, limit=100){
+  const regional=localDirectory()?.regional&&!document.body.hasAttribute('data-finder');
+  return restoreAgencyRecords(input,{regional,limit});
 }
 async function fillTopics(welcome){
   try{
@@ -854,7 +771,7 @@ async function fillTopics(welcome){
 }
 function renderWelcome(){
   const programs=overviewPrograms();
-  const situations=localDirectory()?['생활비','주거','취업']:studentDemo?availableExamples():['생활비가 필요해요','개인상담 받고 싶어요','팀플 장소'];
+  const situations=localDirectory()?['생활비','주거','취업']:studentDemo?availableExamples(catalog,state.profile):['생활비가 필요해요','개인상담 받고 싶어요','팀플 장소'];
   const resume=studentDemo?'':resumeBanner();
   content.innerHTML=`<div class="page-frame welcome-screen">
     <header class="page-heading welcome-heading">
@@ -936,7 +853,7 @@ function renderDiscovery(){
   }else if(scope!=='all'){
     emptyResults=empty('이 범위에 맞는 제도가 없어요','지원 범위를 넓혀 다시 확인해 보세요.','전체 범위 보기','all-scopes');
   }else if(query||destinationQuery){
-    const examples=studentDemo?availableExamples(query||destinationQuery):['장학금','상담','생활비','공간 예약'];
+    const examples=studentDemo?availableExamples(catalog,state.profile,query||destinationQuery):['장학금','상담','생활비','공간 예약'];
     emptyResults=`<section class="empty-state" data-no-match><h2>검색 결과가 없어요</h2><p>${studentDemo?'등록된 경로에서 찾지 못했어요. 다른 검색어를 시도해 보세요.':'제도 이름보다 필요한 도움으로 검색해 보세요.'}</p><div class="query-examples empty-examples">${examples.map(q=>`<button data-action="example" data-query="${q}">${q}</button>`).join('')}</div></section>`;
   }else{
     emptyResults=empty('이 분야에 등록된 제도가 없어요','다른 분야의 학교 제도를 살펴보세요.','모든 분야 보기','clear-filters');
@@ -1326,9 +1243,6 @@ function arrivalView(p){
   </section>`;
 }
 // ---------------------------------------------------------------- composite welfare routes (Phase 4)
-const stopStatus={route_completed:['경로 완료','matched'],conditional:['선행 절차 후 가능','check'],matched:['입력 조건과 맞아요','matched'],check:['추가 확인 필요','check']};
-const focusOptions=[['balanced','균형 추천'],['urgent','마감 우선'],['simple','간편 경로'],['certain','확실성 우선']];
-const focusDescription={balanced:'조건·기한·신청 절차를 함께 비교해요.',urgent:'접수 마감이 가까운 제도를 먼저 고려해요.',simple:'남은 신청 단계가 적은 경로를 먼저 고려해요.',certain:'공식 자료로 확인된 조건과 제도 관계에 무게를 둬요.'};
 const sameGoal=(a,b)=>JSON.stringify(a||{})===JSON.stringify(b||{});
 function discoveryGoal(items){
   if(destinationQuery&&scope==='all')return {destination:destinationQuery,targets:[],category};
@@ -1392,49 +1306,6 @@ function journeySuggestion(items){
     <button class="button subtle" data-action="plan-journey">복합 경로 비교</button>
   </section>`;
 }
-function certaintyBadge(certainty){
-  return `<span class="certainty-badge ${certainty}" title="${certainty==='confirmed'?'공식 자료에 명시된 관계예요.':'공식 자료에서 확정되지 않은 관계예요. 담당 부서에 확인해 주세요.'}">${certainty==='confirmed'?'공식 확인':'확인 필요'}</span>`;
-}
-function planStop(stop,route,last){
-  const [label,tone]=stopStatus[stop.status]||[stop.status,'check'];
-  const current=route.position.current===stop.programId;
-  const role=stop.status==='route_completed'?'지나온 제도':current?'다음 행동':last?'최종 목표':stop.role==='prerequisite'?'선행 절차':'경유 제도';
-  const docs=stop.documents.items.length?stop.documents.items.map(esc).join(', '):'공식 안내에서 확인';
-  return `<li class="plan-stop ${stop.status==='route_completed'?'is-done':''} ${current?'is-current':''}" ${current?'aria-current="step"':''} data-program="${esc(stop.programId)}">
-    <span class="stop-symbol">${stop.status==='route_completed'?icon('check'):stop.order}</span>
-    <div class="plan-stop-body">
-      <p class="plan-stop-role">${esc(role)}</p>
-      <h3><button class="card-title" data-action="route" data-id="${esc(stop.programId)}">${esc(stop.title)}</button></h3>
-      <p class="plan-stop-meta"><span class="status-text ${tone}">${esc(label)}</span>${usesPolicyScopes()?`<span class="policy-scope">${esc(scopeLabel(programById(stop.programId)))}</span>`:''}<span>${esc(stop.deadline.days!==null?`마감 ${stop.deadline.label}`:stop.deadline.label)}</span><span>${stop.steps}단계</span>${stop.leadDays?`<span>최소 ${stop.leadDays}일 전 예약</span>`:''}</p>
-      <p class="plan-stop-progress">StepNav 확인 ${stop.progress.confirmed}/${stop.progress.total}단계 · 공식 접수·결과 미확인</p>
-      ${current&&stop.progress.nextStepTitle?`<p class="plan-next-action"><span>다음 행동</span> ${esc(stop.progress.nextStepTitle)}</p>`:''}
-      <ul class="plan-reasons">${stop.reasons.slice(0,3).map(r=>`<li>${esc(r.label)}</li>`).join('')}</ul>
-      ${stop.warnings.length?`<ul class="plan-warnings">${stop.warnings.map(w=>`<li class="${w.certainty}">${certaintyBadge(w.certainty)}<span>${esc(w.label)}</span></li>`).join('')}</ul>`:''}
-      <p class="plan-docs"><span>준비 서류</span> ${docs}</p>
-    </div>
-  </li>`;
-}
-const factorLabels=[['eligibility','입력 조건 일치'],['urgency','마감 임박도'],['benefit','신청형 제도 여부'],['simplicity','절차 간편도'],['preference','목적 관련성'],['certainty','공식 확인 비율']];
-// The six route factors (0–100) and the weights of the chosen priority. "신청형 제도 여부" scores the program
-// kind (application / service / guide); benefit amounts are never estimated or scored.
-function routeGrounds(r){
-  const strategy=STRATEGIES.find(x=>x.id===r.strategy)||STRATEGIES[0];
-  return `<div class="route-grounds"><p class="route-grounds-title">점수 근거 · ${esc(strategy.label)} 가중치</p><dl>${factorLabels.map(([key,label])=>`<div><dt>${label}<small>×${strategy.weights[key]}</small></dt><dd><span class="factor-bar" style="--value:${Math.max(0,Math.min(100,r.factors[key]))}%"></span>${r.factors[key]}</dd></div>`).join('')}</dl><p>각 항목은 0–100이에요. 혜택 금액과 처리 기간은 공식 자료로 확인되지 않아 점수에 쓰지 않아요.</p></div>`;
-}
-function replanBanner(plan){
-  const r=plan.replan;
-  if(r?.catalogRefreshed)return `<p class="replan-note" role="status">${icon('info')}<span>공식 데이터가 갱신됐어요(${esc(r.catalogRefreshed.to)}). 남은 경로와 단계 기록은 그대로예요.</span></p>`;
-  if(!r||!r.required)return '';
-  const title=id=>programById(id)?.title||id;
-  const replacements=[...new Set(r.replacements.flatMap(entry=>entry.to))];
-  return `<section class="replan-banner" role="status" aria-labelledby="replan-title">
-    <h2 id="replan-title">${icon('route')}경로를 다시 찾았어요</h2>
-    <ul class="replan-changes">${r.changes.map(c=>`<li><strong>${esc(c.programId?title(c.programId):'공식 데이터')}</strong> ${esc(c.label)}</li>`).join('')}</ul>
-    ${replacements.length?`<p class="replan-replacement"><strong>대체 제도</strong> ${replacements.map(id=>esc(title(id))).join(', ')}</p>`:''}
-    ${r.preserved.length?`<p class="replan-preserved"><strong>진행 기록 유지</strong> ${r.preserved.map(x=>`${esc(x.title)} ${x.confirmed}/${x.total}단계`).join(' · ')}</p>`:''}
-    ${plan.routes.length?'<button class="button primary" data-action="accept-replan">새 경로로 계속</button>':''}
-  </section>`;
-}
 function renderPlan(){
   activePlan=computePlan();
   if(!activePlan){
@@ -1448,27 +1319,12 @@ function renderPlan(){
   const title=id=>programById(id)?.title||id;
   const excluded=activePlan.excluded.filter(e=>e.code!=='pool_limit');
   const continuing=journeyValid()&&route&&route.stops.map(s=>s.programId).join('>')===activeJourney().stops.join('>');
-  const routes=activePlan.routes.map(r=>{
-    const selected=r===route, deadline=r.metrics.earliestDeadline;
-    return `<li><article class="plan-route-card ${selected?'selected':''} ${r.recommended?'recommended':''}" data-route="${esc(r.id)}">
-      <button class="plan-route-select" data-action="start-journey" data-id="${esc(r.id)}" ${r.position.current?'':'disabled'}>
-        <span class="plan-route-label">${r.recommended?`<em>추천</em>`:''}${esc(r.label)}</span>
-        <span class="journey-chain">${r.stops.map(s=>esc(s.title)).join(' → ')}</span>
-        <span class="plan-route-metrics">제도 ${r.stops.length}개 · 남은 ${r.metrics.remainingSteps}단계${deadline?` · 마감 ${esc(deadline.label)}`:''}</span>
-        <span class="plan-go">${!r.position.current?'단계 확인 완료':selected&&continuing?'안내 이어가기':'이 경로로 안내 시작'}${icon('chevron')}</span>
-      </button>
-      <details class="plan-tradeoffs"><summary>장점 ${r.pros.length} · 확인할 점 ${r.cons.length}${icon('down')}</summary>
-        <ul class="pros">${r.pros.map(t=>`<li>${icon('check')}<span>${esc(t)}</span></li>`).join('')}</ul>
-        <ul class="cons">${r.cons.map(t=>`<li>${icon('info')}<span>${esc(t)}</span></li>`).join('')}</ul>
-        <button class="text-button" data-action="select-plan-route" data-id="${esc(r.id)}" aria-pressed="${selected}">${icon('route')}지도와 신청 순서 보기</button>
-        ${routeGrounds(r)}
-      </details>
-    </article></li>`;
-  }).join('');
+  const routes=routeCards(activePlan.routes,route,continuing);
+  const showScope=usesPolicyScopes();
   const lastDone=route?.stops.filter(s=>s.status==='route_completed').at(-1);
   content.innerHTML=`<div class="page-frame plan-screen">
     <header class="page-heading"><h1>복합 경로</h1><p class="plan-goal">목적지 · ${esc(goalText)}</p></header>
-    ${journeyMode?replanBanner(activePlan):''}
+    ${journeyMode?replanBanner(activePlan,title):''}
     ${planGoal&&journeyValid()?`<p class="plan-journey-note">진행 중인 복합 경로가 있어요. 새 경로로 안내를 시작하면 기존 단계 기록은 그대로 유지돼요. <button class="text-button" data-action="open-journey">진행 중인 경로</button></p>`:''}
     <div class="focus-tabs" role="group" aria-label="경로 우선순위">${focusOptions.map(([id,label])=>`<button data-action="plan-focus" data-focus="${id}" aria-pressed="${planFocus===id}">${label}</button>`).join('')}</div>
     <p class="focus-description">${focusDescription[planFocus]}</p>
@@ -1480,7 +1336,7 @@ function renderPlan(){
         <div><dt>다음 행동</dt><dd>${route.position.nextAction?`${esc(route.position.nextAction.title)} <small>${esc(title(route.position.nextAction.programId))}</small>`:'모든 제도의 경로 확인 완료'}</dd></div>
         <div><dt>최종 목표</dt><dd>${esc(title(route.position.goal))}</dd></div>
       </dl>
-      <ol class="plan-stops">${route.stops.map((stop,i)=>planStop(stop,route,i===route.stops.length-1)).join('')}</ol>
+      <ol class="plan-stops">${route.stops.map((stop,i)=>planStop(stop,route,i===route.stops.length-1,showScope?scopeLabel(programById(stop.programId)):null,'공식 안내에서 확인')).join('')}</ol>
       ${route.warnings.length?`<ul class="plan-warnings route-level">${route.warnings.map(w=>`<li class="${w.certainty}">${certaintyBadge(w.certainty)}<span>${esc(w.label)} ${w.source?`<a href="${esc(w.source)}" target="_blank" rel="noopener noreferrer">근거 ${icon('external')}</a>`:''}</span></li>`).join('')}</ul>`:''}
     </section>`
     :empty('연결할 수 있는 경로가 없어요','아래 제외 사유를 확인하거나 다른 목적지를 검색해 주세요.','다시 검색하기','home')}
@@ -1821,14 +1677,6 @@ function updateProfileRows(){
     value.classList.toggle('is-placeholder',!select.value&&!seeking);
   });
 }
-function formatBirthday(value){
-  const text=value.normalize('NFKC').trim();
-  // Keep unexpected input invalid instead of silently saving part of a pasted value.
-  if(/[^0-9./\s-]/.test(text))return text;
-  const digits=text.replace(/\D/g,'');
-  if(digits.length>8)return text;
-  return digits.replace(/^(\d{4})(\d{2})/, '$1.$2.').replace(/^(\d{4})(?!\.)/, '$1.');
-}
 const birthdayInput=$('profile-form').elements.namedItem('birthDate');
 birthdayInput.addEventListener('beforeinput',event=>{
   const {value,selectionStart:start,selectionEnd:end}=birthdayInput;
@@ -1877,7 +1725,7 @@ function populateProfile(){
   // A previously saved age has no exact birthday. Keep it until replaced or reset.
   if(!state.birthDate&&state.profile.age!=null)form.dataset.legacyAge=state.profile.age;
   else delete form.dataset.legacyAge;
-  if(studentDemo)updateDistrict(form);
+  if(studentDemo)updateDistrict(form, guideEdition);
   updateProfileRows();
   $('profile-reset-note').hidden=true;
   updateProfileReset();
@@ -2466,7 +2314,7 @@ function handleAction(action,button,event){
       form.reset();
       delete form.dataset.legacyAge;
       form.elements.namedItem('birthDate').setCustomValidity('');
-      if(studentDemo)updateDistrict(form);
+      if(studentDemo)updateDistrict(form, guideEdition);
       else renderMajorOptions(form.elements.namedItem('schoolId').value);
       updateProfileRows();
       updateProfileReset();
@@ -2860,7 +2708,7 @@ document.addEventListener('submit',event=>{
           for(const k of ['province','district','residence'])delete preservedProfile[k];
         }
       }
-      state.profile=studentProfile({...input,jobSeeking,interests:[],age});
+      state.profile=studentProfile({...input,jobSeeking,interests:[],age}, guideEdition);
       for(const key of studentInputs)if(state.profile[key]!==''&&state.profile[key]!=null)delete preservedProfile[key];
     }else state.profile={schoolId,jobSeeking,enrollment:String(data.get('enrollment')),year:String(data.get('year')),major:String(data.get('major')),interests:[],...regionalProfile({residence:data.get('residence'),
       age,employment:data.get('employment')})};
@@ -2946,7 +2794,7 @@ document.addEventListener('change',event=>{
   }
   if(studentDemo&&target.name==='province'){
     target.form.elements.namedItem('district').value='';
-    updateDistrict(target.form);
+    updateDistrict(target.form, guideEdition);
   }
   if(target.name==='schoolId')renderMajorOptions(target.value);
   if(target.matches('#profile-form select')){
@@ -3198,7 +3046,7 @@ async function loadService(){
       !document.activeElement?.matches('input,textarea,select,[contenteditable]')
   });
   if(studentDemo){
-    setupStudentForm($('profile-form'));
+    setupStudentForm($('profile-form'), guideEdition);
     if(localDirectory())localDirectory().setupProfile($('profile-form'));
   }
   else {
